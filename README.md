@@ -62,3 +62,9 @@ See [docs/INTEROPERABILITY.md](docs/INTEROPERABILITY.md) for current status.
 ## Experimental density branch
 
 The isolated [x256 density investigation](docs/X64-X256-DENSITY-INVESTIGATION.md) records the proposed authenticated x256 inner payload, its dependency on a fully specified 19-byte envelope and MAC transcript, and the verification gates. It does not claim x256 is implemented or interoperable.
+
+## Android USB companion — Seeed Wio-SX1262
+
+An Android USB-host companion project is now in `android-companion/`. Milestone A discovers the connected XIAO ESP32-S3 + Wio-SX1262 kit and requests USB permission; it does not yet open serial or decode Meshtastic packets. See [Android build and limitations](docs/ANDROID-WIO-SX1262-COMPANION.md).
+
+The future LWeb hosting boundary is documented as a draft, versioned read-only API contract in [LWeb dashboard adapter contract v0](docs/LWEB-DASHBOARD-ADAPTER-CONTRACT-V0.md). This is intentionally not presented as a finalized LWeb schema.
