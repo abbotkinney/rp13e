@@ -79,6 +79,23 @@ def find_timeseries(value):
             if found:return found
     return None
 
+def find_named(value,name):
+    if isinstance(value,dict):
+        if name in value: return value[name]
+        for child in value.values():
+            found=find_named(child,name)
+            if found is not None: return found
+    if isinstance(value,list):
+        for child in value:
+            found=find_named(child,name)
+            if found is not None: return found
+    return None
+
+def parse_timestamp(ts):
+    dt=datetime.fromisoformat(str(ts).replace("Z","+00:00"))
+    if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
+    return int(dt.timestamp())
+
 def normalize_query_result(metric_result,node_id):
     raw=unwrap(metric_result)
     series=find_timeseries(raw)
@@ -91,12 +108,8 @@ def normalize_query_result(metric_result,node_id):
     for row in data:
         if not isinstance(row,list) or not row: continue
         ts=row[0]
-        try:
-            dt=datetime.fromisoformat(str(ts).replace("Z","+00:00"))
-            if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
-            timestamp=int(dt.timestamp())
-        except (TypeError,ValueError,OverflowError):
-            continue
+        try: timestamp=parse_timestamp(ts)
+        except (TypeError,ValueError,OverflowError): continue
         for col,cell in enumerate(row[1:],start=1):
             if col>=len(labels): break
             dimension=str(labels[col])
@@ -125,7 +138,31 @@ def normalize_query_result(metric_result,node_id):
                 "metric":f"system.cpu.{dimension}","unit":unit,"value":value,
                 "timestamp":timestamp,"quality":quality,
                 "anomaly_rate_percent":anomaly,"point_annotations_bitmap":annotations})
-    if not observations: raise RuntimeError("Netdata query returned no usable numeric or missing data points")
+    # A fresh agent can expose window statistics before raw points are populated.
+    # Preserve null points and add explicitly labeled averages, never fake samples.
+    if not any(o["value"] is not None for o in observations):
+        view=find_named(raw,"view") or {}
+        dims=view.get("dimensions",{}) if isinstance(view,dict) else {}
+        ids=dims.get("ids",[]); stats=dims.get("statistics",{})
+        averages=stats.get("avg",[]) if isinstance(stats,dict) else []
+        anomaly_rates=stats.get("anomaly_rate_percent",[]) if isinstance(stats,dict) else []
+        summary_units=dims.get("units",[])
+        if view.get("before") and ids and averages:
+            try: summary_ts=parse_timestamp(view["before"])
+            except (TypeError,ValueError,OverflowError): summary_ts=None
+            if summary_ts is not None:
+                for i,dimension in enumerate(ids):
+                    if i>=len(averages) or averages[i] is None: continue
+                    anomaly=float(anomaly_rates[i] or 0) if i<len(anomaly_rates) else 0.0
+                    quality=QUALITY_VALID|QUALITY_ESTIMATED
+                    if anomaly>0: quality|=QUALITY_ANOMALY
+                    unit_raw=summary_units[i] if i<len(summary_units) else view.get("units","percentage")
+                    unit={"percentage":"%","bytes":"B","milliseconds":"ms","seconds":"s"}.get(str(unit_raw),str(unit_raw))
+                    observations.append({"node":str(node_id or "netdata-local-agent"),"sender_id":SENDER_ID,
+                        "metric":f"system.cpu.{dimension}.avg","unit":unit,"value":format(Decimal(str(averages[i])),"f"),
+                        "timestamp":summary_ts,"quality":quality,"anomaly_rate_percent":anomaly,
+                        "point_annotations_bitmap":0,"source_aggregation":"window-average"})
+    if not observations: raise RuntimeError("Netdata query returned no usable numeric, missing, or summary observations")
     return observations
 
 def fetch_live(endpoint,token=None):
