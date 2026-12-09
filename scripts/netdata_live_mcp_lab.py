@@ -1,17 +1,17 @@
 """Autonomous Netdata MCP discovery, extraction, and RP-13E loopback."""
 from __future__ import annotations
 import argparse, json, sys, time
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
-from urllib.request import urlopen
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from rp13e_telemetry import MetricDefinition, encode_inner, decode_inner, QUALITY_VALID
+from rp13e_telemetry import (MetricDefinition, encode_inner, decode_inner,
+    QUALITY_VALID, QUALITY_ANOMALY, QUALITY_ESTIMATED, QUALITY_MISSING)
 from rp13e_x256 import PeerSecurity, make_tag, decode_x256
 from netdata_mcp import MCPClient
 
 PSK=bytes.fromhex("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
 SENDER_ID=10
-SESSION_EPOCH=int(time.time())
 
 def unwrap(x):
     if isinstance(x,dict):
@@ -30,7 +30,7 @@ def unwrap(x):
         return out
     return x
 
-def pick_tool(tools, needles):
+def pick_tool(tools,needles):
     return next((t for n in needles for t in tools if n in t.get("name","").lower()),None)
 
 def args_for(tool,node=None):
@@ -42,10 +42,10 @@ def args_for(tool,node=None):
         elif k in ("after","after_seconds"): args[key]=-10
         elif k in ("before","before_seconds"): args[key]=0
         elif k in ("points","max_points","limit","count"): args[key]=5
-        elif k in ("cardinality_limit",): args[key]=10
-        elif k in ("time_group",): args[key]="latest"
-        elif k in ("group_by",): args[key]=["dimension"]
-        elif k in ("aggregation",): args[key]="sum"
+        elif k=="cardinality_limit": args[key]=10
+        elif k=="time_group": args[key]="latest"
+        elif k=="group_by": args[key]=["dimension"]
+        elif k=="aggregation": args[key]="sum"
         elif k in ("format","output_format"): args[key]="json"
         elif k in ("context","contexts","metric","metric_name","query","search"): args[key]="system.cpu"
         elif k in ("dimensions","dimension"): args[key]=["user","system"]
@@ -65,10 +65,74 @@ def find_node(value):
             if found:return found
     return None
 
+def find_timeseries(value):
+    if isinstance(value,dict):
+        if isinstance(value.get("labels"),list) and isinstance(value.get("data"),list):
+            if value["data"] and isinstance(value["data"][0],list):
+                return value
+        for child in value.values():
+            found=find_timeseries(child)
+            if found:return found
+    if isinstance(value,list):
+        for child in value:
+            found=find_timeseries(child)
+            if found:return found
+    return None
+
+def normalize_query_result(metric_result,node_id):
+    raw=unwrap(metric_result)
+    series=find_timeseries(raw)
+    if not series: raise RuntimeError("Netdata query_metrics response has no recognized labels/data time-series structure")
+    labels=series["labels"]; data=series["data"]
+    db=series.get("db",{})
+    dim_meta=db.get("dimensions",{})
+    units=dim_meta.get("units",[]) if isinstance(dim_meta,dict) else []
+    observations=[]
+    for row in data:
+        if not isinstance(row,list) or not row: continue
+        ts=row[0]
+        try:
+            dt=datetime.fromisoformat(str(ts).replace("Z","+00:00"))
+            if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
+            timestamp=int(dt.timestamp())
+        except (TypeError,ValueError,OverflowError):
+            continue
+        for col,cell in enumerate(row[1:],start=1):
+            if col>=len(labels): break
+            dimension=str(labels[col])
+            if isinstance(cell,(list,tuple)):
+                value=cell[0] if len(cell)>0 else None
+                anomaly=float(cell[1] or 0) if len(cell)>1 else 0.0
+                annotations=int(cell[2] or 0) if len(cell)>2 else 0
+            else:
+                value=cell; anomaly=0.0; annotations=0
+            quality=QUALITY_VALID
+            if anomaly>0: quality|=QUALITY_ANOMALY
+            if annotations & (2|4): quality|=QUALITY_ESTIMATED
+            if value is None or (annotations & 1):
+                quality=(quality & ~QUALITY_VALID)|QUALITY_MISSING
+                value=None
+            try:
+                if value is not None:
+                    number=Decimal(str(value))
+                    if not number.is_finite(): continue
+                    value=format(number,"f")
+            except Exception:
+                continue
+            unit_raw=units[col-1] if col-1<len(units) else db.get("units","percentage")
+            unit={"percentage":"%","bytes":"B","milliseconds":"ms","seconds":"s"}.get(str(unit_raw),str(unit_raw))
+            observations.append({"node":str(node_id or "netdata-local-agent"),"sender_id":SENDER_ID,
+                "metric":f"system.cpu.{dimension}","unit":unit,"value":value,
+                "timestamp":timestamp,"quality":quality,
+                "anomaly_rate_percent":anomaly,"point_annotations_bitmap":annotations})
+    if not observations: raise RuntimeError("Netdata query returned no usable numeric or missing data points")
+    return observations
+
 def fetch_live(endpoint,token=None):
     client=MCPClient(endpoint,token); init=client.initialize()
     listed=client.list_tools(); tools=listed.get("tools",[]) if isinstance(listed,dict) else []
     if not tools: raise RuntimeError("MCP tools/list returned no tools")
+    # Discovery is the first interview step; only read-only tools are called.
     node_tool=pick_tool(tools,("list_nodes","get_nodes"))
     node_result=None; node_id=None
     if node_tool:
@@ -83,28 +147,7 @@ def fetch_live(endpoint,token=None):
         raise RuntimeError("Cannot safely construct required metric-query arguments: "+json.dumps(
             {"tool":metric_tool["name"],"required":missing,"schema":schema},sort_keys=True))
     metric_result=client.call_tool(metric_tool["name"],args)
-    raw=unwrap(metric_result); rows=[]
-    def walk(v):
-        if isinstance(v,dict):
-            if any(k in v for k in ("value","dimension_value")): rows.append(v)
-            for child in v.values(): walk(child)
-        elif isinstance(v,list):
-            for child in v: walk(child)
-    walk(raw)
-    observations=[]
-    for i,row in enumerate(rows[:12]):
-        value=row.get("value",row.get("dimension_value"))
-        try: number=Decimal(str(value))
-        except Exception: continue
-        if not number.is_finite(): continue
-        ts=row.get("timestamp",row.get("time",SESSION_EPOCH+i))
-        try: ts=int(ts)
-        except (TypeError,ValueError): ts=SESSION_EPOCH+i
-        observations.append({"node":str(node_id or "netdata-local-agent"),"sender_id":SENDER_ID,
-            "metric":str(row.get("metric",row.get("dimension",row.get("name","system.cpu")))),
-            "unit":str(row.get("unit","%")),"value":str(number),"timestamp":ts,"quality":QUALITY_VALID})
-    if not observations:
-        raise RuntimeError("MCP query returned no recognized numeric observations; response schema needs an explicit adapter")
+    observations=normalize_query_result(metric_result,node_id)
     return {"source":"Netdata Agent MCP","source_mode":"live-netdata-mcp","initialize":init,
         "tools":[{"name":t.get("name"),"description":t.get("description"),"inputSchema":t.get("inputSchema")} for t in tools],
         "node_discovery":node_result,"metric_tool":metric_tool["name"],
@@ -115,17 +158,19 @@ def transport(observations):
     if len(observations)>65534: raise ValueError("one x256 replay-counter session can carry at most 65,534 frames")
     names=sorted({o["metric"] for o in observations}); dictionary={}
     for mid,name in enumerate(names,1):
-        vals=[Decimal(str(o["value"])) for o in observations if o["metric"]==name]
-        scale=max(max(0,-v.as_tuple().exponent) for v in vals)
+        vals=[Decimal(str(o["value"])) for o in observations if o["metric"]==name and o["value"] is not None]
+        scale=max((max(0,-v.as_tuple().exponent) for v in vals),default=0)
         unit=next(o["unit"] for o in observations if o["metric"]==name)
         dictionary[mid]=MetricDefinition(mid,name,unit,min(scale,9))
-    by_name={d.name:d for d in dictionary.values()}; epoch=min(o["timestamp"] for o in observations)
+    by_name={d.name:d for d in dictionary.values()}
+    epoch=min(o["timestamp"] for o in observations)
     tx=PeerSecurity(SENDER_ID,PSK,1,0x12345678,0x9abcdef0,frozenset({1}))
     rx=PeerSecurity(SENDER_ID,PSK,1,0x12345678,0x9abcdef0,frozenset({1}))
     rebuilt=[]; wire_bytes=0
     for seq,o in enumerate(observations):
         d=by_name[o["metric"]]
-        inner=encode_inner(sender_id=SENDER_ID,definition=d,timestamp_offset_s=o["timestamp"]-epoch,
+        offset=o["timestamp"]-epoch
+        inner=encode_inner(sender_id=SENDER_ID,definition=d,timestamp_offset_s=offset,
             value=o["value"],quality=o["quality"],sequence=seq&255)
         header=0x43; counter=seq+1
         wire=bytes([header])+counter.to_bytes(2,"big")+inner+make_tag(tx,header,counter,inner)
@@ -133,7 +178,7 @@ def transport(observations):
         rebuilt.append(decode_inner(accepted.inner_frame,dictionary,session_epoch_s=epoch))
         wire_bytes+=len(wire)
     expected=[{"sender_id":o["sender_id"],"metric":o["metric"],"unit":o["unit"],
-        "value":format(Decimal(str(o["value"])),f".{by_name[o['metric']].scale}f"),
+        "value":None if o["value"] is None else format(Decimal(str(o["value"])),f".{by_name[o['metric']].scale}f"),
         "timestamp":o["timestamp"],"quality":o["quality"]} for o in observations]
     actual=[{k:r[k] for k in ("sender_id","metric","unit","value","timestamp","quality")} for r in rebuilt]
     return {"observations":len(observations),"wire_frames":len(rebuilt),"wire_bytes":wire_bytes,
