@@ -4,6 +4,7 @@ import argparse, json, sys, time
 from decimal import Decimal
 from pathlib import Path
 from urllib.request import urlopen
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rp13e_telemetry import MetricDefinition, encode_inner, decode_inner, QUALITY_VALID
 from rp13e_x256 import PeerSecurity, make_tag, decode_x256
 from netdata_mcp import MCPClient
