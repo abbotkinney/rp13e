@@ -2,10 +2,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-/* Independent allocation-free structural validator. Digest verification is
- * intentionally delegated to the BLAKE2s implementation/profile layer. */
+/* Allocation-free validator; digest verification is performed by the Python
+ * reference parser. This C99 check validates framing and policy constraints. */
 static int rprl_validate(const uint8_t *b, size_t n) {
     size_t i;
     if (b == NULL || n != 524u) return 0;
@@ -23,9 +24,16 @@ static int rprl_validate(const uint8_t *b, size_t n) {
     return 1;
 }
 
-int main(void) {
-    uint8_t fixture[524] = { 'R','P','R','L',1,32,0,0 };
-    assert(rprl_validate(fixture, sizeof fixture));
+int main(int argc, char **argv) {
+    uint8_t fixture[524];
+    FILE *f;
+    size_t n;
+    assert(argc == 2);
+    f = fopen(argv[1], "rb");
+    assert(f != NULL);
+    n = fread(fixture, 1u, sizeof fixture, f);
+    assert(fclose(f) == 0);
+    assert(n == sizeof fixture && rprl_validate(fixture, n));
     fixture[12u + 16u + 1u] = 0x10u;
     assert(!rprl_validate(fixture, sizeof fixture));
     fixture[12u + 16u + 1u] = 0u;
