@@ -53,17 +53,13 @@ Expansion rules are data, not runtime-specific hardcoded logic. The RPEX table i
 
 The same compatibility checks apply to the RPAT atom dictionary and anchor table. CRC-32 is a compatibility/error-detection fingerprint, not a cryptographic integrity mechanism.
 
-## 4. Anycast wire-format decision — blocking
+## 4. Anycast wire-format decision — profile selected
 
-The existing 13-byte inner frame layout shown in the initial implementation does not currently provide an unambiguous 16-bit Anycast destination for `WEB_ACTION` while preserving all existing field meanings. In particular, the authenticated sender/context identity must not be overloaded as the destination.
+The destination encoding is now specified by `anycast-action-v1`: the receiver selects the profile from its locally provisioned `(tpl_id, btn_id)` action schema; bytes 5..6 of the existing `0x22 WEB_ACTION` frame carry a big-endian Anycast destination; bytes 7..12 carry the six-byte service argument. Bytes 3..4 remain the unicast origin `sender_id`. The `opaque-arg-v1` profile preserves all eight argument bytes unchanged.
 
-Therefore:
-- Do not infer the Anycast destination from `ctx_id` or authenticated `sender_id`.
-- Do not reinterpret existing v1 bytes in place.
-- Define an explicit, versioned RP-13E destination/intent field or payload profile and add byte-exact vectors before implementing dispatch.
-- Preserve ordinary unicast action semantics.
+Normative details: [`docs/ANYCAST-ACTION-V1.md`](ANYCAST-ACTION-V1.md). Byte-exact vectors: [`vectors/vectors_anycast_0x22.json`](../vectors/vectors_anycast_0x22.json). Registry: [`registry/rp13-registry.json`](../registry/rp13-registry.json).
 
-This decision is required before Anycast routing can be marked interoperable.
+The wire-format design blocker is resolved at the specification level. Runtime implementation and cross-language conformance remain NOT RUN until the handlers and shared vectors are implemented and executed.
 
 ## 5. Conformance matrix and evidence
 
@@ -76,7 +72,7 @@ The following categories are required. Counts are populated from actual checked-
 | RPAT atom-sentinel and 64× bundle isolation | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | RP-13E v2 authentication, replay, anti-downgrade | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | RPEX multi-pointer expansion and atomic commit | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
-| Anycast and reverse capability masks | BLOCKED | BLOCKED | BLOCKED | BLOCKED |
+| Anycast action profile parsing and dispatch | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 
 A category becomes PASS only when:
 - the same normative JSON vectors are consumed by each applicable runtime;
