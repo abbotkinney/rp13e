@@ -68,6 +68,13 @@ class X256RuntimeTests(unittest.TestCase):
         expect_status(self, STATUS_AUTH_FAILED, decode_x256, envelope, {10: p})
         self.assertEqual(p.last_rx_ctr, 0)
 
+    def test_sender_id_uses_opcode_specific_inner_frame_offset(self):
+        from rp13e_x256 import extract_sender_id
+        patch = bytes.fromhex(X["vectors"][0]["inner_frame_hex"])
+        self.assertEqual(extract_sender_id(patch), 10)
+        action = bytes.fromhex("220101000aff01776561746800")
+        self.assertEqual(extract_sender_id(action), 10)
+
     def test_wrong_length_and_reserved_header_fail_closed(self):
         p = peer()
         expect_status(self, STATUS_BAD_ENCODING, decode_x256, b"short", {10: p})
