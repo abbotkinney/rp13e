@@ -67,3 +67,5 @@ jobs:
         run: python -m unittest discover -s tests -p "test_fsm_bin.py" -v
       - name: Test Meshtastic RP-13E host transport adapter
         run: python -m unittest discover -s tests -p "test_meshtastic_rp13e_bridge.py" -v
+      - name: Test RP-13E local dashboard API
+        run: python -m unittest discover -s tests -p "test_dashboard.py" -v
