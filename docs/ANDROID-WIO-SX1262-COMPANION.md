@@ -14,7 +14,7 @@ The app uses usb-serial-for-android to probe supported CDC/CP210x/CH34x serial a
 
 ## Not yet implemented
 
-- Typed extraction of NodeInfo, User, DeviceMetrics, and packet data into the normalized in-app node model.
+- Typed extraction of NodeInfo, User, DeviceMetrics, and packet data into a normalized in-app node model.
 - Live node table and normalized dashboard API adapter on Android.
 - RP13E envelope verification in Android.
 - Durable replay-state storage and key provisioning UI.
