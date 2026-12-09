@@ -101,6 +101,12 @@ def parse_rules(blob: bytes) -> tuple[Rule, ...]:
     return tuple(out)
 
 
+def authorize_opcode(rule: Rule, peer_cap_mask: int, opcode: int, authenticated: bool) -> bool:
+    if rule.policy_id == 0 or (rule.require_auth and not authenticated):
+        return False
+    return effective_opcode_allowed(rule, peer_cap_mask, opcode)
+
+
 def effective_opcode_allowed(rule: Rule, peer_cap_mask: int, opcode: int) -> bool:
     if not 0 <= opcode <= 0x3F:
         return False
