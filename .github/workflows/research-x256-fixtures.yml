@@ -60,3 +60,8 @@ jobs:
           PY
       - name: Test C99 RPFS structural validator and binary search
         run: gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_rpfs.c -o /tmp/test_rpfs && /tmp/test_rpfs /tmp/fsm.bin
+
+      - name: Test JavaScript RPFS structural validator
+        run: node tests-js/rpfs.test.mjs /tmp/fsm.bin
+      - name: Test Python RPRL and RPFS integration
+        run: python -m unittest discover -s tests -p "test_fsm_bin.py" -v
