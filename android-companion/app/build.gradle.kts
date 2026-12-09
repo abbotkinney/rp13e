@@ -7,6 +7,7 @@ android {
  kotlinOptions { jvmTarget = "17" }
  namespace = "org.venicemesh.rp13e"
  compileSdk = 35
+ dependencies { implementation("com.github.mik3y:usb-serial-for-android:3.8.1") }
  defaultConfig {
   applicationId = "org.venicemesh.rp13e"
   minSdk = 26
