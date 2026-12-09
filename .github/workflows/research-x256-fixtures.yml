@@ -19,5 +19,11 @@ jobs:
         run: python -m unittest discover -s tests -p "test_x256_reference_vectors.py" -v
       - name: Test x256 authenticated envelope runtime and replay policy
         run: python -m unittest discover -s tests -p "test_x256_runtime.py" -v
+      - name: Test Python SipHash-2-4 reference vectors
+        run: python -m unittest discover -s tests -p "test_siphash24.py" -v
+      - name: Test JavaScript SipHash-2-4 reference vectors
+        run: node tests-js/siphash24.test.mjs
+      - name: Test C99 SipHash-2-4 reference vectors
+        run: gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_siphash24.c -o /tmp/test_siphash24 && /tmp/test_siphash24
       - name: Run existing table demonstration
         run: python tools/show_tables.py
