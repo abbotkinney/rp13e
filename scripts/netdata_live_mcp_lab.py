@@ -195,7 +195,16 @@ def fetch_live(endpoint,token=None):
     if missing:
         raise RuntimeError("Cannot safely construct required metric-query arguments: "+json.dumps(
             {"tool":metric_tool["name"],"required":missing,"schema":schema},sort_keys=True))
-    metric_result=client.call_tool(metric_tool["name"],args)
+    metric_result=None
+    for attempt in range(4):
+        candidate=client.call_tool(metric_tool["name"],args)
+        if find_timeseries(parse_mcp_payload(candidate)):
+            metric_result=candidate
+            break
+        if attempt<3: time.sleep(3)
+        else:
+            preview=json.dumps(parse_mcp_payload(candidate),default=str,sort_keys=True)[:5000]
+            raise RuntimeError("Netdata query_metrics did not return a time-series payload after 4 read-only attempts; response preview="+preview)
     observations=normalize_query_result(metric_result,node_id)
     return {"source":"Netdata Agent MCP","source_mode":"live-netdata-mcp","initialize":init,
         "tools":[{"name":t.get("name"),"description":t.get("description"),"inputSchema":t.get("inputSchema")} for t in tools],
