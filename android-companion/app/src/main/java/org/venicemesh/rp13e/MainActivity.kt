@@ -132,9 +132,13 @@ class MainActivity : Activity() {
                             val frames = framer.feed(buffer, count)
                             for (payload in frames) {
                                 frameCount++
-                                val preview = payload.take(48).joinToString(" ") { "%02X".format(it) }
+                                val decoded = try { MeshtasticProtoDecoder.decode(payload) } catch (_: Exception) { null }
                                 runOnUiThread {
-                                    append("Meshtastic serial frame #$frameCount · ${payload.size} bytes\n$preview${if (payload.size > 48) " …" else ""}\nProtobuf decoding is the next layer.")
+                                    if (decoded != null) {
+                                        append("Meshtastic protobuf decoded · FromRadio ID ${decoded.packetId} · ${payload.size} bytes · frame #$frameCount")
+                                    } else {
+                                        append("Serial frame #$frameCount · ${payload.size} bytes · protobuf decode failed (unsupported or incomplete payload)")
+                                    }
                                 }
                             }
                         }
