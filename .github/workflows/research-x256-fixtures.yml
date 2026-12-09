@@ -1,0 +1,21 @@
+name: RP-13E experimental fixture checks
+on:
+  push:
+    branches: ["research/x64-x256-density"]
+  pull_request:
+    branches: ["research/x64-x256-density"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate RP-13E x256 reference vectors
+        run: python -m unittest discover -s tests -p "test_x256_reference_vectors.py" -v
+      - name: Run existing table demonstration
+        run: python tools/show_tables.py
