@@ -43,3 +43,20 @@ jobs:
           /tmp/test_rprl /tmp/rules.bin
       - name: Run existing table demonstration
         run: python tools/show_tables.py
+
+      - name: Test Python RPFS compiler, parser, and event admission runtime
+        run: python -m unittest discover -s tests -p "test_rpfs.py" -v
+      - name: Generate RPFS fixture for C99 structural validator and lookup
+        run: |
+          python - <<'PY'
+          from rp13e_fsm import Transition, compile_fsm
+          rows = [
+              Transition(0, 0x22, 1, 1, 1, 7),
+              Transition(1, 0x80, 2, 0, 0, 0),
+              Transition(2, 0x81, 3, 128, 0, 0),
+          ]
+          blob = compile_fsm(rows, primitive_ids={1}, installed_variants={0, 1, 128})
+          open("/tmp/fsm.bin", "wb").write(blob)
+          PY
+      - name: Test C99 RPFS structural validator and binary search
+        run: gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_rpfs.c -o /tmp/test_rpfs && /tmp/test_rpfs /tmp/fsm.bin
