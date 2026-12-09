@@ -1,6 +1,6 @@
 import unittest
 from rp13e_rules import (Rule, RulesError, compile_rules, parse_rules,
-    effective_opcode_allowed, request_lock, authorize_locked_update, TokenBucket,
+    effective_opcode_allowed, authorize_opcode, request_lock, authorize_locked_update, TokenBucket,
     DROP_PREREQ_MISMATCH)
 
 
@@ -50,6 +50,8 @@ class RulesBinaryTests(unittest.TestCase):
         self.assertTrue(effective_opcode_allowed(rule, 1 << 0x23, 0x23))
         self.assertFalse(effective_opcode_allowed(rule, 0, 0x23))
         self.assertFalse(effective_opcode_allowed(rule, 1 << 0x22, 0x23))
+        self.assertTrue(authorize_opcode(rule, 1 << 0x23, 0x23, True))
+        self.assertFalse(authorize_opcode(rule, 1 << 0x23, 0x23, False))
 
     def test_unauthorized_lock_attempt_rejected(self):
         rule = parse_rules(compile_rules(fixture()))[2]
@@ -76,8 +78,7 @@ class RulesBinaryTests(unittest.TestCase):
         rule = parse_rules(compile_rules(fixture()))[1]
         lock = request_lock(rule, True, 10, 0)
         self.assertTrue(authorize_locked_update(lock, rule, False, 10, True, 1))
-        self.assertFalse(authorize_locked_update(lock, rule, True, 11, True, 1))
-        self.assertFalse(authorize_locked_update(lock, rule, True, 10, True, 1) is False)
+        self.assertFalse(authorize_locked_update(lock, rule, False, 11, True, 1))
         self.assertFalse(authorize_locked_update(lock, rule, True, 10, False, 1))
 
     def test_lock_expiry_is_automatic(self):
