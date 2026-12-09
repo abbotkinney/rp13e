@@ -9,6 +9,16 @@ and example vectors. The table builder below is an executable Python demo.
 It is **not** a complete protocol implementation, and cross-runtime
 conformance has not yet been demonstrated.
 
+## Experimental x256 reference runtime
+
+`rp13e_x256.py` implements a Python reference decoder for the experimental 19-octet RF envelope: header validation, peer/context admission, BLAKE2s-24 authentication, constant-time tag comparison, monotonic replay rejection, and legacy-frame downgrade rejection for peers marked `require_rp13e`. Run its golden-vector runtime tests with:
+
+```sh
+python -m unittest discover -s tests -p 'test_x256_runtime.py' -v
+```
+
+This is a research/reference implementation only. It does not establish C99, JavaScript, ESP32, persistent replay-state, atomic application-commit, production key-storage, or deployment conformance. The 24-bit tag remains limited to the experimental LoRa/Audio-FSK profile. See [the x256 density investigation](docs/X64-X256-DENSITY-INVESTIGATION.md).
+
 ## Table demo
 
 Requires Python 3.10+ and no third-party packages:
