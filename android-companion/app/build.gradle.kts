@@ -9,7 +9,7 @@ android {
  compileSdk = 35
  dependencies {
   implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
-  implementation("org.meshtastic:protobufs:2.7.23")
+  implementation("org.meshtastic:protobufs:2.8.3")
  }
  defaultConfig {
   applicationId = "org.venicemesh.rp13e"
