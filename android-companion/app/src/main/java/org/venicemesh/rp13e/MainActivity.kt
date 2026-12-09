@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     private fun scanDevices() {
         val devices = usb.deviceList.values.toList()
         val parent = output.parent as? LinearLayout
-        while (parent != null && parent.childCount > 2) parent.removeViewAt(2)
+        while (parent != null && parent.childCount > 3) parent.removeViewAt(3)
         if (devices.isEmpty()) {
             output.text = "No USB device detected. Connect the Seeed kit with USB-C OTG, then tap SCAN USB RADIO.\n\nNo radio configuration or flashing is performed."
             return
