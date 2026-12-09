@@ -77,7 +77,7 @@ def compile_rules(rules: list[Rule]) -> bytes:
         raise RulesError("exactly 32 ctx_sel records required")
     body = b"".join(_encode_record(r) for r in rules)
     digest = hashlib.blake2s(body, digest_size=4).digest()
-    return MAGIC + bytes((SCHEMA_VER, ENTRY_COUNT)) + b"\\x00\\x00" + digest + body
+    return MAGIC + bytes((SCHEMA_VER, ENTRY_COUNT)) + b"\x00\x00" + digest + body
 
 
 def parse_rules(blob: bytes) -> tuple[Rule, ...]:
@@ -85,7 +85,7 @@ def parse_rules(blob: bytes) -> tuple[Rule, ...]:
         raise RulesError(DROP_BAD_TABLE + ": exact file length required")
     if blob[:4] != MAGIC or blob[4] != SCHEMA_VER or blob[5] != ENTRY_COUNT:
         raise RulesError(DROP_BAD_TABLE + ": bad magic/version/count")
-    if blob[6:8] != b"\\x00\\x00":
+    if blob[6:8] != b"\x00\x00":
         raise RulesError(DROP_BAD_TABLE + ": reserved header bytes nonzero")
     body = bytes(blob[HEADER_SIZE:])
     expected = hashlib.blake2s(body, digest_size=4).digest()
