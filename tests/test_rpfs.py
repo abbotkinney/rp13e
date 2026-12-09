@@ -69,12 +69,11 @@ class RpfsBinaryTests(unittest.TestCase):
                                 primitive_ids=PRIMITIVES, installed_variants=VARIANTS)
         calls = []
         handlers = {1: handler or (lambda arg: calls.append(arg) or True)}
-        rt = BoundedFsmRuntime(transitions, rules=[Rule()]*32 + [rule()], ctx_sel=32-0 if False else 0,
+        rules = [Rule(), rule()] + [Rule() for _ in range(30)]
+        rt = BoundedFsmRuntime(transitions, rules=rules, ctx_sel=1,
                                peer_cap_mask=1 << 0x22, authenticated=True, sender_id=10,
                                token_bucket=bucket or TokenBucket(5), primitive_handlers=handlers,
                                installed_variants=VARIANTS)
-        # RPRL indexes are 0..31; install test rule at ctx_sel 1.
-        rt.ctx_sel = 1
         rt.calls = calls
         return rt
 
