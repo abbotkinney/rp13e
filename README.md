@@ -10,6 +10,11 @@ It is **not** a complete protocol implementation, and cross-runtime
 conformance has not yet been demonstrated.
 
 #
+
+## Android-facing RP-13E index dashboard
+
+A responsive, read-only browser dashboard and local Meshtastic host bridge are available in `rp13e_dashboard.py` and `web/index.html`. It exposes status, node discovery, packet activity, and RPRL/RPFS schema panels. See [the Android-facing setup guide](docs/ANDROID-INDEX-AND-BRIDGE.md). This is a browser dashboard, not a native Android APK; the radio must be accessible to the host process. Packet transmission and radio configuration are disabled in the dashboard API.
+
 ## Meshtastic host transport adapter (experimental)
 
 A host-side adapter carries the experimental 19-byte x256 envelope as a Meshtastic `PRIVATE_APP` binary packet. It uses the Meshtastic Python Client API and does not replace firmware or modify radio configuration. See [the adapter guide](docs/MESHTASTIC-RP13E-ADAPTER.md), implementation `meshtastic_rp13e_bridge.py`, and offline tests `tests/test_meshtastic_rp13e_bridge.py`.
