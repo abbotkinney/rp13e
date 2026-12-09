@@ -65,6 +65,16 @@ def find_node(value):
             if found:return found
     return None
 
+def parse_mcp_payload(value):
+    """Decode text content blocks without flattening the labels/data container."""
+    if isinstance(value,dict):
+        if value.get("type")=="text" and isinstance(value.get("text"),str):
+            try: return parse_mcp_payload(json.loads(value["text"]))
+            except ValueError: return value
+        return {k:parse_mcp_payload(v) for k,v in value.items()}
+    if isinstance(value,list): return [parse_mcp_payload(v) for v in value]
+    return value
+
 def find_timeseries(value):
     if isinstance(value,dict):
         if isinstance(value.get("labels"),list) and isinstance(value.get("data"),list):
@@ -97,9 +107,11 @@ def parse_timestamp(ts):
     return int(dt.timestamp())
 
 def normalize_query_result(metric_result,node_id):
-    raw=unwrap(metric_result)
+    raw=parse_mcp_payload(metric_result)
     series=find_timeseries(raw)
-    if not series: raise RuntimeError("Netdata query_metrics response has no recognized labels/data time-series structure")
+    if not series:
+        preview=json.dumps(raw,default=str,sort_keys=True)[:5000]
+        raise RuntimeError("Netdata query_metrics response has no recognized labels/data time-series structure; response preview="+preview)
     labels=series["labels"]; data=series["data"]
     db=series.get("db",{})
     dim_meta=db.get("dimensions",{})
