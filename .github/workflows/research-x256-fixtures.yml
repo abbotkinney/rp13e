@@ -39,7 +39,7 @@ jobs:
         run: node tests-js/rprl.test.mjs /tmp/rules.bin
       - name: Test C99 RPRL structural validator
         run: |
-          gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_rprl.c -o /tmp/test_rprl /tmp/rules.bin
-          /tmp/test_rprl
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_rprl.c -o /tmp/test_rprl
+          /tmp/test_rprl /tmp/rules.bin
       - name: Run existing table demonstration
         run: python tools/show_tables.py
