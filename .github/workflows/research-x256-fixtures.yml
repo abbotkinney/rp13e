@@ -19,6 +19,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_x256_reference_vectors.py" -v
       - name: Test x256 authenticated envelope runtime and replay policy
         run: python -m unittest discover -s tests -p "test_x256_runtime.py" -v
+      - name: Test experimental Netdata telemetry profile and x256 round trip
+        run: python -m unittest discover -s tests -p "test_netdata_telemetry.py" -v
       - name: Test Python SipHash-2-4 reference vectors
         run: python -m unittest discover -s tests -p "test_siphash24.py" -v
       - name: Test JavaScript SipHash-2-4 reference vectors
@@ -43,7 +45,6 @@ jobs:
           /tmp/test_rprl /tmp/rules.bin
       - name: Run existing table demonstration
         run: python tools/show_tables.py
-
       - name: Test Python RPFS compiler, parser, and event admission runtime
         run: python -m unittest discover -s tests -p "test_rpfs.py" -v
       - name: Generate RPFS fixture for C99 structural validator and lookup
@@ -60,7 +61,6 @@ jobs:
           PY
       - name: Test C99 RPFS structural validator and binary search
         run: gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_rpfs.c -o /tmp/test_rpfs && /tmp/test_rpfs /tmp/fsm.bin
-
       - name: Test JavaScript RPFS structural validator
         run: node tests-js/rpfs.test.mjs /tmp/fsm.bin
       - name: Test Python RPRL and RPFS integration
