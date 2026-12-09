@@ -36,3 +36,7 @@ The following remain pending until their source and tests are committed:
 
 Do not interpret planned paths or target configurations as implemented code.
 See [docs/INTEROPERABILITY.md](docs/INTEROPERABILITY.md) for current status.
+
+## Experimental density branch
+
+The isolated [x256 density investigation](docs/X64-X256-DENSITY-INVESTIGATION.md) records the proposed authenticated x256 inner payload, its dependency on a fully specified 19-byte envelope and MAC transcript, and the verification gates. It does not claim x256 is implemented or interoperable.
