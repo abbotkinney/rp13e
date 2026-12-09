@@ -25,5 +25,22 @@ jobs:
         run: node tests-js/siphash24.test.mjs
       - name: Test C99 SipHash-2-4 reference vectors
         run: gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_siphash24.c -o /tmp/test_siphash24 && /tmp/test_siphash24
+      - name: Test Python RPRL compiler, parser, and policy evaluator
+        run: python -m unittest discover -s tests -p "test_rules_bin.py" -v
+      - name: Generate RPRL fixture for cross-language structural validators
+        run: |
+          python - <<'PY'
+          from rp13e_rules import Rule, compile_rules
+          rules = [Rule() for _ in range(32)]
+          rules[1] = Rule(1, 0x0D, 7, 2, 300, 60, 1 << 0x23)
+          open("/tmp/rules.bin", "wb").write(compile_rules(rules))
+          PY
+      - name: Test JavaScript RPRL structural validator
+        run: node tests-js/rprl.test.mjs /tmp/rules.bin
+      - name: Test C99 RPRL structural validator
+        run: |
+          cp /tmp/rules.bin /tmp/rules_fixture.bin
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_rprl.c -o /tmp/test_rprl
+          /tmp/test_rprl
       - name: Run existing table demonstration
         run: python tools/show_tables.py
