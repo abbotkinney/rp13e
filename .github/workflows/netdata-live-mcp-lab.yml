@@ -8,7 +8,6 @@ on:
       - "rp13e_telemetry.py"
       - "rp13e_x256.py"
       - "scripts/netdata_live_mcp_lab.py"
-      - "tests/**"
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,13 +39,14 @@ jobs:
           sudo journalctl -u netdata --no-pager -n 100 || true
           exit 1
       - name: Discover tools and extract live observations through Netdata MCP
-        run: python scripts/netdata_live_mcp_lab.py --endpoint http://127.0.0.1:19999/mcp --output /tmp/netdata-mcp-observations.json
-      - name: Transport MCP observations through RP-13E and verify reconstruction
-        run: python scripts/netdata_live_mcp_lab.py --replay /tmp/netdata-mcp-observations.json --transport-only --output /tmp/rp13e-live-report.json
-      - name: Upload reproducible live MCP and transport evidence
+        run: python scripts/netdata_live_mcp_lab.py --endpoint http://127.0.0.1:19999/mcp --observations-output /tmp/netdata-mcp-observations.json --output /tmp/netdata-mcp-live-report.json
+      - name: Transport extracted MCP observations through RP-13E and verify reconstruction
+        run: python scripts/netdata_live_mcp_lab.py --replay /tmp/netdata-mcp-observations.json --output /tmp/rp13e-live-report.json
+      - name: Upload live MCP and transport evidence
         uses: actions/upload-artifact@v4
         with:
           name: netdata-mcp-rp13e-live-lab
           path: |
             /tmp/netdata-mcp-observations.json
+            /tmp/netdata-mcp-live-report.json
             /tmp/rp13e-live-report.json
