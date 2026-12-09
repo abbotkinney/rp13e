@@ -6,7 +6,7 @@ from rp13e_fsm import (
     DROP_RATE_LIMITED, FsmError, NO_TRANSITION, BoundedFsmRuntime,
     Transition, compile_fsm, parse_fsm,
 )
-from rp13e_rules import Rule, TokenBucket
+from rp13e_rules import BoardLock, Rule, TokenBucket
 
 PRIMITIVES = {1}
 VARIANTS = {0, 1, 128}
@@ -64,14 +64,14 @@ class RpfsBinaryTests(unittest.TestCase):
             bad = bytearray(blob); bad[6:8] = count.to_bytes(2, "big")
             with self.assertRaises(FsmError): parse_fsm(bad, primitive_ids=PRIMITIVES, installed_variants=VARIANTS)
 
-    def make_runtime(self, handler=None, *, bucket=None):
+    def make_runtime(self, handler=None, *, bucket=None, lock=None):
         transitions = parse_fsm(compile_fsm(fixture(), primitive_ids=PRIMITIVES, installed_variants=VARIANTS),
                                 primitive_ids=PRIMITIVES, installed_variants=VARIANTS)
         calls = []
         handlers = {1: handler or (lambda arg: calls.append(arg) or True)}
         rules = [Rule(), rule()] + [Rule() for _ in range(30)]
         rt = BoundedFsmRuntime(transitions, rules=rules, ctx_sel=1,
-                               peer_cap_mask=1 << 0x22, authenticated=True, sender_id=10,
+                               peer_cap_mask=1 << 0x22, authenticated=True, sender_id=10, lock=lock,
                                token_bucket=bucket or TokenBucket(5), primitive_handlers=handlers,
                                installed_variants=VARIANTS)
         rt.calls = calls
@@ -97,6 +97,11 @@ class RpfsBinaryTests(unittest.TestCase):
         self.assertEqual(rt.step_network_event(0x22, now_ms=0).status, DROP_OPCODE)
         self.assertEqual((rt.state, rt.calls), (0, []))
 
+    def test_active_board_lock_denies_before_lookup_or_action(self):
+        rt = self.make_runtime(lock=BoardLock(99, 9, 60000))
+        self.assertEqual(rt.step_network_event(0x22, now_ms=1).status, DROP_PREREQ_MISMATCH)
+        self.assertEqual((rt.state, rt.calls), (0, []))
+
     def test_action_failure_keeps_state(self):
         rt = self.make_runtime(handler=lambda arg: False)
         self.assertEqual(rt.step_network_event(0x22, now_ms=0).status, DROP_ACTION_FAILED)
@@ -107,7 +112,8 @@ class RpfsBinaryTests(unittest.TestCase):
         self.assertEqual(rt.step_internal_event(0x80, now_ms=0, trusted_local=False,
                                                 internal_event_ids={0x80}).status, DROP_PREREQ_MISMATCH)
         self.assertEqual(rt.step_network_event(0x80, now_ms=0).status, DROP_PREREQ_MISMATCH)
-        self.assertEqual(rt.step_internal_event(0x80, now_ms=0, trusted_local=True,
+        self.assertEqual(rt.step_network_event(0x22, now_ms=0).status, APPLIED)
+        self.assertEqual(rt.step_internal_event(0x80, now_ms=1, trusted_local=True,
                                                 internal_event_ids={0x80}).status, APPLIED)
         self.assertEqual(rt.state, 2)
 
