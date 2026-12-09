@@ -36,6 +36,8 @@ class MCPClient:
     def initialize(self):
         result=self.request("initialize",{"protocolVersion":self.protocol_version,"capabilities":{},
             "clientInfo":{"name":"rp13e-netdata-lab","version":"0.1.0"}})
+        if isinstance(result,dict) and result.get("protocolVersion"):
+            self.protocol_version=result["protocolVersion"]
         self._post({"jsonrpc":"2.0","method":"notifications/initialized"},notification=True)
         return result
     def list_tools(self): return self.request("tools/list")
