@@ -1,0 +1,20 @@
+{
+  "registry_version": "1.1.0",
+  "action_profiles": [
+    {
+      "id": 0,
+      "slug": "opaque-arg-v1",
+      "anycast_dst_offset": null,
+      "arg_bytes": 8
+    },
+    {
+      "id": 1,
+      "slug": "anycast-action-v1",
+      "anycast_dst_offset": 5,
+      "anycast_dst_width": 2,
+      "anycast_dst_endian": "big",
+      "sub_arg_offset": 7,
+      "sub_arg_width": 6
+    }
+  ]
+}
