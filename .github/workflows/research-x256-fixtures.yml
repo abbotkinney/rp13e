@@ -65,3 +65,5 @@ jobs:
         run: node tests-js/rpfs.test.mjs /tmp/fsm.bin
       - name: Test Python RPRL and RPFS integration
         run: python -m unittest discover -s tests -p "test_fsm_bin.py" -v
+      - name: Test Meshtastic RP-13E host transport adapter
+        run: python -m unittest discover -s tests -p "test_meshtastic_rp13e_bridge.py" -v
