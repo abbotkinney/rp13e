@@ -9,7 +9,14 @@ and example vectors. The table builder below is an executable Python demo.
 It is **not** a complete protocol implementation, and cross-runtime
 conformance has not yet been demonstrated.
 
-## Experimental x256 reference runtime
+#
+## Meshtastic host transport adapter (experimental)
+
+A host-side adapter carries the experimental 19-byte x256 envelope as a Meshtastic `PRIVATE_APP` binary packet. It uses the Meshtastic Python Client API and does not replace firmware or modify radio configuration. See [the adapter guide](docs/MESHTASTIC-RP13E-ADAPTER.md), implementation `meshtastic_rp13e_bridge.py`, and offline tests `tests/test_meshtastic_rp13e_bridge.py`.
+
+This is not a live radio test or ESP32 firmware integration. The adapter currently uses the x256 reference profile's keyed BLAKE2s-24 tag; SipHash-2-4 remains a separate reference primitive and is not negotiated here. Replay state remains in-memory and must become durable/atomic before production use.
+
+# Experimental x256 reference runtime
 
 `rp13e_x256.py` implements a Python reference decoder for the experimental 19-octet RF envelope: header validation, peer/context admission, BLAKE2s-24 authentication, constant-time tag comparison, monotonic replay rejection, and legacy-frame downgrade rejection for peers marked `require_rp13e`. Run its golden-vector runtime tests with:
 
