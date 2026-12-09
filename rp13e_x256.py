@@ -80,6 +80,21 @@ def make_tag(peer: PeerSecurity, outer_hdr: int, counter: int,
     ).digest()
 
 
+def extract_sender_id(inner_frame: bytes) -> int:
+    """Extract origin ID using the inner opcode's defined frame layout.
+
+    The shared x256 golden corpus uses 0x23 WEB_PATCH_EX, whose sender_id
+    occupies bytes 1..2. The 0x22 WEB_ACTION layout keeps sender_id at 3..4.
+    """
+    if len(inner_frame) != INNER_LEN:
+        raise X256Error(STATUS_BAD_ENCODING)
+    if inner_frame[0] == 0x23:
+        return int.from_bytes(inner_frame[1:3], "big")
+    if inner_frame[0] == 0x22:
+        return int.from_bytes(inner_frame[3:5], "big")
+    raise X256Error(STATUS_BAD_ENCODING)
+
+
 def decode_x256(envelope: bytes,
                 peers: Mapping[int, PeerSecurity]) -> AcceptedEnvelope:
     """Authenticate, enforce per-peer context/replay policy, then accept.
@@ -104,7 +119,7 @@ def decode_x256(envelope: bytes,
     inner = envelope[3:16]
     if len(inner) != INNER_LEN:
         raise X256Error(STATUS_BAD_ENCODING)
-    sender_id = int.from_bytes(inner[3:5], "big")
+    sender_id = extract_sender_id(inner)
     if sender_id == 0 or sender_id >= 0xFF00:
         raise X256Error(STATUS_BAD_ID)
 
@@ -136,7 +151,7 @@ def reject_legacy_downgrade(frame: bytes,
     """Reject a raw 13-byte v1 frame when its provisioned peer requires RP-13E."""
     if len(frame) != INNER_LEN:
         raise X256Error(STATUS_BAD_ENCODING)
-    sender_id = int.from_bytes(frame[3:5], "big")
+    sender_id = extract_sender_id(frame)
     if sender_id == 0 or sender_id >= 0xFF00:
         raise X256Error(STATUS_BAD_ID)
     peer = peers.get(sender_id)
