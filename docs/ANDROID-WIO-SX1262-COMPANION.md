@@ -8,19 +8,19 @@ Lists attached USB devices, vendor/product IDs, interface count, and permission 
 
 ## Milestone B — receive-only USB serial
 
-The app uses usb-serial-for-android to probe supported CDC/CP210x/CH34x serial adapters, opens the first serial port at 115200 8-N-1, and reads bytes on a background thread. A streaming framer extracts Meshtastic serial API payload boundaries (0x94 0xC3 + 16-bit big-endian length). The screen displays frame count, payload size, and a short hex preview.
+The app uses usb-serial-for-android to probe supported CDC/CP210x/CH34x serial adapters, opens the first serial port at 115200 8-N-1, and reads bytes on a background thread. A streaming framer extracts Meshtastic serial API payload boundaries (0x94 0xC3 + 16-bit big-endian length). The screen decodes each frame using the official Meshtastic FromRadio protobuf model and displays the protobuf packet ID. It deliberately does not dump user names, messages, or coordinates into logs.
 
 **Safety boundary:** this milestone sends no serial payloads, radio commands, configuration writes, firmware updates, or flash/erase operations. The serial library may initialize the host serial port; it does not intentionally transmit Meshtastic commands.
 
 ## Not yet implemented
 
-- Meshtastic protobuf decoding and typed packet/node events.
+- Typed extraction of NodeInfo, User, DeviceMetrics, and packet data into the normalized in-app node model.
 - Live node table and normalized dashboard API adapter on Android.
 - RP13E envelope verification in Android.
 - Durable replay-state storage and key provisioning UI.
 - Verified handling of every possible USB bridge/serial chipset and board-specific baud-rate behavior.
 
-Do not claim live mesh connectivity based only on USB serial framing. Protobuf decoding and hardware validation remain separate gates.
+Protobuf decode success confirms the framing and protobuf layer for received frames. A populated live node list and RP13E envelope verification are still separate milestones.
 
 ## Hardware test procedure
 
