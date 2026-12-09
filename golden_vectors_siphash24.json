@@ -1,0 +1,25 @@
+{
+  "schema": "rp13e-siphash24-vectors",
+  "schema_version": 1,
+  "output_encoding": "standard 8-byte little-endian SipHash-2-4 output",
+  "rf_tag_rule": "tag_24 is output bytes [0:3]; experimental only",
+  "vectors": [
+    {
+      "id": "siphash24-official-15-byte",
+      "key_hex": "000102030405060708090a0b0c0d0e0f",
+      "message_hex": "000102030405060708090a0b0c0d0e",
+      "output_le_hex": "e545be4961ca29a1",
+      "tag24_hex": "e545be",
+      "source": "Aumasson-Bernstein SipHash reference test vector"
+    },
+    {
+      "id": "rp13e-transcript-28-byte",
+      "key_hex": "000102030405060708090a0b0c0d0e0f",
+      "message_hex": "00000001fb180345937dc35343000123000a0101ff80000200030004",
+      "message_length_octets": 28,
+      "output_le_hex": "593feccbdb0b9dd0",
+      "tag24_hex": "593fec",
+      "note": "Research parity vector using the agreed transcript field order; not a deployed profile."
+    }
+  ]
+}
