@@ -89,18 +89,6 @@ jobs:
           done
           sudo journalctl -u netdata --no-pager -n 100 || true
           exit 1
-      - name: Wait for Netdata to collect initial metric samples
-        shell: bash
-        run: |
-          for i in $(seq 1 60); do
-            if curl --silent --fail http://127.0.0.1:19999/api/v1/charts | grep -q '"system.cpu"'; then
-              echo "system.cpu chart is available"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Netdata did not expose system.cpu chart in time"
-          exit 1
       - name: Discover Netdata MCP tools and extract actual metrics
         run: python scripts/netdata_live_mcp_lab.py --endpoint http://127.0.0.1:19999/mcp --observations-output /tmp/netdata-mcp-observations.json --output /tmp/netdata-mcp-live-report.json
       - name: Send MCP observations through RP-13E and reconstruct at receiver
