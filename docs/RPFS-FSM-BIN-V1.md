@@ -14,7 +14,7 @@ All integers are unsigned big-endian. The file is exactly `12 + 8 * transition_c
 | 4 | 1 | schema_ver | `1` |
 | 5 | 1 | reserved | MUST be zero |
 | 6 | 2 | transition_count | u16 BE, range 1..1024 |
-| 8 | 4 | body_digest | BLAKE2s-32, `digest_size=4`, over transition body only |
+| 8 | 4 | table_digest | BLAKE2s-32, `digest_size=4`, over transition body only |
 
 ### Transition record (8 bytes)
 
