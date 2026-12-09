@@ -10,7 +10,7 @@ It is **not** a complete protocol implementation, and cross-runtime
 conformance has not yet been demonstrated.
 
 #
-
+ 
 ## Android-facing RP-13E index dashboard
 
 A responsive, read-only browser dashboard and local Meshtastic host bridge are available in `rp13e_dashboard.py` and `web/index.html`. It exposes status, node discovery, packet activity, and RPRL/RPFS schema panels. See [the Android-facing setup guide](docs/ANDROID-INDEX-AND-BRIDGE.md). This is a browser dashboard, not a native Android APK; the radio must be accessible to the host process. Packet transmission and radio configuration are disabled in the dashboard API.
@@ -30,6 +30,16 @@ python -m unittest discover -s tests -p 'test_x256_runtime.py' -v
 ```
 
 This is a research/reference implementation only. It does not establish C99, JavaScript, ESP32, persistent replay-state, atomic application-commit, production key-storage, or deployment conformance. The 24-bit tag remains limited to the experimental LoRa/Audio-FSK profile. See [the x256 density investigation](docs/X64-X256-DENSITY-INVESTIGATION.md).
+
+## Smart-node relay and sparse-fax profile
+
+[SMART_NODE_RELAY_AND_SPARSE_FAX_PROFILE.md](docs/SMART_NODE_RELAY_AND_SPARSE_FAX_PROFILE.md) records the current capability boundary and proposed relay/cache authorization, TTL and backpressure, Oscar telemetry, sparse-fax recovery, and airtime/energy accounting rules. A focused regression test checks that malformed headers and disallowed contexts are rejected before MAC computation:
+
+```sh
+python -m unittest discover -s tests -p 'test_smart_node_profile_contract.py' -v
+```
+
+The profile is not a wire-format amendment and does not claim that the proposed relay, cache, fax-recovery, or radio-accounting subsystems are implemented.
 
 ## Table demo
 
