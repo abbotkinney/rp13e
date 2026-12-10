@@ -1,26 +1,35 @@
 # Seeed XIAO ESP32-S3 SRR-1 qualification firmware
 
-Target hardware is the documented Seeed Studio XIAO ESP32-S3 B2B controller paired with the Wio-SX1262 B2B kit. ESP-IDF target is esp32s3. This qualification image tests the RP13E/SRR-1 codec and the ESP-IDF mbedTLS SHA-256 provider against the standard SHA-256("abc") known-answer vector. It does not initialize the SX1262 radio, configure GPIO38, install manifests, access actuators, enable network updates, or provision trust keys. A partition-backed storage adapter is compiled but explicitly disabled by default through Kconfig; the firmware asserts that the storage callbacks remain unavailable.
+Target hardware is the documented Seeed Studio XIAO ESP32-S3 B2B controller paired with the Wio-SX1262 B2B kit. ESP-IDF target is `esp32s3`; CI uses ESP-IDF v5.3.6.
 
-## Build and flash
+## Qualification coverage
 
-Use Espressif ESP-IDF 5.3 or compatible 5.x:
+At boot the firmware runs:
+- SRR-1 eight-byte codec golden-vector check.
+- 100,000 decode iterations with average timing, free/minimum heap and FreeRTOS stack high-water telemetry.
+- ESP-IDF mbedTLS SHA-256 known-answer test for the standard `abc` vector.
+- libsodium Ed25519 verification known-answer test using RFC 8032 test vector 1.
+- Fail-closed test proving Ed25519 verification rejects a signature when no trusted public key is installed.
+- Assertion that manifest flash storage remains disabled by default.
+
+The Ed25519 provider uses the pinned `esphome/libsodium 1.10021.12` verification-only ESP-IDF component. The component is an ISC-licensed libsodium 1.0.21 port; it includes detached Ed25519 verification but excludes signing and key generation. The test public key is a public RFC test vector and is cleared immediately after the test. It is not a production trust anchor.
+
+## Build
 
 ```sh
 cd esp32/srr1_qualification
 idf.py set-target esp32s3
 idf.py build
-idf.py -p PORT flash monitor
 ```
 
-The custom partition table reserves two 64 KiB data slots; this firmware does not write them. Before flashing, verify exact board revision, flash capacity, bootloader configuration and existing partition layout. Do not overwrite the working RP-13 image or stored data.
+GitHub Actions installs ESP-IDF v5.3.6 with Espressif's installer action, then compiles this target.
 
-## Boot measurements
+## Storage safety
 
-The firmware reports fixed-vector codec correctness, average decode time over 100,000 iterations, free and minimum heap, and FreeRTOS stack high-water mark. Record chip/module revision, IDF version, CPU frequency, flash size, compiler settings and serial log with the measurements.
+A partition-backed adapter for `srr_a` and `srr_b` is compiled. It checks partition bounds, four-byte write alignment and erase-sector alignment. Its Kconfig option `SRR1_ENABLE_MANIFEST_STORAGE` defaults to disabled; the qualification firmware asserts that initialization returns `ESP_ERR_NOT_SUPPORTED`. The adapter's flush is a no-op because ESP-IDF partition writes are synchronous; the portable core still performs complete read-back verification before writing the commit word.
 
-## Scope and current storage status
+No manifest installation is invoked. No production public key is provisioned or persisted. Do not enable the storage option until trust-anchor provisioning, anti-rollback state, physical flash layout, power-failure recovery and flash wear are qualified.
 
-The portable C persistence engine now uses an explicit 113-byte big-endian slot header, incremental hash-provider callbacks, fixed 256-byte read/write chunks, CRC and digest read-back validation, and an inactive-slot aligned four-byte commit word written last. Host C99 tests exercise durable-flash simulation, sequence anti-replay, corruption, signature rejection and reboot at each modeled storage operation.
+## Hardware safety
 
-This does not yet constitute production ESP32 persistence. The ESP-IDF-specific flash adapter and vetted cryptographic provider are not wired into this image. Do not enable manifest installation until those adapters are reviewed and tested on hardware. No radio, OTA, signer trust, network update, or actuator execution is enabled.
+This image does not initialize the SX1262 radio, configure GPIO38, access actuators, enable OTA/network updates, or write either manifest partition. Before any future flash operation, verify exact board revision, flash capacity, bootloader configuration and existing partition layout. Do not overwrite the working RP-13 image or stored data.
