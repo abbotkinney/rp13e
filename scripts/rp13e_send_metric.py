@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Send one experimental telemetry frame to an RP13E machine runtime."""
 import argparse
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from machine_runtime import load_config, send_frame
 
 def main():
