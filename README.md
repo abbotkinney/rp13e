@@ -22,8 +22,9 @@ firmware targets the documented Seeed XIAO ESP32-S3 B2B + Wio-SX1262 kit,
 it exercises the codec, ESP-IDF mbedTLS SHA-256 and a pinned MIT-licensed ESPHome port of libsodium for Ed25519 verification; it does not touch the radio or GPIO38. The partition-backed flash adapter is compiled but disabled by default, and the firmware asserts that it remains disabled.
 
 See [SRR-1 bounded persistence](docs/SRR-1-BOUNDED-STREAMING-PERSISTENCE.md),
-[hardware qualification plan](docs/SRR-1-HARDWARE-QUALIFICATION-PLAN.md) and
-[signed dictionary update](docs/SRR-1-SIGNED-DICTIONARY-UPDATE.md).
+[hardware qualification plan](docs/SRR-1-HARDWARE-QUALIFICATION-PLAN.md),
+[trust-anchor and anti-rollback plan](docs/SRR-1-ESP32-TRUST-ANCHOR-AND-ANTI-ROLLBACK.md),
+and [signed dictionary update](docs/SRR-1-SIGNED-DICTIONARY-UPDATE.md).
 Host C99, Python, JavaScript and two-machine conformance tests are passing. The ESP-IDF project now uses the official installer action with ESP-IDF v5.3.6, tests SHA-256 and Ed25519 against known-answer vectors, and compiles the gated partition adapter; the final build is pending. No physical board test, production trust-anchor provisioning, manifest installation, OTA or actuator authority is claimed.
 
 #
