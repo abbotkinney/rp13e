@@ -34,7 +34,11 @@ def connect(sqlite_path=None):
         try: import psycopg
         except ImportError as exc:
             raise RuntimeError("DATABASE_URL requires psycopg[binary]>=3.2") from exc
-        return _PostgresCompat(psycopg.connect(url, connect_timeout=5))
+        conn = psycopg.connect(url, connect_timeout=5)
+        # Keep all unqualified LWeb SQL inside the isolated, non-API schema.
+        # The schema is provisioned separately; this connection does not create it.
+        conn.execute("SET search_path TO lweb, public")
+        return _PostgresCompat(conn)
     path = sqlite_path or os.environ.get("LWEB_ENROLLMENT_DB", "/var/data/lweb-enrollment.sqlite3")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=10)
