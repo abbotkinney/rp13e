@@ -76,7 +76,7 @@ impl PacketBoundary for MeshCoreBleAdapter {
  fn max_payload(&self)->usize{crate::venice::meshcore::MAX_DATAGRAM}
  fn channel_access_authority(&self)->&'static str{"meshcore-firmware"}
  fn send(&mut self,destination:&str,channel:&str,payload:&[u8])->Result<String,BoundaryError>{
-  if channel!=self.channel_label{return Err(BoundaryError::Unsupported)}
+  if channel!=self.channel_id{return Err(BoundaryError::Unsupported)}
   if destination!="@channel"&&destination!="broadcast"{return Err(BoundaryError::Unsupported)}
   self.send_channel(payload).map_err(|e|match e{AdapterSendError::NotReady=>BoundaryError::NotReady,AdapterSendError::TooLarge=>BoundaryError::TooLarge,AdapterSendError::InvalidDestination=>BoundaryError::Unauthorized,AdapterSendError::Unsupported=>BoundaryError::Unsupported,AdapterSendError::StackRejected=>BoundaryError::UnderlyingStack("native stack rejected packet".into())})?;
   Ok("meshcore-channel-datagram-queued".into())
