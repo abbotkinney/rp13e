@@ -1,2 +1,2 @@
 dependencies:
-  esphome/libsodium: "1.10021.12"
+  espressif/libsodium: "1.0.22~1"

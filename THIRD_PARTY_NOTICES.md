@@ -1,12 +1,11 @@
 # Third-party notices
 
-## ESPHome libsodium ESP-IDF component
+## Espressif libsodium ESP-IDF component
 
-- Component: `esphome/libsodium`
-- Pinned version: `1.10021.12`
-- Source: https://github.com/esphome-libs/libsodium
-- The ESPHome port is distributed under the MIT License (copyright 2021 Otto Winter).
-- The bundled upstream libsodium 1.0.21 code is distributed under the ISC License.
-- This project uses the component's Ed25519 detached-verification subset only; signing and key generation are not linked.
+- Component: `espressif/libsodium`
+- Pinned version: `1.0.22~1`
+- Source: https://github.com/jedisct1/libsodium
+- License: ISC.
+- The full component is used for Ed25519 signing/verification, X25519 key agreement, BLAKE2b transcript KDF, random generation, and XChaCha20-Poly1305 authenticated encryption.
 
-The component's repository contains the MIT license text. The upstream libsodium license and notices are maintained by the upstream project. Preserve both license notices and the upstream source attribution in any binary/source redistribution that includes this dependency.
+Preserve the upstream ISC license and source attribution in any binary/source redistribution that includes this dependency.
