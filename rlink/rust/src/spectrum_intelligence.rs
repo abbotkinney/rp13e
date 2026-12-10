@@ -8,7 +8,10 @@ use std::collections::BTreeMap;
 impl SpectrumIntelligence{
  pub fn new(stale_after_ms:u64)->Self{Self{activity:BTreeMap::new(),stale_after_ms}}
  pub fn observe(&mut self,o:ChannelObservation,now_ms:u64,payload_bytes:u64)->Result<&ChannelActivity,ObservationError>{
-  if o.source.trim().is_empty(){return Err(ObservationError::MissingSource)}if o.channel_id.trim().is_empty(){return Err(ObservationError::MissingChannel)}if o.confidence_permille>1000{return Err(ObservationError::InvalidConfidence)}if now_ms.saturating_sub(o.observed_at_ms)>self.stale_after_ms{return Err(ObservationError::StaleObservation)}
+  if o.source.trim().is_empty(){return Err(ObservationError::MissingSource)}
+  if o.channel_id.trim().is_empty(){return Err(ObservationError::MissingChannel)}
+  if o.confidence_permille>1000{return Err(ObservationError::InvalidConfidence)}
+  if now_ms.saturating_sub(o.observed_at_ms)>self.stale_after_ms{return Err(ObservationError::StaleObservation)}
   let key=(o.transport.clone(),o.channel_id.clone(),o.preset.clone());let window=o.observed_at_ms/60000*60000;
   let a=self.activity.entry(key).or_insert_with(||ChannelActivity{transport:o.transport.clone(),channel_id:o.channel_id.clone(),channel_label:o.channel_label.clone(),preset:o.preset.clone(),window_start_ms:window,messages:0,bytes:0,airtime_us:0,last_observed_at_ms:o.observed_at_ms,observations:0,rssi_dbm:o.rssi_dbm,snr_cdb:o.snr_cdb,source:o.source.clone(),confidence_permille:o.confidence_permille});
   if a.window_start_ms!=window{a.window_start_ms=window;a.messages=0;a.bytes=0;a.airtime_us=0;a.observations=0;}
