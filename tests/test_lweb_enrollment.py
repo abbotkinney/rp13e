@@ -35,4 +35,18 @@ class EnrollmentTests(unittest.TestCase):
   self.assertEqual(s,400)
  def test_aggregate_status_only(self):
   s,b=self.req("/api/status"); self.assertEqual(s,200); self.assertEqual(b["active_machines"],1); self.assertNotIn("node-alpha",json.dumps(b))
+
+ def test_expired_invitation_rejected(self):
+  _,inv=self.req("/api/invitations",{},"Bearer "+"a"*48)
+  with self.m.connect() as db:
+   db.execute("UPDATE invitations SET expires_at=0 WHERE invite_id=?",(inv["invite_id"],))
+  pub=base64.b64encode(bytes(range(2,34))).decode()
+  s,b=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"expired-node","ed25519_public_key":pub})
+  self.assertEqual(s,401)
+ def test_invitation_secret_is_not_stored(self):
+  _,inv=self.req("/api/invitations",{},"Bearer "+"a"*48)
+  with self.m.connect() as db:
+   row=db.execute("SELECT token_hash FROM invitations WHERE invite_id=?",(inv["invite_id"],)).fetchone()
+  self.assertEqual(len(row[0]),64)
+  self.assertNotEqual(row[0],inv["invite_token"])
 if __name__=="__main__": unittest.main()
