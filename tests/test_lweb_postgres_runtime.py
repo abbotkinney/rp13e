@@ -89,6 +89,8 @@ class PostgreSQLRuntimeRevocationTests(unittest.TestCase):
                 timestamp_offset_s=8, counter=2)
         self.assertEqual(self.runtime.status()["persisted_events"], 1)
         self.assertEqual(self.runtime.frames_rejected, 1)
+        self.assertFalse(self.runtime.status()["peer"]["trusted"])
+        self.assertEqual(self.runtime.status()["peer"]["identity_status"], "revoked")
 
 if __name__ == "__main__":
     unittest.main()
