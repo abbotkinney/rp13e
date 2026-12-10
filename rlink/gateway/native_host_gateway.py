@@ -18,7 +18,9 @@ class DriverError(RuntimeError): pass
 class MeshtasticDriver:
     def __init__(self, interface=None, port=None, host=None):
         try:
-            if port:
+            if interface is not None:
+                self.iface=interface
+            elif port:
                 from meshtastic.serial_interface import SerialInterface
                 self.iface=SerialInterface(devPath=port)
             elif host:
