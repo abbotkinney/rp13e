@@ -63,13 +63,12 @@ int srr1_install_manifest(const srr1_storage_t*s,uint32_t seq,const uint8_t*p,si
 
 int srr1_stream_install_begin(srr1_stream_install_t *st,const srr1_storage_t *s,uint32_t seq,uint32_t total_length,
  const uint8_t digest[32],const uint8_t sig[64],const srr1_hash_provider_t *hash,srr1_verify_fn verify,void *ctx) {
- srr1_manifest_info_t old;unsigned active=0;int have;uint8_t head[SRR1_SLOT_HEADER_SIZE],msg[40];
- if(!st||!s||!total_length||total_length>s->slot_capacity-SRR1_SLOT_HEADER_SIZE-3u||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!seq||!digest||!sig||!hash||!verify||s->slot_capacity<SRR1_SLOT_HEADER_SIZE+4)return -1;
+ srr1_manifest_info_t old;unsigned active=0;int have;uint8_t head[SRR1_SLOT_HEADER_SIZE];
+ if(!st||!s||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!seq||!total_length||!digest||!sig||!hash||!verify||s->slot_capacity<SRR1_SLOT_HEADER_SIZE+4||total_length>s->slot_capacity-SRR1_SLOT_HEADER_SIZE-3u)return -1;
  have=srr1_load_manifest(s,hash,verify,ctx,&active,&old);if(have<0)return -2;if(have&&seq<=old.sequence)return -3;
- signed_message(seq,0,digest,msg);
  /* Signature covers the real payload length, so final verification is deferred. */
  memset(st,0,sizeof(*st));st->storage=s;st->hash=hash;st->verify=verify;st->crypto_ctx=ctx;st->sequence=seq;st->total_length=total_length;memcpy(st->digest,digest,32);memcpy(st->signature,sig,64);st->target_slot=have?(active^1u):0u;
- st->crc_state=0xffffffffu;st->total_length=0;
+ st->crc_state=0xffffffffu;
  if(hash->init(ctx))return -4;
  memset(head,0xff,sizeof(head));wr32(head+OFF_MAGIC,SRR1_SLOT_MAGIC);wr32(head+OFF_SEQUENCE,seq);
  /* Length and CRC are written at finish; payload is streamed after the fixed header. */
