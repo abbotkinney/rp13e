@@ -57,7 +57,7 @@ impl LoRaAirtimeConfig {
             .saturating_mul(1u64 << self.spreading_factor)
             .saturating_mul(1_000_000);
         let denominator_us = 4u64 * self.bandwidth_hz as u64;
-        Ok((numerator_us + denominator_us - 1) / denominator_us)
+        Ok(numerator_us.div_ceil(denominator_us))
     }
 }
 
