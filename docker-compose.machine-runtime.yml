@@ -7,11 +7,6 @@ services:
       POSTGRES_DB: lweb
     volumes:
       - lweb-postgres-data:/var/lib/postgresql/data
-    environment:
-      DATABASE_URL: postgresql://lweb:lweb-test-only-change-me@postgres:5432/lweb
-    depends_on:
-      postgres:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lweb -d lweb"]
       interval: 2s
@@ -42,6 +37,11 @@ services:
     ports:
       - "127.0.0.1:9132:9131"
       - "127.0.0.1:9133:9130"
+    environment:
+      DATABASE_URL: postgresql://lweb:lweb-test-only-change-me@postgres:5432/lweb
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:9131/health',timeout=2)"]
       interval: 2s
