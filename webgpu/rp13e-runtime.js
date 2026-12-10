@@ -40,7 +40,7 @@ struct Params { rows:u32, stride:u32, count:u32, field_word:u32, min_signed:i32,
 @compute @workgroup_size(64)
 fn lookup(@builtin(global_invocation_id) gid:vec3<u32>){
  let i=gid.x;if(i>=params.count){return;}let idx=indices[i];
- if(idx>=params.rows){status[i]=-1u32;for(var j=0u;j<params.stride;j++){output[i*params.stride+j]=0u;}}
+ if(idx>=params.rows){status[i]=-1;for(var j=0u;j<params.stride;j++){output[i*params.stride+j]=0u;}}
  else{status[i]=0;for(var j=0u;j<params.stride;j++){output[i*params.stride+j]=table_words[idx*params.stride+j];}}
 }
 @compute @workgroup_size(64)
@@ -100,7 +100,9 @@ export class RP13EWebGPU{
  async filterRangeMask(tableId,fieldName,min,max,{readback=true}={}){
   const t=this.tables.get(tableId);if(!t)throw new Error("Unknown uploaded table: "+tableId);
   const field=t.adapter.fields.find(f=>f.name===fieldName);if(!field)throw new Error("Unknown table field: "+fieldName);
-  if(!Number.isFinite(min)||!Number.isFinite(max)||min>max)throw new RangeError("Invalid range bounds");
+  if(!Number.isInteger(min)||!Number.isInteger(max)||min>max)throw new RangeError("Range bounds must be ordered integers");
+  if(field.type==="i32"&&(min< -2147483648||max>2147483647))throw new RangeError("Signed range exceeds i32");
+  if(field.type==="u32"&&(min<0||max>4294967295))throw new RangeError("Unsigned range exceeds u32");
   const n=t.rowCount;if(!n)return{mask:new Uint32Array(0)};
   const output=this.device.createBuffer({size:n*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
   const signed=field.type==="i32"?1:0;
