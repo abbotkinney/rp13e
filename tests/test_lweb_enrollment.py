@@ -5,7 +5,7 @@ from unittest.mock import patch
 class EnrollmentTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory(); cls.env=patch.dict(os.environ,{"LWEB_ENROLLMENT_DB":os.path.join(cls.tmp.name,"db.sqlite3"),"LWEB_ADMIN_TOKEN":"a"*48}); cls.env.start()
+  cls.tmp=tempfile.TemporaryDirectory(); cls.env=patch.dict(os.environ,{"LWEB_ENROLLMENT_DB":os.path.join(cls.tmp.name,"db.sqlite3"),"LWEB_ADMIN_TOKEN":"a"*48,"LWEB_ENROLLMENT_ENABLED":"true"}); cls.env.start()
   import lweb_enrollment as m
   cls.m=m; cls.server=ThreadingHTTPServer(("127.0.0.1",0),m.Handler)
   cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True); cls.thread.start()
@@ -19,6 +19,13 @@ class EnrollmentTests(unittest.TestCase):
   try:
    with urllib.request.urlopen(req) as r:return r.status,json.loads(r.read())
   except urllib.error.HTTPError as e:return e.code,json.loads(e.read())
+ def test_enrollment_closed_by_default_gate(self):
+  old=self.m.ENROLLMENT_ENABLED
+  self.m.ENROLLMENT_ENABLED=False
+  try:
+   self.assertEqual(self.req("/api/invitations",{},"Bearer "+"a"*48)[0],503)
+   self.assertEqual(self.req("/api/enroll",{})[0],503)
+  finally: self.m.ENROLLMENT_ENABLED=old
  def test_health(self):
   s,b=self.req("/health"); self.assertEqual(s,200); self.assertTrue(b["ok"])
  def test_admin_and_single_use_invite(self):
