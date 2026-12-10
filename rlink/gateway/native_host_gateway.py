@@ -63,6 +63,85 @@ class MeshtasticDriver:
         close=getattr(self.iface,"close",None)
         if close:close()
 
+class MeshCorePyDriver:
+    """Direct native host integration using the official meshcore Python client."""
+    def __init__(self, client=None, event_type=None):
+        import asyncio
+        self._asyncio=asyncio;self._lock=threading.Lock();self.events=[]
+        self.loop=asyncio.new_event_loop()
+        self.thread=threading.Thread(target=self.loop.run_forever,daemon=True);self.thread.start()
+        self.client=client;self.EventType=event_type
+        if self.client is None:self._run(self._connect())
+        else:self._register_subscriptions()
+    def _run(self,coro,timeout=20):
+        return self._asyncio.run_coroutine_threadsafe(coro,self.loop).result(timeout=timeout)
+    async def _connect(self):
+        try:from meshcore import MeshCore, EventType
+        except ImportError as e:raise DriverError("install the official MeshCore Python client: pip install meshcore") from e
+        self.EventType=EventType
+        port=os.environ.get("RLINK_MESHCORE_PORT")
+        host=os.environ.get("RLINK_MESHCORE_HOST")
+        ble=os.environ.get("RLINK_MESHCORE_BLE_ADDRESS")
+        if port:self.client=await MeshCore.create_serial(port,int(os.environ.get("RLINK_MESHCORE_BAUD","115200")))
+        elif host:self.client=await MeshCore.create_tcp(host,int(os.environ.get("RLINK_MESHCORE_TCP_PORT","4000")))
+        elif ble:self.client=await MeshCore.create_ble(ble,pin=os.environ.get("RLINK_MESHCORE_BLE_PIN") or None)
+        else:raise DriverError("set RLINK_MESHCORE_PORT, RLINK_MESHCORE_HOST or RLINK_MESHCORE_BLE_ADDRESS")
+        self._register_subscriptions()
+        await self.client.start_auto_message_fetching()
+    def _register_subscriptions(self):
+        async def channel_handler(event):
+            p=event.payload or {};idx=int(p.get("channel_idx",0));text=str(p.get("text",""));ts=int(p.get("timestamp",time.time()))
+            privacy=os.environ.get("RLINK_MESHCORE_PRIVACY_CLASS","redacted")
+            event_id=__import__("hashlib").sha256(("mc|"+str(idx)+"|"+str(ts)+"|"+text).encode()).hexdigest()[:32]
+            item={"event_id":event_id,"transport":"meshcore","node_id":"meshcore-channel","channel_id":"meshcore-"+str(idx),"direction":"rx","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(ts)),"payload_bytes":len(text.encode()),"delivery_state":"observed","privacy_class":privacy,"payload_preview":text[:180] if privacy in ("public","community") else None}
+            with self._lock:self.events.append(item)
+        async def contact_handler(event):
+            p=event.payload or {};prefix=str(p.get("pubkey_prefix","unknown"));text=str(p.get("text",""));ts=int(p.get("timestamp",time.time()))
+            contact=self.client.get_contact_by_key_prefix(prefix) or {};node=str(contact.get("public_key") or prefix)
+            event_id=__import__("hashlib").sha256(("mc-dm|"+node+"|"+str(ts)+"|"+text).encode()).hexdigest()[:32]
+            item={"event_id":event_id,"transport":"meshcore","node_id":node,"channel_id":"meshcore-dm","direction":"rx","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(ts)),"payload_bytes":len(text.encode()),"delivery_state":"observed","privacy_class":"private","payload_preview":None}
+            with self._lock:self.events.append(item)
+        self.client.subscribe(self.EventType.CHANNEL_MSG_RECV,channel_handler)
+        self.client.subscribe(self.EventType.CONTACT_MSG_RECV,contact_handler)
+    async def _snapshot(self):
+        contacts_result=await self.client.commands.get_contacts()
+        contacts={} if contacts_result.type==self.EventType.ERROR else (contacts_result.payload or {})
+        nodes=[]
+        for key,contact in contacts.items():
+            public_key=str(contact.get("public_key") or key)
+            nodes.append({"node_id":public_key,"label":contact.get("adv_name") or public_key[:12],"callsign":contact.get("adv_name") or "","receive_enabled":True,"send_enabled":bool(public_key)})
+        channels=[]
+        for idx in range(8):
+            result=await self.client.commands.get_channel(idx)
+            if result.type==self.EventType.ERROR:continue
+            info=result.payload or {};name=str(info.get("name") or info.get("channel_name") or "")
+            if name:
+                channels.append({"channel_id":"meshcore-"+str(idx),"channel_label":name,"channel_index":idx,"send_enabled":True})
+        channels.append({"channel_id":"meshcore-dm","channel_label":"Direct messages","send_enabled":True})
+        with self._lock:events,self.events=self.events,[]
+        return {"nodes":nodes,"channels":channels,"events":events}
+    def snapshot(self):return self._run(self._snapshot())
+    async def _send(self,destination,channel,payload,message_id):
+        if destination=="@channel":
+            if not channel.startswith("meshcore-") or channel=="meshcore-dm":raise PermissionError("select a MeshCore channel")
+            idx=int(channel.split("-",1)[1]);result=await self.client.commands.send_chan_msg(idx,payload)
+            if result.type==self.EventType.ERROR:raise DriverError(str(result.payload))
+            return {"status":"custody","native_stack":"meshcore_py","message_id":message_id,"channel_index":idx}
+        if channel!="meshcore-dm":raise PermissionError("MeshCore direct contacts require the Direct messages logical channel")
+        result=await self.client.commands.send_msg(destination,payload)
+        if result.type==self.EventType.ERROR:raise DriverError(str(result.payload))
+        expected=(result.payload or {}).get("expected_ack")
+        if expected:
+            ack=await self.client.wait_for_event(self.EventType.ACK,attribute_filters={"code":expected.hex()},timeout=float(os.environ.get("RLINK_MESHCORE_ACK_TIMEOUT","8")))
+            if ack:return {"status":"delivered","native_stack":"meshcore_py","message_id":message_id,"acknowledged":True}
+        return {"status":"custody","native_stack":"meshcore_py","message_id":message_id,"acknowledged":False}
+    def send(self,destination,channel,payload,message_id):return self._run(self._send(destination,channel,payload,message_id),timeout=30)
+    def close(self):
+        if self.client:
+            try:self._run(self.client.disconnect(),timeout=5)
+            except Exception:pass
+        self.loop.call_soon_threadsafe(self.loop.stop)
+
 class MeshCoreCompanionDriver:
     """Adapter for an independently running MeshCore Companion host bridge.
 
@@ -91,7 +170,7 @@ class MeshCoreCompanionDriver:
 def load_driver():
     kind=os.environ.get("RLINK_NATIVE_DRIVER","").lower()
     if kind=="meshtastic": return MeshtasticDriver(port=os.environ.get("RLINK_MESHTASTIC_PORT"),host=os.environ.get("RLINK_MESHTASTIC_HOST"))
-    if kind=="meshcore": return MeshCoreCompanionDriver(os.environ.get("RLINK_MESHCORE_BRIDGE_URL"),os.environ.get("RLINK_MESHCORE_BRIDGE_TOKEN"))
+    if kind=="meshcore":\n        if any(os.environ.get(k) for k in ("RLINK_MESHCORE_PORT","RLINK_MESHCORE_HOST","RLINK_MESHCORE_BLE_ADDRESS")):return MeshCorePyDriver()\n        return MeshCoreCompanionDriver(os.environ.get("RLINK_MESHCORE_BRIDGE_URL"),os.environ.get("RLINK_MESHCORE_BRIDGE_TOKEN"))
     spec=os.environ.get("RLINK_NATIVE_DRIVER_FACTORY","")
     if not spec or ":" not in spec: raise DriverError("set RLINK_NATIVE_DRIVER=meshtastic|meshcore or RLINK_NATIVE_DRIVER_FACTORY=module:factory")
     module,name=spec.split(":",1);return getattr(importlib.import_module(module),name)()
