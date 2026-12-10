@@ -67,7 +67,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.send_json(400,{"error":"invalid_request"}); return
         if path=="/api/invitations":
-            if not ENROLLMENT_ENABLED:\n                self.send_json(503,{"error":"enrollment_closed"}); return\n            if not self.authorized():
+            if not ENROLLMENT_ENABLED:
+                self.send_json(503,{"error":"enrollment_closed"}); return
+            if not self.authorized():
                 self.send_json(401,{"error":"unauthorized"}); return
             ttl=data.get("ttl_seconds",DEFAULT_TTL)
             if type(ttl) is not int or not 60<=ttl<=MAX_TTL:
@@ -78,7 +80,9 @@ class Handler(BaseHTTPRequestHandler):
                     (invite_id,hashlib.sha256(token.encode()).hexdigest(),now,now+ttl))
             self.send_json(201,{"invite_id":invite_id,"invite_token":token,"expires_at":now+ttl,"redeem_endpoint":"/api/enroll"})
         elif path=="/api/enroll":
-            if not ENROLLMENT_ENABLED:\n                self.send_json(503,{"error":"enrollment_closed"}); return\n            token=data.get("invite_token"); name=data.get("machine_name"); pub=data.get("ed25519_public_key"); node_id=data.get("node_id")
+            if not ENROLLMENT_ENABLED:
+                self.send_json(503,{"error":"enrollment_closed"}); return
+            token=data.get("invite_token"); name=data.get("machine_name"); pub=data.get("ed25519_public_key"); node_id=data.get("node_id")
             if not isinstance(token,str) or not 20<=len(token)<=200:
                 self.send_json(400,{"error":"invalid_invitation"}); return
             if not isinstance(name,str) or not 1<=len(name.strip())<=80 or any(ord(c)<32 for c in name):
