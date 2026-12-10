@@ -1,6 +1,8 @@
 name: RP13E Machine Runtime
 
 on:
+  push:
+    branches: ["runtime/lweb-machine-daemon-v0.1"]
   pull_request:
     paths:
       - "machine_runtime.py"
