@@ -30,3 +30,11 @@ A WireGuard-connected gateway advertises stable gateway_id, endpoint_id, coarse 
 
 ## Delivery and privacy
 A gateway reports queued, custody, delivered, failed, expired or rejected. Link ACK is not end-to-end delivery. Private payloads are omitted from public previews; only metadata and redacted previews are exported. Credentials are gateway-scoped and never embedded in the static page.
+
+## Local reference deployment
+
+The standard-library collector is in rlink/gateway/collector.py. It serves the static index page, SQLite traffic store, gateway event ingestion, channel rankings, spectrum observations, and expiring send outbox. Docker files are in rlink/gateway/. This runs locally with no paid hosting or account signup.
+
+Gateway bearer tokens and the room send token are stored as SHA-256 digests in server environment variables. The page asks for the room token and keeps it in memory only. Do not put plaintext tokens, WireGuard private keys or MeshCore channel secrets in the repository or static HTML.
+
+The collector is intentionally not a radio driver. A gateway polls its authenticated outbox and hands commands to its own existing transport adapter. It must re-check the destination and channel before sending and report custody/final delivery separately.
