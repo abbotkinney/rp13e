@@ -28,7 +28,7 @@ def _register(self,data):
     try:m=validate_manifest(data.get("manifest"))
     except (ContractError,AttributeError,TypeError) as e:return self.send_json(400,{"error":str(e)})
     c=db();old=c.execute("SELECT manifest_sha256 FROM adapter_registry WHERE adapter_id=? OR gateway_id=?",(m["adapter_id"],m["gateway_id"])).fetchone()
-    if old and old["manifest_sha256"]!=m["manifest_sha256"]:return self.send_json(409,{"error":"adapter or gateway identity already registered with a different manifest; revoke before replacing"})
+    if old:return self.send_json(409,{"error":"adapter_id or gateway_id already registered; revoke the existing registration before rebinding"})
     now=time.time()
     c.execute("INSERT INTO adapter_registry(adapter_id,gateway_id,manifest,manifest_sha256,registered_at,last_seen,active) VALUES(?,?,?,?,?,?,1) ON CONFLICT(adapter_id) DO UPDATE SET manifest=excluded.manifest,manifest_sha256=excluded.manifest_sha256,last_seen=excluded.last_seen,active=1",(m["adapter_id"],m["gateway_id"],json.dumps(m),m["manifest_sha256"],now,now));c.commit()
     return self.send_json(201,{"registered":True,"adapter_id":m["adapter_id"],"gateway_id":m["gateway_id"],"manifest_sha256":m["manifest_sha256"],"capabilities":m["capabilities"]})
@@ -92,7 +92,7 @@ def submit_message(self,d):
         if not node.get("send_enabled") or not ch.get("send_enabled") or not gw.get("authorized") or not gw.get("send_enabled"):continue
         # Cross-transport bridging is opt-in, and ham/KISS is never bridged.
         if transport=="ham-kiss" or source_data.get("transport")=="ham-kiss":
-            if transport!=source_data.get("transport"):continue
+            if transport!=source_data.get("transport") or row["gateway_id"]!=requested:continue
         elif source_data.get("transport") and transport!=source_data.get("transport") and os.environ.get("RLINK_ALLOW_CROSS_TRANSPORT","0")!="1":continue
         route=c.execute("SELECT * FROM routes WHERE destination_id=? AND next_hop_id=? AND transport=? AND revoked=0 ORDER BY last_observed DESC LIMIT 1",(dest,row["gateway_id"],transport)).fetchone()
         if route:
