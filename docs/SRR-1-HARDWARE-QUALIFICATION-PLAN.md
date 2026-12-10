@@ -9,7 +9,7 @@
 | H4 | Timing | 100k decode iterations | telemetry in firmware; physical run pending |
 | H5 | Portable persistence | streaming hash interface, bounded 256-byte chunks, canonical header, dual slots | host C99 tests pass |
 | H6 | Failure/reboot simulation | durable flash model reset at every storage operation | host test pass; real power-cut test pending |
-| H7 | ESP32 crypto/storage adapters | vetted SHA-256 and Ed25519 verification plus reviewed flash adapter | not implemented; installation must remain disabled |
+| H7 | ESP32 crypto/storage adapters | SHA-256 KAT; reviewed partition adapter; vetted Ed25519 verifier | SHA-256 provider and gated partition adapter implemented; KAT build pending; Ed25519 verifier not implemented; storage disabled by default |
 | H8 | Security | provisioned key, anti-rollback state, trust-store controls | not run |
 | H9 | Long-run | repeated updates, wear accounting, brownout and reboot loops | not run |
 
