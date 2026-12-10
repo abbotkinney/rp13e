@@ -1,6 +1,6 @@
 # SRR-1 bounded streaming persistence
 
-The slot header is exactly 116 bytes, serialized explicitly in network byte order (never as a native C struct). Offsets: 0-3 magic SRR1; 4-7 sequence; 8-11 payload length; 12-43 SHA-256 digest; 44-107 Ed25519 signature; 108-111 payload CRC-32; 112 commit marker. Only marker 0xA5 is committed; erased/uncommitted values are rejected.
+The slot header is exactly 116 bytes, serialized explicitly in network byte order (never as a native C struct). Offsets: 0-3 magic SRR1; 4-7 sequence; 8-11 payload length; 12-43 SHA-256 digest; 44-107 Ed25519 signature; 108-111 payload CRC-32; 112-115 aligned commit word. The big-endian value 0xA55AA55A is committed; erased 0xFFFFFFFF is uncommitted.
 
 The signature message is exactly sequence_be32 || payload_length_be32 || digest_32. The verifier and incremental hash provider must use vetted platform crypto (for example ESP-IDF mbedTLS); portable core contains no cryptographic primitive.
 
