@@ -101,9 +101,15 @@ class ReticulumAdapter:
                 status=item["receipt"].get_status()
                 if status==self.RNS.PacketReceipt.DELIVERED:
                     route=dict(item["route_observation"]);rtt=item["receipt"].get_rtt();route["latency_ms"]=int(rtt*1000) if rtt is not None else 0
-                    self.completed_receipts.append({"message_id":mid,"status":"delivered","route_observation":route});del self.pending_receipts[mid]
+                    final={"message_id":mid,"status":"delivered","route_observation":route}
+                    self.completed_receipts.append(final)
+                    with sqlite3.connect(self.state_path,timeout=10) as state:state.execute("UPDATE native_sends SET status='delivered',result=?,updated=? WHERE message_id=?",(json.dumps(final),time.time(),mid))
+                    del self.pending_receipts[mid]
                 elif status in (self.RNS.PacketReceipt.FAILED,self.RNS.PacketReceipt.CULLED):
-                    self.completed_receipts.append({"message_id":mid,"status":"failed","route_observation":item["route_observation"]});del self.pending_receipts[mid]
+                    final={"message_id":mid,"status":"failed","route_observation":item["route_observation"]}
+                    self.completed_receipts.append(final)
+                    with sqlite3.connect(self.state_path,timeout=10) as state:state.execute("UPDATE native_sends SET status='failed',result=?,updated=? WHERE message_id=?",(json.dumps(final),time.time(),mid))
+                    del self.pending_receipts[mid]
             return list(self.completed_receipts)
     def ack_delivery_receipt(self,message_id):
         with self.lock:self.completed_receipts=[r for r in self.completed_receipts if r["message_id"]!=message_id]
