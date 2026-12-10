@@ -27,7 +27,7 @@ class MeshtasticDriver:
             else: raise DriverError("Meshtastic requires RLINK_MESHTASTIC_PORT or RLINK_MESHTASTIC_HOST")
         except ImportError as e: raise DriverError("install meshtastic Python client on this gateway host") from e
         self._lock=threading.Lock()
-        self.events=[]
+        self.events=[]\n        self.allowed_nodes=set()\n        self.allowed_channels={0}
         try:
             from pubsub import pub
             pub.subscribe(self._on_receive, "meshtastic.receive")
@@ -49,14 +49,13 @@ class MeshtasticDriver:
         return events
     def snapshot(self):
         nodes=[]
-        for node_id,node in getattr(self.iface,"nodes",{}).items():
+        self.allowed_nodes={str(node_id) for node_id in getattr(self.iface,"nodes",{})}\n        for node_id,node in getattr(self.iface,"nodes",{}).items():
             user=node.get("user",{}) if isinstance(node,dict) else {}
             nodes.append({"node_id":str(node_id),"label":user.get("longName") or user.get("shortName") or str(node_id),"receive_enabled":True,"send_enabled":True})
         return {"nodes":nodes,"channels":[{"channel_id":"meshtastic-0","channel_label":"Primary","send_enabled":True,"channel_index":0}],"events":self.drain_events()}
     def send(self, destination, channel, payload, message_id):
         if not hasattr(self.iface,"sendText"): raise DriverError("Meshtastic client has no sendText API")
-        dest="^all" if destination=="@channel" else str(destination)
-        with self._lock:
+        if channel!="meshtastic-0":raise PermissionError("Meshtastic channel is not configured")\n        if destination=="@channel":dest="^all"\n        else:\n            dest=str(destination)\n            if dest not in self.allowed_nodes:raise PermissionError("Meshtastic destination is not in the native node inventory")\n        with self._lock:
             self.iface.sendText(payload,destinationId=dest,channelIndex=int(channel.rsplit("-",1)[-1]))
         return {"status":"custody","native_stack":"meshtastic-python","message_id":message_id}
     def close(self):
