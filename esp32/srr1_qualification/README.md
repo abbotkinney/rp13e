@@ -21,6 +21,6 @@ The firmware reports fixed-vector codec correctness, average decode time over 10
 
 ## Scope and current storage status
 
-The portable C persistence engine now uses an explicit 113-byte big-endian slot header, incremental hash-provider callbacks, fixed 256-byte read/write chunks, CRC and digest read-back validation, and an inactive-slot commit marker written last. Host C99 tests exercise durable-flash simulation, sequence anti-replay, corruption, signature rejection and reboot at each modeled storage operation.
+The portable C persistence engine now uses an explicit 113-byte big-endian slot header, incremental hash-provider callbacks, fixed 256-byte read/write chunks, CRC and digest read-back validation, and an inactive-slot aligned four-byte commit word written last. Host C99 tests exercise durable-flash simulation, sequence anti-replay, corruption, signature rejection and reboot at each modeled storage operation.
 
 This does not yet constitute production ESP32 persistence. The ESP-IDF-specific flash adapter and vetted cryptographic provider are not wired into this image. Do not enable manifest installation until those adapters are reviewed and tested on hardware. No radio, OTA, signer trust, network update, or actuator execution is enabled.
