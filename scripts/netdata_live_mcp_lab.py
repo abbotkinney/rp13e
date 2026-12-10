@@ -184,11 +184,40 @@ def fetch_live(endpoint,token=None):
     # Discovery is the first interview step; only read-only tools are called.
     node_tool=pick_tool(tools,("list_nodes","get_nodes"))
     node_result=None; node_id=None
+    tool_invocations=[]
     if node_tool:
         args,missing,_=args_for(node_tool)
         if not missing:
             node_result=client.call_tool(node_tool["name"],args)
             node_id=find_node(unwrap(node_result))
+            tool_invocations.append({"name":node_tool["name"],"status":"invoked","arguments":args})
+    # Interview only explicitly allowlisted, read-only discovery/detail tools.
+    # Arguments are bounded and derived from the exact advertised schemas.
+    for safe_name in ("list_metrics","get_metrics_details"):
+        safe_tool=next((t for t in tools if t.get("name")==safe_name),None)
+        if not safe_tool: continue
+        props=(safe_tool.get("inputSchema") or {}).get("properties") or {}
+        safe_args={}
+        if safe_name=="list_metrics" and "metrics" in props: safe_args["metrics"]="system.cpu"
+        if safe_name=="get_metrics_details" and "metrics" in props: safe_args["metrics"]=["system.cpu"]
+        if "nodes" in props and node_id: safe_args["nodes"]=[node_id]
+        if "after" in props: safe_args["after"]=-10
+        if "before" in props: safe_args["before"]=0
+        if "cardinality_limit" in props: safe_args["cardinality_limit"]=10
+        required=(safe_tool.get("inputSchema") or {}).get("required",[])
+        if any(key not in safe_args for key in required):
+            tool_invocations.append({"name":safe_name,"status":"blocked",
+                "detail":"Required arguments could not be safely derived from the advertised schema."})
+            continue
+        try:
+            result=client.call_tool(safe_name,safe_args)
+            tool_error=isinstance(result,dict) and result.get("isError") is True
+            tool_invocations.append({"name":safe_name,"status":"failed" if tool_error else "invoked",
+                "arguments":safe_args,"result_present":result is not None,
+                **({"detail":"MCP tool returned isError=true."} if tool_error else {})})
+        except Exception as exc:
+            tool_invocations.append({"name":safe_name,"status":"failed","arguments":safe_args,
+                "detail":str(exc)[:500]})
     metric_tool=pick_tool(tools,("query_metrics","get_metrics","metrics_query"))
     if not metric_tool: raise RuntimeError("Netdata MCP did not advertise a recognized read-only metric query tool")
     args,missing,schema=args_for(metric_tool,node_id)
@@ -206,12 +235,15 @@ def fetch_live(endpoint,token=None):
             preview=json.dumps(parse_mcp_payload(candidate),default=str,sort_keys=True)[:5000]
             raise RuntimeError("Netdata query_metrics did not return a time-series payload after 4 read-only attempts; response preview="+preview)
     observations=normalize_query_result(metric_result,node_id)
+    tool_invocations.append({"name":metric_tool["name"],"status":"invoked","arguments":args,
+        "result_present":metric_result is not None})
     return {"source":"Netdata Agent MCP","source_mode":"live-netdata-mcp","initialize":init,
         "tools":[{"name":t.get("name"),"description":t.get("description"),"inputSchema":t.get("inputSchema")} for t in tools],
-        "node_discovery":node_result,"metric_tool":metric_tool["name"],
-        "metric_arguments":args,"metric_result":metric_result,"observations":observations}
+        "node_discovery":node_result,"tool_invocations":tool_invocations,
+        "metric_tool":metric_tool["name"],"metric_arguments":args,
+        "metric_result":metric_result,"observations":observations}
 
-def transport(observations):
+def transport(observations,bundle_output=None):
     if not observations: raise ValueError("no observations")
     if len(observations)>65534: raise ValueError("one x256 replay-counter session can carry at most 65,534 frames")
     names=sorted({o["metric"] for o in observations}); dictionary={}
@@ -224,7 +256,7 @@ def transport(observations):
     epoch=min(o["timestamp"] for o in observations)
     tx=PeerSecurity(SENDER_ID,PSK,1,0x12345678,0x9abcdef0,frozenset({1}))
     rx=PeerSecurity(SENDER_ID,PSK,1,0x12345678,0x9abcdef0,frozenset({1}))
-    rebuilt=[]; wire_bytes=0
+    rebuilt=[]; wire_bytes=0; wire_frames=[]
     for seq,o in enumerate(observations):
         d=by_name[o["metric"]]
         offset=o["timestamp"]-epoch
@@ -232,6 +264,7 @@ def transport(observations):
             value=o["value"],quality=o["quality"],sequence=seq&255)
         header=0x43; counter=seq+1
         wire=bytes([header])+counter.to_bytes(2,"big")+inner+make_tag(tx,header,counter,inner)
+        wire_frames.append(wire.hex())
         accepted=decode_x256(wire,{SENDER_ID:rx})
         rebuilt.append(decode_inner(accepted.inner_frame,dictionary,session_epoch_s=epoch))
         wire_bytes+=len(wire)
@@ -239,6 +272,15 @@ def transport(observations):
         "value":None if o["value"] is None else format(Decimal(str(o["value"])),f".{by_name[o['metric']].scale}f"),
         "timestamp":o["timestamp"],"quality":o["quality"]} for o in observations]
     actual=[{k:r[k] for k in ("sender_id","metric","unit","value","timestamp","quality")} for r in rebuilt]
+    if bundle_output:
+        bundle={"schema":"rp13e-x256-independent-receiver-bundle/0.1-experimental",
+            "sender_id":SENDER_ID,"psk_hex":PSK.hex(),"key_epoch":1,
+            "table_hash":0x12345678,"dict_crc32":0x9abcdef0,"context_selector":1,
+            "session_epoch_s":epoch,
+            "dictionary":[{"metric_id":d.metric_id,"name":d.name,"unit":d.unit,"scale":d.scale}
+                for d in dictionary.values()],
+            "frames_hex":wire_frames,"expected_records":expected}
+        Path(bundle_output).write_text(json.dumps(bundle,indent=2,sort_keys=True)+"\n")
     return {"observations":len(observations),"wire_frames":len(rebuilt),"wire_bytes":wire_bytes,
         "frame_bytes":19,"inner_bytes":13,"x256_overhead_bytes":6,"dictionary_entries":len(dictionary),
         "dictionary_bytes_excluded":True,"round_trip_exact":actual==expected,
@@ -248,6 +290,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--endpoint"); p.add_argument("--token")
     p.add_argument("--output",default="rp13e-live-report.json")
+    p.add_argument("--bundle-output")
     p.add_argument("--observations-output",default="netdata-mcp-observations.json")
     p.add_argument("--replay",type=Path)
     a=p.parse_args()
@@ -256,7 +299,7 @@ def main():
         if not a.endpoint:p.error("--endpoint is required unless --replay is used")
         payload=fetch_live(a.endpoint,a.token)
         Path(a.observations_output).write_text(json.dumps(payload,indent=2,sort_keys=True)+"\n")
-    report=transport(payload["observations"])
+    report=transport(payload["observations"],a.bundle_output)
     report.update({"source_mode":payload.get("source_mode","replayed-observations"),
                    "mcp_tool_names":[t["name"] for t in payload.get("tools",[])],
                    "metric_tool":payload.get("metric_tool")})
