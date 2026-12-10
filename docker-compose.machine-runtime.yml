@@ -1,4 +1,23 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lweb
+      POSTGRES_PASSWORD: lweb-test-only-change-me
+      POSTGRES_DB: lweb
+    volumes:
+      - lweb-postgres-data:/var/lib/postgresql/data
+    environment:
+      DATABASE_URL: postgresql://lweb:lweb-test-only-change-me@postgres:5432/lweb
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lweb -d lweb"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks: [lweb]
   node-a:
     build: .
     command: ["python","machine_runtime.py","--config","/config/machine.json","--db","/data/runtime.sqlite3","--tcp-host","0.0.0.0","--http-host","0.0.0.0"]
@@ -8,6 +27,11 @@ services:
     ports:
       - "127.0.0.1:9131:9131"
       - "127.0.0.1:9130:9130"
+    environment:
+      DATABASE_URL: postgresql://lweb:lweb-test-only-change-me@postgres:5432/lweb
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks: [lweb]
   node-b:
     build: .
@@ -26,16 +50,21 @@ services:
     networks: [lweb]
   sender:
     build: .
-    command: ["python","scripts/rp13e_send_metric.py","--config","/config/machine.json","--host","node-b","--port","9130","--metric-id","1","--value","12.34","--timestamp-offset-s","7","--counter","1"]
+    command: ["sh","-c","python scripts/seed_lweb_test_identities.py && python scripts/rp13e_send_metric.py --config /config/machine.json --host node-b --port 9130 --metric-id 1 --value 12.34 --timestamp-offset-s 7 --counter 1"]
     volumes:
       - ./config/machine-a.example.json:/config/machine.json:ro
+    environment:
+      DATABASE_URL: postgresql://lweb:lweb-test-only-change-me@postgres:5432/lweb
     depends_on:
       node-b:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     networks: [lweb]
 networks:
   lweb:
     driver: bridge
 volumes:
+  lweb-postgres-data:
   node-a-data:
   node-b-data:
