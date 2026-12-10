@@ -76,7 +76,8 @@ class ReticulumAdapter:
             for mid,item in list(self.pending_receipts.items()):
                 status=item["receipt"].get_status()
                 if status==self.RNS.PacketReceipt.DELIVERED:
-                    self.completed_receipts.append({"message_id":mid,"status":"delivered","route_observation":item["route_observation"]});del self.pending_receipts[mid]
+                    route=dict(item["route_observation"]);rtt=item["receipt"].get_rtt();route["latency_ms"]=int(rtt*1000) if rtt is not None else 0
+                    self.completed_receipts.append({"message_id":mid,"status":"delivered","route_observation":route});del self.pending_receipts[mid]
                 elif status in (self.RNS.PacketReceipt.FAILED,self.RNS.PacketReceipt.CULLED):
                     self.completed_receipts.append({"message_id":mid,"status":"failed","route_observation":item["route_observation"]});del self.pending_receipts[mid]
             return list(self.completed_receipts)
