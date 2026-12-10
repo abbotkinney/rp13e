@@ -135,6 +135,12 @@ def receive_metric(receiver: MachineProfile, trusted_sender: TrustedPeer,
         raise ConformanceError("peer manifest mismatch: " + ",".join(compatibility["mismatches"]))
     if trusted_sender.profile.node_id == receiver.node_id:
         raise ConformanceError("sender and receiver identities must be distinct")
+    if dictionary_digest(trusted_sender.profile.definitions) != dictionary_digest(receiver.definitions):
+        raise ConformanceError("receiver local dictionary mismatch")
+    if trusted_sender.profile.table_hash != receiver.table_hash:
+        raise ConformanceError("receiver table hash mismatch")
+    if trusted_sender.profile.context_selector != receiver.context_selector:
+        raise ConformanceError("receiver context selector mismatch")
     accepted = decode_x256(wire, {trusted_sender.profile.node_id: trusted_sender.replay_state})
     dictionary = {d.metric_id: d for d in receiver.definitions}
     return decode_inner(accepted.inner_frame, dictionary, session_epoch_s=session_epoch_s)
@@ -147,7 +153,7 @@ def build_demo_exchange(sender: MachineProfile, receiver: MachineProfile,
     return {"sender_manifest": sender.manifest(),
         "receiver_manifest": receiver.manifest(),
         "challenge_hex": challenge.hex(),
-        "challenge_proof": challenge_proof(sender, sender_to_receiver_key, challenge).hex(),
+        "challenge_proof": challenge_proof(sender, sender_to_receiver_key, challenge),
         "wire_hex": encode_metric(sender, sender_to_receiver_key, metric_id=1,
             value="12.34", timestamp_offset_s=7, counter=counter).hex(),
         "session_epoch_s": 1800000000,
