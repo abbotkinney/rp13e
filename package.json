@@ -1,0 +1,9 @@
+{
+  "name": "rp13e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:webgpu-abi": "node --test tests/webgpu-abi.test.mjs",
+    "demo:fixtures": "python3 tools/show_tables.py"
+  }
+}
