@@ -82,12 +82,22 @@ def build_netdata_registry(payload, receiver_report=None):
     observations=payload.get("observations",[])
     metric_tool=payload.get("metric_tool","query_metrics")
     invoked=set()
+    failed=set()
+    blocked=set()
+    for item in payload.get("tool_invocations",[]):
+        name=item.get("name")
+        status=item.get("status")
+        if name and status=="invoked": invoked.add(name)
+        elif name and status=="failed": failed.add(name)
+        elif name and status=="blocked": blocked.add(name)
     if payload.get("node_discovery") is not None: invoked.add("list_nodes")
     if observations: invoked.add(metric_tool)
     evidence=[]
     for name in names:
-        status="invoked" if name in invoked else "advertised"
+        status=("failed" if name in failed else "blocked" if name in blocked else
+                "invoked" if name in invoked else "advertised")
         refs=["mcp-tool-call:"+name] if name in invoked else []
+        if name in failed: refs=["mcp-tool-failure:"+name]
         if name==metric_tool and observations and receiver_report and receiver_report.get("round_trip_exact") is True:
             status="verified"
             refs.extend(["netdata-observations:"+str(len(observations)),"rp13e-x256-roundtrip:exact"])
