@@ -5,7 +5,8 @@ apply policy, but never schedules RF, invents link acknowledgements, or
 claims delivery before the native stack reports it.
 """
 from __future__ import annotations
-import hashlib, json, re, time\nfrom datetime import datetime
+import hashlib, json, re, time
+from datetime import datetime
 
 CONTRACT_VERSION = "0.3"
 TRANSPORTS = {"meshtastic", "meshcore", "reticulum-rnode", "ham-kiss", "wireguard-gateway"}
@@ -26,7 +27,8 @@ def validate_manifest(m: dict) -> dict:
     if not IDENT.fullmatch(m["adapter_id"]) or not IDENT.fullmatch(m["gateway_id"]): raise ContractError("adapter_id and gateway_id must be stable identifiers")
     if m["transport"] not in TRANSPORTS: raise ContractError("unsupported transport")
     if not isinstance(m["capabilities"], list) or not m["capabilities"] or any(c not in CAPABILITIES for c in m["capabilities"]): raise ContractError("capabilities must be a non-empty list of known capabilities")
-    if len(set(m["capabilities"])) != len(m["capabilities"]): raise ContractError("duplicate capability")\n    if m["transport"] == "meshcore" and "unicast" in m["capabilities"]: raise ContractError("MeshCore adapter cannot advertise per-peer unicast")
+    if len(set(m["capabilities"])) != len(m["capabilities"]): raise ContractError("duplicate capability")
+    if m["transport"] == "meshcore" and "unicast" in m["capabilities"]: raise ContractError("MeshCore adapter cannot advertise per-peer unicast")
     size = m["max_payload_bytes"]
     if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 65535: raise ContractError("max_payload_bytes out of range")
     if m.get("mac_owned_by_gateway") is not True: raise ContractError("mac_owned_by_gateway must be true")
@@ -44,11 +46,15 @@ def normalized_event(e: dict, manifest: dict) -> dict:
     if not isinstance(e, dict): raise ContractError("event must be an object")
     required = ("event_id", "node_id", "channel_id", "direction", "observed_at", "payload_bytes", "delivery_state")
     if any(k not in e for k in required): raise ContractError("event missing normalized fields")
-    if e.get("transport", manifest["transport"]) != manifest["transport"]: raise ContractError("event transport does not match adapter manifest")\n    for key in ("event_id", "node_id", "channel_id"):\n        if not isinstance(e[key], str) or not e[key] or len(e[key]) > 96: raise ContractError(key + " must be a non-empty string <=96 chars")
+    if e.get("transport", manifest["transport"]) != manifest["transport"]: raise ContractError("event transport does not match adapter manifest")
+    for key in ("event_id", "node_id", "channel_id"):
+        if not isinstance(e[key], str) or not e[key] or len(e[key]) > 96: raise ContractError(key + " must be a non-empty string <=96 chars")
     if e["direction"] not in {"rx", "tx", "forward", "receipt"}: raise ContractError("invalid direction")
     if e["delivery_state"] not in {"observed", "queued", "custody", "delivered", "failed", "expired", "rejected"}: raise ContractError("invalid delivery_state")
     if isinstance(e["payload_bytes"], bool) or not isinstance(e["payload_bytes"], int) or not 0 <= e["payload_bytes"] <= manifest["max_payload_bytes"]: raise ContractError("payload_bytes exceeds adapter limit")
-    if not isinstance(e["observed_at"], str) or len(e["observed_at"]) > 40: raise ContractError("invalid observed_at")\n    try: datetime.fromisoformat(e["observed_at"].replace("Z", "+00:00"))\n    except ValueError: raise ContractError("observed_at must be ISO-8601")
+    if not isinstance(e["observed_at"], str) or len(e["observed_at"]) > 40: raise ContractError("invalid observed_at")
+    try: datetime.fromisoformat(e["observed_at"].replace("Z", "+00:00"))
+    except ValueError: raise ContractError("observed_at must be ISO-8601")
     return {**e, "transport": manifest["transport"], "gateway_id": manifest["gateway_id"], "adapter_id": manifest["adapter_id"]}
 
 def registration_record(manifest: dict, registered_by: str = "operator") -> dict:
