@@ -7,7 +7,8 @@ class CollectorApiTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.tmp=tempfile.TemporaryDirectory()
-  os.environ["RLINK_DB_PATH"]=str(Path(cls.tmp.name)/"test.sqlite3")\n  collector.DB=os.environ["RLINK_DB_PATH"]
+  os.environ["RLINK_DB_PATH"]=str(Path(cls.tmp.name)/"test.sqlite3")
+  collector.DB=os.environ["RLINK_DB_PATH"]
   os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"gateway-secret").hexdigest(),"gw-mc":hashlib.sha256(b"meshcore-secret").hexdigest()})
   os.environ["RLINK_ROOM_TOKEN_SHA256"]=hashlib.sha256(b"room-secret").hexdigest()
   cls.server=ThreadingHTTPServer(("127.0.0.1",0),collector.Handler)
