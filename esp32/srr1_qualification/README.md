@@ -1,6 +1,6 @@
 # Seeed XIAO ESP32-S3 SRR-1 qualification firmware
 
-Target hardware is the documented Seeed Studio XIAO ESP32-S3 B2B controller paired with the Wio-SX1262 B2B kit. ESP-IDF target is esp32s3. This qualification image tests the RP13E/SRR-1 codec only; it does not initialize the SX1262 radio, configure GPIO38, install manifests, access actuators, enable network updates, or provision trust keys.
+Target hardware is the documented Seeed Studio XIAO ESP32-S3 B2B controller paired with the Wio-SX1262 B2B kit. ESP-IDF target is esp32s3. This qualification image tests the RP13E/SRR-1 codec and the ESP-IDF mbedTLS SHA-256 provider against the standard SHA-256("abc") known-answer vector. It does not initialize the SX1262 radio, configure GPIO38, install manifests, access actuators, enable network updates, or provision trust keys. A partition-backed storage adapter is compiled but explicitly disabled by default through Kconfig; the firmware asserts that the storage callbacks remain unavailable.
 
 ## Build and flash
 
