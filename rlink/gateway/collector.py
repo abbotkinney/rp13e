@@ -36,8 +36,12 @@ def clean_event(e,gid):
     x={k:v for k,v in e.items() if k in allowed}
     x["gateway_id"]=gid
     x["privacy_class"]=x.get("privacy_class","redacted")
+    if x["privacy_class"] not in ("public","community","private","redacted"):raise ValueError("invalid privacy_class")
     if x["privacy_class"] in ("private","redacted"):x["payload_preview"]=None
+    if x.get("payload_preview") is not None and len(str(x["payload_preview"]))>180:raise ValueError("payload_preview exceeds 180 characters")
     x.setdefault("payload_bytes",0);x.setdefault("delivery_state","observed")
+    x["payload_bytes"]=int(x["payload_bytes"])
+    if x["payload_bytes"]<0 or x["payload_bytes"]>65535:raise ValueError("payload_bytes out of range")
     if not x.get("event_id"):raise ValueError("event_id required")
     if not x.get("node_id") or not x.get("channel_id") or not x.get("transport"):raise ValueError("transport, node_id and channel_id required")
     return x
@@ -94,8 +98,8 @@ class Handler(BaseHTTPRequestHandler):
             a=channels.setdefault(key,{"transport":key[0],"channel_id":key[1],"channel_label":e.get("channel_label",key[1]),"preset":key[2],"messages_1m":0,"bytes_1m":0})
             a["messages_1m"]+=1;a["bytes_1m"]+=int(e.get("payload_bytes",0))
             pk=(key[0],key[2]);q=presets.setdefault(pk,{"transport":pk[0],"preset":pk[1],"messages_1m":0,"bytes_1m":0});q["messages_1m"]+=1;q["bytes_1m"]+=int(e.get("payload_bytes",0))
-        routes=[dict(destination_id=r["destination_id"],next_hop_id=r["next_hop_id"],transport=r["transport"],successes=r["successes"],failures=r["failures"],loss_ppm=int(r["failures"]*1000000/max(1,r["successes"]+r["failures"])),last_observed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(r["last_observed"])),latency_ms=r["latency_ms"],hops=r["hops"],rssi_dbm=r["rssi_dbm"],snr_db=r["snr_db"]) for r in c.execute("SELECT * FROM routes WHERE revoked=0 ORDER BY last_observed DESC LIMIT 200")]
-        spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations ORDER BY observed DESC LIMIT 100")]
+        routes=[dict(destination_id=r["destination_id"],next_hop_id=r["next_hop_id"],transport=r["transport"],successes=r["successes"],failures=r["failures"],loss_ppm=int(r["failures"]*1000000/max(1,r["successes"]+r["failures"])),last_observed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(r["last_observed"])),latency_ms=r["latency_ms"],hops=r["hops"],rssi_dbm=r["rssi_dbm"],snr_db=r["snr_db"]) for r in c.execute("SELECT * FROM routes WHERE revoked=0 AND last_observed>? ORDER BY last_observed DESC LIMIT 200",(now-120,))]
+        spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations WHERE observed>? ORDER BY observed DESC LIMIT 100",(now-3600,))]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
         return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"spectrum_observations":spectrum})
@@ -121,6 +125,11 @@ class Handler(BaseHTTPRequestHandler):
             gid=unquote(parts[3])
             if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
             return self.ingest(gid,data)
+        if len(parts)==5 and parts[:3]==["api","v1","gateways"] and parts[4]=="routes-revoke":
+            gid=unquote(parts[3])
+            if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
+            c=db();c.execute("UPDATE routes SET revoked=1 WHERE destination_id=? AND next_hop_id=? AND transport=?",(str(data.get("destination_id","")),str(data.get("next_hop_id","")),str(data.get("transport",""))));c.commit()
+            return self.send_json(202,{"revoked":True})
         if len(parts)==5 and parts[:3]==["api","v1","gateways"] and parts[4]=="receipts":
             gid=unquote(parts[3])
             if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
@@ -134,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
         c=db();now=time.time();gateway=data.get("gateway",{"gateway_id":gid,"authorized":True})
         if gateway.get("gateway_id")!=gid:return self.send_json(400,{"error":"gateway_id mismatch"})
         gateway["gateway_id"]=gid;gateway["authorized"]=True;gateway["updated_epoch"]=now
-        gateway.setdefault("endpoint_id",gid);gateway.setdefault("last_seen",time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)))
+        gateway.setdefault("endpoint_id",gid);gateway["last_seen"]=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now))
         gateway.setdefault("overlay","local");gateway.setdefault("receive_enabled",True);gateway.setdefault("send_enabled",False);gateway.setdefault("capabilities",["receive"])
         if gateway.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss"):return self.send_json(400,{"error":"gateway transport must be explicitly declared"})
         c.execute("INSERT OR REPLACE INTO gateways VALUES(?,?,?)",(gid,json.dumps(gateway),now))
@@ -152,6 +161,8 @@ class Handler(BaseHTTPRequestHandler):
         for raw in data.get("observations",[]):
             o={k:raw.get(k) for k in ("transport","channel_id","channel_label","preset","observed_at","rssi_dbm","snr_db","airtime_us","source","confidence_permille")}
             if not o.get("transport") or not o.get("channel_id") or not o.get("source") or not o.get("observed_at"):c.rollback();return self.send_json(400,{"error":"observation requires transport, channel_id, source and observed_at"})
+            if int(o.get("confidence_permille") or 0)<0 or int(o.get("confidence_permille") or 0)>1000:c.rollback();return self.send_json(400,{"error":"confidence_permille out of range"})
+            if int(o.get("airtime_us") or 0)<0:c.rollback();return self.send_json(400,{"error":"airtime_us must be non-negative"})
             o["gateway_id"]=gid
             c.execute("INSERT INTO spectrum_observations(gateway_id,data,observed) VALUES(?,?,?)",(gid,json.dumps(o),now))
         c.commit();return self.send_json(202,{"accepted":inserted,"observations":len(data.get("observations",[])),"gateway_id":gid})
@@ -160,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
         if not auth(self,expected):return self.send_json(401,{"error":"room session authentication required"})
         gid=str(d.get("gateway_id",""));dest=str(d.get("destination_id",""));channel=str(d.get("channel_id",""));payload=str(d.get("payload",""))
         if not all([gid,dest,channel,payload]) or len(payload.encode())>180:return self.send_json(400,{"error":"gateway, destination, channel and <=180-byte payload required"})
-        c=db();g=c.execute("SELECT data FROM gateways WHERE gateway_id=?",(gid,)).fetchone()
+        c=db()
         n=c.execute("SELECT data FROM nodes WHERE gateway_id=? AND node_id=?",(gid,dest)).fetchone()
         gateway_row=c.execute("SELECT data FROM gateways WHERE gateway_id=?",(gid,)).fetchone()
         chrow=c.execute("SELECT data FROM channels WHERE gateway_id=? AND channel_id=?",(gid,channel)).fetchone()
