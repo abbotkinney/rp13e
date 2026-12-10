@@ -14,7 +14,7 @@ extern "C" {
 #define SRR1_PEER_KEY_BYTES 32u
 #define SRR1_PEER_AEAD_NONCE_BYTES 24u
 #define SRR1_PEER_TAG_BYTES 16u
-#define SRR1_PEER_HELLO_BYTES 122u
+#define SRR1_PEER_HELLO_BYTES 126u
 #define SRR1_PEER_MAX_FRAME 256u
 #define SRR1_PEER_WIRE_OVERHEAD 16u
 
@@ -32,7 +32,7 @@ typedef struct {
     int (*ephemeral)(uint8_t public_key[32], uint8_t secret_key[32], void *ctx);
     int (*dh)(const uint8_t secret_key[32], const uint8_t peer_public[32],
               uint8_t shared[32], void *ctx);
-    int (*sign)(const uint8_t *message, size_t n, uint8_t signature[64], void *ctx);
+    int (*sign)(const uint8_t secret_key[64], const uint8_t *message, size_t n, uint8_t signature[64], void *ctx);
     int (*verify)(uint32_t peer_id, const uint8_t *message, size_t n,
                   const uint8_t signature[64], void *ctx);
     int (*derive)(const uint8_t shared[32], const uint8_t *transcript,
