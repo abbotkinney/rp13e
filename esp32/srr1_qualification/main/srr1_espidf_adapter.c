@@ -2,6 +2,8 @@
 
 #include <string.h>
 #include "esp_partition.h"
+
+#define SRR1_FLASH_ERASE_SIZE 4096u
 #include "esp_log.h"
 
 #ifndef CONFIG_SRR1_ENABLE_MANIFEST_STORAGE
@@ -59,7 +61,6 @@ esp_err_t srr1_espidf_context_init(srr1_espidf_context_t *ctx)
 {
     if (ctx == NULL) return ESP_ERR_INVALID_ARG;
     memset(ctx, 0, sizeof(*ctx));
-    mbedtls_sha256_init(&ctx->sha256);
     return ESP_OK;
 }
 
@@ -97,7 +98,7 @@ static int slot_erase(unsigned slot, void *opaque)
 {
     srr1_espidf_context_t *ctx = (srr1_espidf_context_t *)opaque;
     const esp_partition_t *part = partition_for(ctx, slot);
-    if (part == NULL || (part->address % SPI_FLASH_SEC_SIZE) != 0 ||
+    if (part == NULL || (part->address % SRR1_FLASH_ERASE_SIZE) != 0 ||
         (part->size % SPI_FLASH_SEC_SIZE) != 0) return -1;
     return esp_partition_erase_range(part, 0, part->size) == ESP_OK ? 0 : -1;
 }
