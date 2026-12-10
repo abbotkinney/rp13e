@@ -4,6 +4,7 @@
 //! MAC, encryption, or RP13E frame codec. One channel-access authority per
 //! physical interface is enforced at adapter-registration time.
 
+pub mod adapter;
 use std::cmp::Reverse;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,7 +93,7 @@ pub fn select_route<'a>(
     policy: RoutePolicy,
 ) -> Option<&'a RouteCandidate> {
     candidates.iter()
-        .filter(|r| r.destination_id.len() > 0)
+        .filter(|r| !r.destination_id.is_empty())
         .filter(|r| r.trusted && !r.revoked)
         .filter(|r| r.expires_at_ms > now_ms)
         .filter(|r| now_ms.saturating_sub(r.observed_at_ms) <= policy.max_age_ms)
@@ -102,46 +103,13 @@ pub fn select_route<'a>(
             Some(id) => r.dictionary_id == Some(id),
             None => true,
         })
-        .min_by_key(|r| (
-            route_score(r.metrics, policy.weights),
-            Reverse(r.observed_at_ms),
-            r.next_hop_id.as_str(),
-            r.transport_id,
-        ))
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InterfaceBinding {
-    pub interface_id: u32,
-    pub active: bool,
-    /// All adapters layered over one physical interface must name the same
-    /// single channel-access authority.
-    pub channel_access_authority: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BindingError {
-    MissingAuthority { interface_id: u32 },
-    CompetingAuthorities { interface_id: u32 },
-}
-
-/// Validates that each active physical interface has exactly one declared
-/// channel-access authority. Several adapters may delegate to that same owner.
-pub fn validate_channel_access_owners(bindings: &[InterfaceBinding]) -> Result<(), BindingError> {
-    let mut interfaces: Vec<(u32, String)> = Vec::new();
-    for binding in bindings.iter().filter(|b| b.active) {
-        let authority = binding.channel_access_authority.as_ref()
-            .filter(|s| !s.trim().is_empty())
-            .ok_or(BindingError::MissingAuthority { interface_id: binding.interface_id })?;
-        if let Some((_, existing)) = interfaces.iter().find(|(id, _)| *id == binding.interface_id) {
-            if existing != authority {
-                return Err(BindingError::CompetingAuthorities { interface_id: binding.interface_id });
-            }
-        } else {
-            interfaces.push((binding.interface_id, authority.clone()));
-        }
-    }
-    Ok(())
+        .min_by(|a, b| {
+            route_score(a.metrics, policy.weights)
+                .cmp(&route_score(b.metrics, policy.weights))
+                .then_with(|| b.observed_at_ms.cmp(&a.observed_at_ms))
+                .then_with(|| a.next_hop_id.cmp(&b.next_hop_id))
+                .then_with(|| a.transport_id.cmp(&b.transport_id))
+        })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,24 +175,6 @@ mod tests {
         let wrong_dict = route("wrong-dict", 5, 1, 200);
         let routes = vec![stale, untrusted, revoked, too_small, wrong_dict];
         assert!(select_route(&routes, 10_000, 64, Some(8), RoutePolicy::default()).is_none());
-    }
-
-    #[test]
-    fn one_interface_cannot_have_competing_channel_access_owners() {
-        let bindings = vec![
-            InterfaceBinding { interface_id: 4, active: true, channel_access_authority: Some("meshtastic".into()) },
-            InterfaceBinding { interface_id: 4, active: true, channel_access_authority: Some("rlink-direct-mac".into()) },
-        ];
-        assert_eq!(validate_channel_access_owners(&bindings), Err(BindingError::CompetingAuthorities { interface_id: 4 }));
-    }
-
-    #[test]
-    fn adapters_may_share_the_same_declared_owner() {
-        let bindings = vec![
-            InterfaceBinding { interface_id: 4, active: true, channel_access_authority: Some("meshtastic".into()) },
-            InterfaceBinding { interface_id: 4, active: true, channel_access_authority: Some("meshtastic".into()) },
-        ];
-        assert!(validate_channel_access_owners(&bindings).is_ok());
     }
 
     #[test]
