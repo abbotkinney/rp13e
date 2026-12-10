@@ -25,7 +25,7 @@ static int sha_init(void *opaque)
         ctx->sha256_ready = 0;
     }
     mbedtls_sha256_init(&ctx->sha256);
-    if (mbedtls_sha256_starts_ret(&ctx->sha256, 0) != 0) {
+    if (mbedtls_sha256_starts(&ctx->sha256, 0) != 0) {
         mbedtls_sha256_free(&ctx->sha256);
         return -1;
     }
@@ -37,7 +37,7 @@ static int sha_update(const uint8_t *data, size_t length, void *opaque)
 {
     srr1_espidf_context_t *ctx = (srr1_espidf_context_t *)opaque;
     if (ctx == NULL || !ctx->sha256_ready || (data == NULL && length != 0)) return -1;
-    return mbedtls_sha256_update_ret(&ctx->sha256, data, length) == 0 ? 0 : -1;
+    return mbedtls_sha256_update(&ctx->sha256, data, length) == 0 ? 0 : -1;
 }
 
 static int sha_final(uint8_t digest[32], void *opaque)
@@ -45,7 +45,7 @@ static int sha_final(uint8_t digest[32], void *opaque)
     srr1_espidf_context_t *ctx = (srr1_espidf_context_t *)opaque;
     int result;
     if (ctx == NULL || !ctx->sha256_ready || digest == NULL) return -1;
-    result = mbedtls_sha256_finish_ret(&ctx->sha256, digest);
+    result = mbedtls_sha256_finish(&ctx->sha256, digest);
     mbedtls_sha256_free(&ctx->sha256);
     ctx->sha256_ready = 0;
     return result == 0 ? 0 : -1;
