@@ -1,6 +1,6 @@
 import hashlib,json,os,tempfile,threading,time,unittest,urllib.request,urllib.error
 from http.server import ThreadingHTTPServer
-import collector_v03 as v03
+import collector_v03 as v03\nfrom adapter_contract import validate_manifest
 import collector
 class V03Tests(unittest.TestCase):
  @classmethod
@@ -24,7 +24,7 @@ class V03Tests(unittest.TestCase):
   _,listed=self.req("/api/v1/adapters");self.assertEqual(listed["items"][0]["manifest"]["adapter_id"],m["adapter_id"])
   with self.assertRaises(urllib.error.HTTPError) as e:self.req("/api/v1/adapters/register","POST",{"manifest":m},"bad")
   self.assertEqual(e.exception.code,401)
-  self.req("/api/v1/gateways/gw-a/events","POST",{"gateway":{"gateway_id":"gw-a","adapter_id":m["adapter_id"],"transport":"meshtastic","send_enabled":True},"nodes":[],"channels":[],"events":[]},"ga")
+  self.req("/api/v1/gateways/gw-a/events","POST",{"gateway":{"gateway_id":"gw-a","adapter_id":m["adapter_id"],"transport":"meshtastic","send_enabled":True,"adapter_manifest_sha256":validate_manifest(m)["manifest_sha256"]},"nodes":[],"channels":[],"events":[]},"ga")
   self.req("/api/v1/adapters/"+m["adapter_id"]+"/revoke","POST",{},"room")
   with self.assertRaises(urllib.error.HTTPError) as e:self.req("/api/v1/gateways/gw-a/events","POST",{"gateway":{"gateway_id":"gw-a","adapter_id":m["adapter_id"],"transport":"meshtastic"},"nodes":[],"channels":[],"events":[]},"ga")
   self.assertEqual(e.exception.code,403)
