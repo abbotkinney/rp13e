@@ -17,3 +17,13 @@ It is **not** a second mesh protocol and does not automatically own radio channe
 The C header under `include/rlink/` is an initial interface contract, not a complete radio driver or production routing implementation. No hardware or cross-runtime conformance is claimed.
 
 See [architecture](../docs/RLINK-ARCHITECTURE.md) and [gateway catalog](../docs/RLINK-GATEWAY-CATALOG.md).
+
+## Current foundation
+
+The initial branch includes:
+- C contracts for transport, routing records, spectrum snapshots, compression and gateway requests;
+- JSON registries for transports, channel-access ownership, adapter capabilities, route policy, gateway services, Chirp mappings, compression profiles and spectrum policy;
+- a Rust core for deterministic route selection, adapter ownership validation, MTU/dictionary-aware encoding choice and LoRa airtime estimation/budgeting;
+- copied source references from Chirp Bridge and Venice Bridge, plus a static control-deck UI.
+
+The radio policy is receive-only by default. Live transport adapters, RF sensing, regulatory-profile provisioning and end-to-end protocol conformance remain future work.
