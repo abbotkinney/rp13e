@@ -129,7 +129,7 @@ static int slot_erase(unsigned slot, void *opaque)
     srr1_espidf_context_t *ctx = (srr1_espidf_context_t *)opaque;
     const esp_partition_t *part = partition_for(ctx, slot);
     if (part == NULL || (part->address % SRR1_FLASH_ERASE_SIZE) != 0 ||
-        (part->size % SPI_FLASH_SEC_SIZE) != 0) return -1;
+        (part->size % SRR1_FLASH_ERASE_SIZE) != 0) return -1;
     return esp_partition_erase_range(part, 0, part->size) == ESP_OK ? 0 : -1;
 }
 
