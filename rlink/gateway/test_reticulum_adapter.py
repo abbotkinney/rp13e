@@ -3,13 +3,16 @@ from unittest.mock import patch
 from reticulum_native_adapter import ReticulumAdapter
 
 class FakeReceipt:
+    SENT=0
     DELIVERED=1
     FAILED=2
     CULLED=3
     def __init__(self): self.status=self.DELIVERED
     def set_delivery_callback(self,cb): self.delivery=cb
     def set_timeout_callback(self,cb): self.timeout=cb
-    def set_timeout(self,t): self.timeout_s=t
+    def set_timeout(self,t):
+        self.timeout_s=t
+        if self.status==self.SENT:self.timeout(self)
     def get_status(self): return self.status
     def get_rtt(self): return 0.25
 class FakeLink:
@@ -33,6 +36,7 @@ class FakeRNS:
     Link=FakeLink
     Packet=FakePacket
     class PacketReceipt:
+        SENT=0
         DELIVERED=1
         FAILED=2
         CULLED=3
@@ -55,6 +59,19 @@ class ReticulumAdapterTests(unittest.TestCase):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
             a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"])
             with self.assertRaises(PermissionError): a.send("ffffffffffffffffffffffffffffffff",b"hello")
+    def test_custody_is_followed_by_final_delivery_receipt(self):
+        with patch.dict(sys.modules,{"RNS":FakeRNS}):
+            FakePacket.next_status=FakeReceipt.SENT
+            a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"],receipt_timeout=0.01)
+            result=a.send("0123456789abcdef0123456789abcdef",b"hello","message-1")
+            self.assertEqual(result["status"],"custody")
+            FakePacket.last_receipt.status=FakeReceipt.DELIVERED
+            final=a.completed_delivery_receipts()
+            self.assertEqual(final[0]["status"],"delivered")
+            self.assertEqual(final[0]["route_observation"]["latency_ms"],250)
+            a.ack_delivery_receipt("message-1")
+            self.assertEqual(a.completed_delivery_receipts(),[])
+            FakePacket.next_status=FakeReceipt.DELIVERED
     def test_payload_is_bounded_to_reticulum_encrypted_mdu(self):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
             a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"])
