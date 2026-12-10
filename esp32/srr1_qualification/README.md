@@ -12,7 +12,7 @@ At boot the firmware runs:
 - Fail-closed test proving Ed25519 verification rejects a signature when no trusted public key is installed.
 - Assertion that manifest flash storage remains disabled by default.
 
-The Ed25519 provider uses the pinned `esphome/libsodium 1.10021.12` verification-only ESP-IDF component. The ESPHome port is MIT-licensed and bundles ISC-licensed libsodium 1.0.21; it includes detached Ed25519 verification but excludes signing and key generation. See [third-party notices](../../../THIRD_PARTY_NOTICES.md). The test public key is a public RFC test vector and is cleared immediately after the test. It is not a production trust anchor.
+The Ed25519 provider uses the pinned `esphome/libsodium 1.10021.12` verification-only ESP-IDF component. The ESPHome port is MIT-licensed and bundles ISC-licensed libsodium 1.0.21; it includes detached Ed25519 verification but excludes signing and key generation. See [third-party notices](../../THIRD_PARTY_NOTICES.md). The test public key is a public RFC test vector and is cleared immediately after the test. It is not a production trust anchor.
 
 ## Build
 
