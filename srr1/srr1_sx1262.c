@@ -16,7 +16,7 @@
 #define CMD_CLEAR_IRQ 0x02u
 #define CMD_GET_RX_STATUS 0x13u
 #define CMD_GET_PACKET_STATUS 0x14u
-#define CMD_WRITE_BUFFER 0x0Eu
+#define CMD_WRITE_BUFFER 0x0Eu\n#define CMD_WRITE_REGISTER 0x0Du
 #define CMD_READ_BUFFER 0x1Eu
 #define IRQ_TX_DONE 0x0001u
 #define IRQ_RX_DONE 0x0002u
@@ -60,13 +60,13 @@ static int wait_dio(srr1_sx1262_t *d,uint32_t timeout_ms) {
  return 0;
 }
 int srr1_sx1262_init(srr1_sx1262_t *d,const srr1_sx1262_hal_t *hal,
- uint32_t freq,uint8_t sf,uint8_t bw,uint8_t cr,uint8_t power) {
+ uint32_t freq,uint8_t sf,uint8_t bw,uint8_t cr,uint8_t power,uint16_t sync_word) {
  uint8_t b[8];uint64_t frf;
  if(!d||!hal||!hal->transfer||!hal->busy||!hal->dio1||!hal->reset||
     !hal->rf_switch||!hal->delay_ms||!hal->millis||freq<400000000u||
     freq>1000000000u||sf<5||sf>12||cr<1||cr>4||power>14)return -1;
  memset(d,0,sizeof(*d));d->hal=*hal;d->frequency_hz=freq;
- d->spreading_factor=sf;d->bandwidth_code=bw;d->coding_rate=cr;d->power_dbm=power;
+ d->spreading_factor=sf;d->bandwidth_code=bw;d->coding_rate=cr;d->power_dbm=power;d->sync_word=sync_word;
  d->hal.reset(d->hal.ctx,0);d->hal.delay_ms(d->hal.ctx,2);
  d->hal.reset(d->hal.ctx,1);d->hal.delay_ms(d->hal.ctx,10);
  if(wait_busy(d,500)!=0)return -1;
@@ -81,7 +81,7 @@ int srr1_sx1262_init(srr1_sx1262_t *d,const srr1_sx1262_hal_t *hal,
  b[0]=power;b[1]=0x04;if(write_cmd(d,CMD_SET_TX_PARAMS,b,2)!=0)return -1;
  b[0]=0x00;b[1]=0x00;if(write_cmd(d,CMD_SET_BUFFER_BASE,b,2)!=0)return -1;
  b[0]=sf;b[1]=bw;b[2]=cr;b[3]=0x00;
- if(write_cmd(d,CMD_SET_MOD_PARAMS,b,4)!=0)return -1;
+ if(write_cmd(d,CMD_SET_MOD_PARAMS,b,4)!=0)return -1;\n /* Raw 16-bit LoRa sync word at SX126x register 0x0740. */\n b[0]=0x07;b[1]=0x40;b[2]=(uint8_t)(sync_word>>8);b[3]=(uint8_t)sync_word;\n if(write_cmd(d,CMD_WRITE_REGISTER,b,4)!=0)return -1;
  b[0]=0x00;b[1]=0x08;b[2]=0x00;b[3]=SRR1_SX1262_MAX_PACKET;
  b[4]=0x01;b[5]=0x00;
  if(write_cmd(d,CMD_SET_PACKET_PARAMS,b,6)!=0)return -1;
