@@ -16,7 +16,7 @@ Signature input is sequence_be32 || payload_length_be32 || digest_32. Public key
 
 ## Portable storage format
 
-The portable C engine uses a fixed 113-byte slot header: magic (4), sequence (4), payload length (4), digest (32), signature (64), payload CRC-32 (4), commit marker (1). Every integer is explicitly big-endian; no native C struct is persisted. Payload verification uses a streaming hash provider and 256-byte read chunks. The implementation writes only the inactive slot, flushes and verifies the staged data, then writes the commit marker last. A storage read error is fatal and must not be interpreted as an empty slot.
+The portable C engine uses a fixed 116-byte slot header: magic (4), sequence (4), payload length (4), digest (32), signature (64), payload CRC-32 (4), aligned commit word (4). Every integer is explicitly big-endian; no native C struct is persisted. Payload verification uses a streaming hash provider and 256-byte read chunks. The implementation writes only the inactive slot, flushes and verifies the staged data, then writes the commit marker last. A storage read error is fatal and must not be interpreted as an empty slot.
 
 The host tests use deterministic test-only hash/signature stubs. They validate control flow and persistence semantics, not cryptographic security. The production ESP32 adapter must use vetted ESP-IDF cryptographic APIs; do not use the test stubs in firmware.
 
