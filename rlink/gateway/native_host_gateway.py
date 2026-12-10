@@ -45,7 +45,7 @@ class MeshtasticDriver:
             channel=str(packet.get("channel",0))
             event_id=str(packet.get("id") or __import__("hashlib").sha256(json.dumps(packet,sort_keys=True,default=str).encode()).hexdigest()[:24])
             privacy=os.environ.get("RLINK_MESHTASTIC_PRIVACY_CLASS","redacted")
-            self.events.append({"event_id":event_id,"node_id":from_id,"channel_id":"meshtastic-"+channel,"direction":"rx","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"payload_bytes":len(str(text or "").encode()),"delivery_state":"observed","privacy_class":privacy,"payload_preview":str(text)[:180] if text and privacy in ("public","community") else None})
+            self.events.append({"event_id":event_id,"node_id":from_id,"channel_id":"meshtastic-"+channel,"direction":"rx","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"payload_bytes":len(str(text or "").encode()),"delivery_state":"observed","rssi_dbm":packet.get("rxRssi"),"snr_db":packet.get("rxSnr"),"privacy_class":privacy,"payload_preview":str(text)[:180] if text and privacy in ("public","community") else None})
         except Exception:
             return
     def drain_events(self):
@@ -106,7 +106,7 @@ class MeshCorePyDriver:
             p=event.payload or {};idx=int(p.get("channel_idx",0));text=str(p.get("text",""));ts=int(p.get("timestamp",time.time()))
             privacy=os.environ.get("RLINK_MESHCORE_PRIVACY_CLASS","redacted")
             event_id=__import__("hashlib").sha256(("mc|"+str(idx)+"|"+str(ts)+"|"+text).encode()).hexdigest()[:32]
-            item={"event_id":event_id,"transport":"meshcore","node_id":"meshcore-channel","channel_id":"meshcore-"+str(idx),"direction":"rx","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(ts)),"payload_bytes":len(text.encode()),"delivery_state":"observed","privacy_class":privacy,"payload_preview":text[:180] if privacy in ("public","community") else None}
+            item={"event_id":event_id,"transport":"meshcore","node_id":"meshcore-channel","channel_id":"meshcore-"+str(idx),"direction":"rx","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(ts)),"payload_bytes":len(text.encode()),"delivery_state":"observed","snr_db":p.get("snr"),"rssi_dbm":p.get("rssi"),"privacy_class":privacy,"payload_preview":text[:180] if privacy in ("public","community") else None}
             with self._lock:self.events.append(item)
         async def contact_handler(event):
             p=event.payload or {};prefix=str(p.get("pubkey_prefix","unknown"));text=str(p.get("text",""));ts=int(p.get("timestamp",time.time()))
