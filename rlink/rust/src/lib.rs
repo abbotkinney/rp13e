@@ -6,7 +6,6 @@
 
 pub mod adapter;
 pub mod spectrum;
-use std::cmp::Reverse;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RouteMetrics {
@@ -86,13 +85,13 @@ pub fn route_score(metrics: RouteMetrics, weights: RouteWeights) -> u64 {
 /// Selects the best eligible route. A route is never eligible merely because a
 /// reverse pointer exists: it must be fresh, trusted, unrevoked, large enough
 /// for this packet, and dictionary-compatible when compression requires it.
-pub fn select_route<'a>(
-    candidates: &'a [RouteCandidate],
+pub fn select_route(
+    candidates: &[RouteCandidate],
     now_ms: u64,
     required_payload_bytes: u32,
     required_dictionary_id: Option<u32>,
     policy: RoutePolicy,
-) -> Option<&'a RouteCandidate> {
+) -> Option<&RouteCandidate> {
     candidates.iter()
         .filter(|r| !r.destination_id.is_empty())
         .filter(|r| r.trusted && !r.revoked)
@@ -123,11 +122,11 @@ pub struct EncodingCandidate {
 
 /// Choose the smallest wire-eligible encoding that fits the transport MTU.
 /// GPU analysis profiles are deliberately marked non-wire-eligible.
-pub fn choose_encoding<'a>(
-    candidates: &'a [EncodingCandidate],
+pub fn choose_encoding(
+    candidates: &[EncodingCandidate],
     mtu_bytes: u32,
     required_dictionary_id: Option<u32>,
-) -> Option<&'a EncodingCandidate> {
+) -> Option<&EncodingCandidate> {
     candidates.iter()
         .filter(|c| c.wire_eligible && c.encoded_len <= mtu_bytes)
         .filter(|c| match required_dictionary_id {
