@@ -26,13 +26,13 @@ class MeshtasticDriver:
                 self.iface=TCPInterface(hostname=host)
             else: raise DriverError("Meshtastic requires RLINK_MESHTASTIC_PORT or RLINK_MESHTASTIC_HOST")
         except ImportError as e: raise DriverError("install meshtastic Python client on this gateway host") from e
-        self._lock=threading.Lock()
+        self._lock=threading.Lock()\n        self.events=[]\n        try:\n            from pubsub import pub\n            pub.subscribe(self._on_receive, "meshtastic.receive")\n        except ImportError:\n            pass\n    def _on_receive(self, packet, interface=None):\n        try:\n            decoded=packet.get("decoded",{})\n            text=decoded.get("text")\n            from_id=str(packet.get("fromId",packet.get("from", "unknown")))\n            channel=str(packet.get("channel",0))\n            event_id=str(packet.get("id") or __import__("hashlib").sha256(json.dumps(packet,sort_keys=True,default=str).encode()).hexdigest()[:24])\n            privacy=os.environ.get("RLINK_MESHTASTIC_PRIVACY_CLASS","redacted")\n            self.events.append({"event_id":event_id,"node_id":from_id,"channel_id":"meshtastic-"+channel,"direction":"rx","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"payload_bytes":len(str(text or "").encode()),"delivery_state":"observed","privacy_class":privacy,"payload_preview":str(text)[:180] if text and privacy in ("public","community") else None})\n        except Exception:\n            return\n    def drain_events(self):\n        with self._lock: events,self.events=self.events,[]\n        return events
     def snapshot(self):
         nodes=[]
         for node_id,node in getattr(self.iface,"nodes",{}).items():
             user=node.get("user",{}) if isinstance(node,dict) else {}
             nodes.append({"node_id":str(node_id),"label":user.get("longName") or user.get("shortName") or str(node_id),"receive_enabled":True,"send_enabled":True})
-        return {"nodes":nodes,"channels":[{"channel_id":"meshtastic-0","channel_label":"Primary","send_enabled":True,"channel_index":0}]}
+        return {"nodes":nodes,"channels":[{"channel_id":"meshtastic-0","channel_label":"Primary","send_enabled":True,"channel_index":0}],"events":self.drain_events()}
     def send(self, destination, channel, payload, message_id):
         if not hasattr(self.iface,"sendText"): raise DriverError("Meshtastic client has no sendText API")
         dest="^all" if destination=="@channel" else str(destination)
