@@ -25,6 +25,14 @@ class GatewayAgent:
         try:self.request_json(self.collector+"/api/v1/gateways/"+self.gateway_id+"/receipts","POST",receipt,self.gateway_token)
         except (urllib.error.URLError,TimeoutError,ValueError):return "retry"
         return status
+    def report_once(self):
+        """Publish a complete native inventory/event snapshot to the collector."""
+        state=self.request_json(self.native+"/api/v1/state",token=self.native_token)
+        meta=json.loads(os.environ.get("RLINK_GATEWAY_META","{}"))
+        meta.update({"gateway_id":self.gateway_id})
+        if not meta.get("transport"): raise ValueError("RLINK_GATEWAY_META must declare transport")
+        body={"gateway":meta,"nodes":state.get("nodes",[]),"channels":state.get("channels",[]),"events":state.get("events",[]),"observations":state.get("observations",[])}
+        return self.request_json(self.collector+"/api/v1/gateways/"+self.gateway_id+"/events","POST",body,self.gateway_token)
     def poll_once(self):
         out=self.request_json(self.collector+"/api/v1/gateways/"+self.gateway_id+"/outbox",token=self.gateway_token)
         results=[]
@@ -32,7 +40,9 @@ class GatewayAgent:
         return results
     def run_forever(self,interval=2):
         while True:
-            try:self.poll_once()
+            try:
+                self.report_once()
+                self.poll_once()
             except (urllib.error.URLError,TimeoutError,ValueError):pass
             time.sleep(interval)
 
