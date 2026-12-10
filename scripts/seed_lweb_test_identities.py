@@ -2,6 +2,9 @@
 import base64
 import hashlib
 import time
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lweb_db import connect, init_identity_schema
 
 def seed(node_id):
