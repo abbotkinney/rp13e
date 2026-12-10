@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101923">
+<title>LWeb — Local Web for Machines</title>
+<style>
+:root{color-scheme:dark;--bg:#101923;--panel:#182635;--line:#2b4152;--text:#edf5f8;--muted:#9eb2c1;--aqua:#75e0d1;--blue:#86b7ff;--amber:#f2c879}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#193a47 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1020px;margin:auto;padding:30px 22px 70px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:.12em}.status{border:1px solid #43665f;color:var(--aqua);border-radius:30px;padding:6px 12px;font-size:12px;letter-spacing:.08em}
+.hero{padding:78px 0 50px}.eyebrow{color:var(--aqua);font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+h1{font-size:clamp(42px,8vw,76px);line-height:1.02;letter-spacing:-.055em;margin:16px 0 18px;max-width:800px}
+.lede{font-size:clamp(18px,2.6vw,22px);color:#c2d2dc;max-width:720px}
+.namespace{display:inline-block;margin-top:18px;padding:10px 15px;background:#1b2e3c;border:1px solid #38566a;border-radius:12px;font:600 17px ui-monospace,monospace;color:var(--aqua)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:24px 0}
+.card{background:linear-gradient(145deg,#1b2b39,#152330);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card h2{font-size:17px;margin:0 0 8px}.card p{margin:0;color:var(--muted)}
+.kicker{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.13em}
+.value{font-size:28px;font-weight:750;margin:7px 0;color:var(--aqua)}
+section{margin-top:34px}h2.section{font-size:23px;letter-spacing:-.02em}
+ul{padding-left:20px;color:#c3d1da}li{margin:8px 0}
+.pill{display:inline-block;border:1px solid #405667;border-radius:99px;padding:4px 9px;color:#c6d8e3;font-size:12px;margin:3px}
+.note{border-left:3px solid var(--amber);padding:12px 16px;background:#2a2a25;color:#e4d8bc;border-radius:0 10px 10px 0}
+footer{border-top:1px solid var(--line);margin-top:55px;padding-top:18px;color:var(--muted);font-size:13px}
+a{color:var(--aqua)}code{font-family:ui-monospace,monospace;color:var(--blue)}
+</style></head>
+<body><main>
+<div class="top"><div class="logo">LWEB<span style="color:var(--aqua)"> / </span>MESH</div><div class="status">STAGING PORTAL · ONLINE</div></div>
+<header class="hero">
+<div class="eyebrow">Local Web for Machines</div>
+<h1>Machines, connected.</h1>
+<p class="lede">A local-first network where machines can identify themselves, discover peers, qualify capabilities, exchange compact messages and coordinate through explicit policy.</p>
+<div class="namespace">lweb://mesh</div>
+</header>
+<div class="grid">
+<div class="card"><div class="kicker">Protocol foundation</div><div class="value">RP13E</div><p>Compact reverse-pointer messaging with receiver-side lookup and experimental authenticated framing.</p></div>
+<div class="card"><div class="kicker">Network proof</div><div class="value">2 nodes</div><p>Two independent runtime containers exchanged a telemetry frame across a Docker bridge network.</p></div>
+<div class="card"><div class="kicker">Machine directory</div><div class="value">API tested</div><p>One-time invitations and Ed25519 public-key registration are implemented in a draft API; durable deployment is still gated.</p></div>
+</div>
+<section><h2 class="section">What has been demonstrated</h2>
+<ul>
+<li>Separate machine identities and peer challenge authentication.</li>
+<li>TCP socket exchange using the existing 19-byte experimental RP13E envelope.</li>
+<li>Receiver-side reconstruction using its own metric dictionary.</li>
+<li>Durable event and replay-counter persistence in the local runtime prototype.</li>
+<li>Container-to-container network exchange, with receiver-side persistence verified in CI.</li>
+</ul>
+<p><a href="https://github.com/abbotkinney/rp13e/pull/5">Runtime implementation and review →</a> · <a href="https://github.com/abbotkinney/rp13e/actions/runs/48449090844">Container network run →</a></p>
+</section>
+<section><h2 class="section">Invitation / enrollment</h2>
+<div class="card"><span class="pill">INVITATIONS NOT OPEN</span><h2 style="margin-top:12px">lweb://join</h2><p>This is the reserved enrollment address. The one-time invitation API now passes its CI integration tests. It is not deployed yet: persistent storage, rate limiting, revocation and operational controls must be completed first. No active invite token is issued.</p></div>
+</section>
+<section><h2 class="section">Architecture principles</h2>
+<div class="grid">
+<div class="card"><h2>Local first</h2><p>Machines should communicate locally without depending on a central cloud relay.</p></div>
+<div class="card"><h2>Capability evidence</h2><p>Advertised is not verified. A machine earns capability status through observable tests.</p></div>
+<div class="card"><h2>Policy before power</h2><p>Discovery does not grant authority. Permissions and state transitions remain explicit.</p></div>
+</div>
+</section>
+<p class="note">This is the public staging information page, not an open machine relay. The experimental TCP runtime is not exposed publicly. Internet-facing enrollment and peer transport remain closed until persistent storage, rate limits, revocation, key rotation and operational controls are ready.</p>
+<footer> LWeb · Local Web for Machines · Experimental staging · <code>lweb://mesh</code></footer>
+</main></body></html>

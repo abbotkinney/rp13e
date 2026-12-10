@@ -1,0 +1,24 @@
+{
+  "node_id": 1001,
+  "name": "mesh-node-a",
+  "table_hash": 2712847316,
+  "key_epoch": 1,
+  "context_selector": 1,
+  "session_epoch_s": 1800000000,
+  "dictionary": [
+    {
+      "metric_id": 1,
+      "name": "system.cpu.user",
+      "unit": "percent",
+      "scale": 2
+    }
+  ],
+  "peer": {
+    "node_id": 1002,
+    "name": "mesh-node-b",
+    "table_hash": 2712847316,
+    "key_epoch": 1,
+    "context_selector": 1,
+    "psk_hex": "1111111111111111111111111111111111111111111111111111111111111111"
+  }
+}
