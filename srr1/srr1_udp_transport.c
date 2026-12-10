@@ -9,10 +9,10 @@ static int same_peer(const struct sockaddr_storage*a,const struct sockaddr*b,soc
 }
 static int udp_send(void*ctx,const uint8_t*f,size_t n){srr1_udp_link_t*l=ctx;int r;if(!l||l->socket_fd<0||!f||!n||n>SRR1_TRANSPORT_MAX_FRAME)return -1;r=(int)sendto(l->socket_fd,(const char*)f,n,0,(const struct sockaddr*)&l->peer,l->peer_length);return r==(int)n?0:-1;}
 static int udp_receive(void*ctx,uint8_t*f,size_t cap,size_t*n,uint32_t timeout){srr1_udp_link_t*l=ctx;fd_set set;struct timeval tv;struct sockaddr_storage from;socklen_t flen=sizeof(from);int ready;ssize_t got;
- if(!l||l->socket_fd<0||!f||!n)return -1;FD_ZERO(&set);FD_SET(l->socket_fd,&set);tv.tv_sec=(long)(timeout/1000u);tv.tv_usec=(long)((timeout%1000u)*1000u);
+ if(!l||l->socket_fd<0||!f||!n) return -1;\n FD_ZERO(&set);FD_SET(l->socket_fd,&set);tv.tv_sec=(long)(timeout/1000u);tv.tv_usec=(long)((timeout%1000u)*1000u);
  ready=select(l->socket_fd+1,&set,NULL,NULL,&tv);if(ready<=0)return -1;
  got=recvfrom(l->socket_fd,(char*)f,cap,0,(struct sockaddr*)&from,&flen);if(got<=0||(size_t)got>cap)return -1;
- if(!same_peer(&l->peer,(const struct sockaddr*)&from,flen))return -2;*n=(size_t)got;return 0;
+ if(!same_peer(&l->peer,(const struct sockaddr*)&from,flen)) return -2;\n *n=(size_t)got;\n return 0;
 }
 int srr1_udp_transport_init(srr1_udp_link_t*l,int fd,const struct sockaddr*peer,socklen_t len,srr1_transport_t*out){
  if(!l||fd<0||!peer||!out||len>sizeof(l->peer)||len<sizeof(sa_family_t))return -1;
