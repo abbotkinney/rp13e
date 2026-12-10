@@ -35,5 +35,7 @@ int main(void) {
  assert(srr1_chirp_check(&chirp,7,1300)==SRR1_CHIRP_ERR_NOT_FOUND);
  assert(srr1_chirp_begin_test(&chirp,7,3,1400,100,&test)==SRR1_CHIRP_OK);
  assert(srr1_chirp_complete_test(&chirp,(const uint8_t *)"PASS",4,1501,&lease)==SRR1_CHIRP_ERR_EXPIRED);
+ session.transcript[0]^=1;
+ assert(srr1_chirp_check(&chirp,7,1200)==SRR1_CHIRP_ERR_STATE);
  srr1_chirp_clear(&chirp);return 0;
 }
