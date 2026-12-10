@@ -1,7 +1,7 @@
 """Reticulum/RNode runtime adapter using an existing local Reticulum shared instance.
 Requires the RNS Python package and a configured rnsd/Reticulum shared instance.
 """
-import hashlib, hmac, json, os, re, threading, time, urllib.request, urllib.error
+import hashlib, hmac, json, os, re, sqlite3, threading, time, urllib.request, urllib.error
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -19,6 +19,10 @@ class ReticulumAdapter:
         self.max_payload=self.RNS.Packet.ENCRYPTED_MDU
         self.app_name=app_name;self.aspects=tuple(aspects);self.channel_id=".".join((app_name,*self.aspects));self.link_timeout=link_timeout;self.receipt_timeout=receipt_timeout
         self.links={};self.lock=threading.RLock();self.inbound=[];self.pending_receipts={};self.completed_receipts=[]
+        self.state_path=os.environ.get("RLINK_RETICULUM_STATE_DB",os.path.expanduser("~/.local/state/rlink/reticulum-idempotency.sqlite3"))
+        os.makedirs(os.path.dirname(os.path.abspath(self.state_path)),exist_ok=True)
+        with sqlite3.connect(self.state_path) as state:
+            state.execute("CREATE TABLE IF NOT EXISTS native_sends(message_id TEXT PRIMARY KEY,payload_hash TEXT NOT NULL,status TEXT NOT NULL,result TEXT,updated REAL NOT NULL)")
     def _open_link(self,destination_hash):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
         raw=bytes.fromhex(destination_hash)
@@ -45,6 +49,25 @@ class ReticulumAdapter:
         with self.lock:self.links[destination_hash]=(link,closed)
         return link
     def send(self,destination_hash,payload,message_id=None):
+        if not message_id:return self._send_transport(destination_hash,payload,None)
+        if not isinstance(message_id,str) or not message_id or len(message_id)>128:raise ValueError("message_id must be 1..128 characters")
+        payload_hash=hashlib.sha256(destination_hash.encode()+b"\\0"+payload).hexdigest()
+        with sqlite3.connect(self.state_path,timeout=10) as state:
+            state.execute("BEGIN IMMEDIATE")
+            row=state.execute("SELECT payload_hash,status,result FROM native_sends WHERE message_id=?",(message_id,)).fetchone()
+            if row:
+                if row[0]!=payload_hash:raise ValueError("message_id reused with different destination or payload")
+                if row[2]:return json.loads(row[2])
+                return {"status":"custody","idempotent_replay":True,"message_id":message_id}
+            state.execute("INSERT INTO native_sends(message_id,payload_hash,status,result,updated) VALUES(?,?,'sending',NULL,?)",(message_id,payload_hash,time.time()))
+        # Persist intent before touching the radio stack. A crash leaves an explicit
+        # unresolved record, preventing a blind retransmission on retry.
+        result=self._send_transport(destination_hash,payload,message_id)
+        with sqlite3.connect(self.state_path,timeout=10) as state:
+            state.execute("UPDATE native_sends SET status=?,result=?,updated=? WHERE message_id=?",(result.get("status","unknown"),json.dumps(result),time.time(),message_id))
+        return result
+
+    def _send_transport(self,destination_hash,payload,message_id):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
         if not isinstance(payload,bytes) or not payload or len(payload)>self.max_payload:raise ValueError("Reticulum encrypted packet payload exceeds the runtime encrypted MDU")
         with self.lock:
@@ -70,7 +93,8 @@ class ReticulumAdapter:
         if state=="custody":
             if not message_id:raise ValueError("message_id required for asynchronous delivery receipt")
             with self.lock:self.pending_receipts[message_id]={"receipt":receipt,"route_observation":route}
-        return {"status":state,"route_observation":route}
+        return {"status":state,"route_observation":route,"message_id":message_id}
+
     def completed_delivery_receipts(self):
         with self.lock:
             for mid,item in list(self.pending_receipts.items()):
