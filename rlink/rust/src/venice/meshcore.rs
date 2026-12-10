@@ -520,6 +520,6 @@ mod tests {
 
     #[test]
     fn our_own_beacon_fits_with_room_to_spare() {
-        assert!(crate::beacon::BEACON_LEN <= MAX_DATAGRAM && 24 <= MAX_DATAGRAM);
+        assert!(crate::venice::beacon::BEACON_LEN <= MAX_DATAGRAM && 24 <= MAX_DATAGRAM);
     }
 }
