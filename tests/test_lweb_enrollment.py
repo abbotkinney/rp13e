@@ -49,4 +49,30 @@ class EnrollmentTests(unittest.TestCase):
    row=db.execute("SELECT token_hash FROM invitations WHERE invite_id=?",(inv["invite_id"],)).fetchone()
   self.assertEqual(len(row[0]),64)
   self.assertNotEqual(row[0],inv["invite_token"])
+
+ def _enrolled_machine(self,seed):
+  _,inv=self.req("/api/invitations",{}, "Bearer "+"a"*48)
+  pub=base64.b64encode(bytes((seed+i)%256 for i in range(32))).decode()
+  status,result=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"revocation-test","ed25519_public_key":pub})
+  self.assertEqual(status,201)
+  return result["enrollment_id"]
+ def test_revoke_requires_admin(self):
+  enrollment_id=self._enrolled_machine(40)
+  status,_=self.req("/api/machines/"+enrollment_id+"/revoke",{})
+  self.assertEqual(status,401)
+ def test_admin_revocation_is_audited_and_idempotent(self):
+  enrollment_id=self._enrolled_machine(80)
+  auth="Bearer "+"a"*48
+  status,result=self.req("/api/machines/"+enrollment_id+"/revoke",{"reason":"lost_device"},auth)
+  self.assertEqual(status,200); self.assertTrue(result["changed"]); self.assertEqual(result["status"],"revoked")
+  status,again=self.req("/api/machines/"+enrollment_id+"/revoke",{},auth)
+  self.assertEqual(status,200); self.assertFalse(again["changed"])
+  with self.m.connect() as db:
+   machine=db.execute("SELECT status FROM machines WHERE enrollment_id=?",(enrollment_id,)).fetchone()
+   events=db.execute("SELECT action,reason FROM revocation_events WHERE enrollment_id=?",(enrollment_id,)).fetchall()
+  self.assertEqual(machine[0],"revoked"); self.assertEqual(events,[("revoked","lost_device")])
+ def test_revoke_unknown_machine(self):
+  status,_=self.req("/api/machines/not-a-real-id/revoke",{},"Bearer "+"a"*48)
+  self.assertEqual(status,404)
+
 if __name__=="__main__": unittest.main()
