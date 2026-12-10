@@ -6,7 +6,7 @@ class V03Tests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.tmp=tempfile.TemporaryDirectory();os.environ["RLINK_DB_PATH"]=str(cls.tmp.name+"/v03.sqlite");collector.DB=os.environ["RLINK_DB_PATH"]
-  os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"ga").hexdigest(),"gw-b":hashlib.sha256(b"gb").hexdigest()})
+  os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"ga").hexdigest(),"gw-b":hashlib.sha256(b"gb").hexdigest(),"gw-relay":hashlib.sha256(b"gr").hexdigest()})
   os.environ["RLINK_ROOM_TOKEN_SHA256"]=hashlib.sha256(b"room").hexdigest()
   cls.server=ThreadingHTTPServer(("127.0.0.1",0),collector.Handler);threading.Thread(target=cls.server.serve_forever,daemon=True).start();cls.base="http://127.0.0.1:%d"%cls.server.server_address[1]
  @classmethod
@@ -38,6 +38,18 @@ class V03Tests(unittest.TestCase):
   self.assertEqual(out["messages"][0]["destination_id"],"target-node")
   _,decisions=self.req("/api/v1/routes/decisions")
   self.assertEqual(decisions["items"][0]["selected_gateway"],"gw-b")
+ def test_learned_next_hop_routes_through_gateway_without_local_node(self):
+  source={"gateway":{"gateway_id":"gw-a","transport":"meshtastic","authorized":True,"send_enabled":True},"nodes":[{"node_id":"source","send_enabled":True}],"channels":[{"channel_id":"primary","send_enabled":True}],"events":[]}
+  relay={"gateway":{"gateway_id":"gw-relay","transport":"meshtastic","authorized":True,"send_enabled":True,"route_forwarding_enabled":True},"nodes":[],"channels":[{"channel_id":"primary","send_enabled":True}],"events":[]}
+  self.req("/api/v1/gateways/gw-a/events","POST",source,"ga")
+  self.req("/api/v1/gateways/gw-relay/events","POST",relay,"gr")
+  db=collector.db()
+  db.execute("INSERT INTO routes(destination_id,next_hop_id,transport,successes,failures,last_observed,latency_ms,hops) VALUES(?,?,?,?,?,?,?,?)",("far-node","gw-relay","meshtastic",8,1,time.time(),180,2))
+  db.commit()
+  _,queued=self.req("/api/v1/messages","POST",{"gateway_id":"gw-a","destination_id":"far-node","channel_id":"primary","payload":"forward me","client_nonce":"learned-1"})
+  self.assertEqual(queued["selected_gateway"],"gw-relay")
+  _,out=self.req("/api/v1/gateways/gw-relay/outbox",token="gr")
+  self.assertEqual(out["messages"][0]["destination_id"],"far-node")
  def test_traffic_intelligence_is_observation_only(self):
   _,data=self.req("/api/v1/traffic/intelligence")
   self.assertIn("policy_note",data);self.assertIn("route_candidates",data)
