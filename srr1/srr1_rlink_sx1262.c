@@ -47,7 +47,25 @@ int srr1_rlink_sx1262_raw_send(srr1_sx1262_t *r,const uint8_t *p,size_t n,uint32
 int srr1_rlink_sx1262_raw_receive(srr1_sx1262_t *r,uint8_t *p,size_t c,size_t *n,uint32_t t) {
  return srr1_sx1262_receive(r,p,c,n,t);
 }
-int srr1_rlink_sx1262_bind(srr1_rlink_sx1262_t *a,srr1_sx1262_t *r,
+
+int srr1_rlink_sx1262_handshake(srr1_sx1262_t *r,srr1_peer_session_t *s,
+ int initiator,uint32_t timeout_ms) {
+ uint8_t local[SRR1_PEER_HELLO_BYTES],remote[SRR1_PEER_HELLO_BYTES];
+ size_t n=0;int rc;
+ if(!r||!r->initialized||!s||s->state!=0||!timeout_ms)return -1;
+ if(initiator) {
+  rc=srr1_peer_make_hello(s,local);if(rc!=SRR1_PEER_OK)return rc;
+  if(srr1_rlink_sx1262_raw_send(r,local,sizeof(local),timeout_ms)!=0)return -2;
+  if(srr1_rlink_sx1262_raw_receive(r,remote,sizeof(remote),&n,timeout_ms)!=0||
+     n!=sizeof(remote))return -3;
+  return srr1_peer_finish_handshake(s,remote);
+ }
+ if(srr1_rlink_sx1262_raw_receive(r,remote,sizeof(remote),&n,timeout_ms)!=0||
+    n!=sizeof(remote))return -3;
+ rc=srr1_peer_accept_hello(s,remote,n,local);if(rc!=SRR1_PEER_OK)return rc;
+ return srr1_rlink_sx1262_raw_send(r,local,sizeof(local),timeout_ms)==0?0:-2;
+}
+\nint srr1_rlink_sx1262_bind(srr1_rlink_sx1262_t *a,srr1_sx1262_t *r,
  srr1_peer_session_t *s,uint32_t iface,uint32_t authority,uint32_t rate) {
  if(!a||!r||!s||!r->initialized||s->state!=2||!iface||!authority)return -1;
  memset(a,0,sizeof(*a));a->radio=r;a->session=s;a->interface_id=iface;
