@@ -213,7 +213,8 @@ class Handler(BaseHTTPRequestHandler):
             c=db()
             if not c.execute("SELECT 1 FROM channels WHERE channel_id=? LIMIT 1",(channel,)).fetchone():return self.send_json(404,{"error":"channel not found"})
             expires=time.time()+3600
-            sub=hashlib.sha256((client+"|"+channel+"|"+str(expires)).encode()).hexdigest()
+            signing_key=os.environ.get("RLINK_ROOM_TOKEN_SHA256","").encode()
+            sub=hmac.new(signing_key,(client+"|"+channel+"|"+str(expires)).encode(),hashlib.sha256).hexdigest()
             c.execute("INSERT OR REPLACE INTO subscriptions VALUES(?,?,?,?)",(sub,client,channel,expires));c.commit()
             return self.send_json(202,{"joined":True,"channel_id":channel,"subscription":sub,"expires_at":expires,"note":"Gateway feed subscription only; no RF transmission."})
         return self.send_json(404,{"error":"not found"})
