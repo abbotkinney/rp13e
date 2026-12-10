@@ -12,7 +12,7 @@ This document is the contract between the common router, native protocol state m
 
 ## Common boundary
 
-The Rust PacketBoundary trait exposes transport ID, interface ID, maximum payload, channel-access authority and send. Each concrete Venice adapter implements it and reports AdapterCapabilities. The adapter is not a MAC owner. validate_adapters rejects conflicting channel-access owners on the same physical interface.
+The Rust PacketBoundary trait exposes transport ID, interface ID, maximum payload, channel-access authority and send. Each concrete Venice adapter implements it and reports AdapterCapabilities. Both Venice adapters also implement GatewayBoundary for normalized receive events and authorized outbox requests; expired or unidentified send requests are rejected before reaching the native state machine. The adapter is not a MAC owner. validate_adapters rejects conflicting channel-access owners on the same physical interface.
 
 ## Meshtastic
 
