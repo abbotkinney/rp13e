@@ -36,6 +36,7 @@ def db():
     c.execute("DELETE FROM nodes WHERE updated<?",(now-ttl,))
     c.execute("DELETE FROM channels WHERE updated<?",(now-ttl,))
     c.execute("DELETE FROM subscriptions WHERE expires<?",(now,))
+    c.execute("UPDATE outbox SET status='expired',receipt='{\"status\":\"expired\",\"reason\":\"ttl_elapsed\"}' WHERE status='queued' AND expires<=?",(now,))
     c.execute("DELETE FROM spectrum_observations WHERE observed<?",(now-86400,))
     c.commit()
     return c
@@ -287,9 +288,9 @@ class Handler(BaseHTTPRequestHandler):
         row=c.execute("SELECT message_id FROM outbox WHERE message_id=? AND gateway_id=?",(mid,gid)).fetchone()
         if not row:return self.send_json(404,{"error":"message not found"})
         current=c.execute("SELECT status FROM outbox WHERE message_id=?",(mid,)).fetchone()["status"]
-        if current in ("delivered","failed","expired","rejected") and status!=current:
+        if current==status:return self.send_json(200,{"message_id":mid,"state":status,"idempotent_replay":True})
+        if current in ("delivered","failed","expired","rejected"):
             return self.send_json(409,{"error":"terminal delivery state cannot be changed","current":current})
-        if current=="delivered" and status!="delivered":return self.send_json(409,{"error":"delivered state is final"})
         c.execute("UPDATE outbox SET status=?,receipt=? WHERE message_id=?",(status,json.dumps(d),mid))
         ro=d.get("route_observation")
         if ro and status in ("delivered","failed"):
