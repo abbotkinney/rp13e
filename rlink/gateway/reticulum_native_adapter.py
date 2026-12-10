@@ -18,7 +18,7 @@ class ReticulumAdapter:
             if not HASH.fullmatch(h):raise ValueError("Reticulum destination hashes must be 32 hexadecimal characters")
         self.max_payload=self.RNS.Packet.ENCRYPTED_MDU
         self.app_name=app_name;self.aspects=tuple(aspects);self.channel_id=".".join((app_name,*self.aspects));self.link_timeout=link_timeout;self.receipt_timeout=receipt_timeout
-        self.links={};self.lock=threading.RLock();self.inbound=[]
+        self.links={};self.lock=threading.RLock();self.inbound=[];self.pending_receipts={};self.completed_receipts=[]
     def _open_link(self,destination_hash):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
         raw=bytes.fromhex(destination_hash)
@@ -44,7 +44,7 @@ class ReticulumAdapter:
         if not established.wait(self.link_timeout):raise TimeoutError("Reticulum link establishment timed out")
         with self.lock:self.links[destination_hash]=(link,closed)
         return link
-    def send(self,destination_hash,payload):
+    def send(self,destination_hash,payload,message_id=None):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
         if not isinstance(payload,bytes) or not payload or len(payload)>self.max_payload:raise ValueError("Reticulum encrypted packet payload exceeds the runtime encrypted MDU")
         with self.lock:
@@ -67,7 +67,21 @@ class ReticulumAdapter:
         rtt=receipt.get_rtt()
         route={"destination_id":destination_hash,"next_hop_id":"reticulum-route:"+destination_hash,
           "transport":"reticulum-rnode","latency_ms":int(rtt*1000) if rtt is not None else 0}
+        if state=="custody":
+            if not message_id:raise ValueError("message_id required for asynchronous delivery receipt")
+            with self.lock:self.pending_receipts[message_id]={"receipt":receipt,"route_observation":route}
         return {"status":state,"route_observation":route}
+    def completed_delivery_receipts(self):
+        with self.lock:
+            for mid,item in list(self.pending_receipts.items()):
+                status=item["receipt"].get_status()
+                if status==self.RNS.PacketReceipt.DELIVERED:
+                    self.completed_receipts.append({"message_id":mid,"status":"delivered","route_observation":item["route_observation"]});del self.pending_receipts[mid]
+                elif status in (self.RNS.PacketReceipt.FAILED,self.RNS.PacketReceipt.CULLED):
+                    self.completed_receipts.append({"message_id":mid,"status":"failed","route_observation":item["route_observation"]});del self.pending_receipts[mid]
+            return list(self.completed_receipts)
+    def ack_delivery_receipt(self,message_id):
+        with self.lock:self.completed_receipts=[r for r in self.completed_receipts if r["message_id"]!=message_id]
     def receive_events(self):
         with self.lock:
             events=self.inbound[:];self.inbound.clear()
@@ -94,7 +108,9 @@ class Handler(BaseHTTPRequestHandler):
             expires=float(data.get("expires_at",0))
             if expires and expires<time.time():return self.reply(410,{"error":"message expired"})
             if data.get("channel_id")!=self.adapter.channel_id:return self.reply(403,{"error":"channel_id is not mapped to this Reticulum destination aspect"})
-            result=self.adapter.send(dest,str(data.get("payload","")).encode("utf-8"))
+            message_id=str(data.get("message_id",""))
+            if not message_id:return self.reply(400,{"error":"message_id required"})
+            result=self.adapter.send(dest,str(data.get("payload","")).encode("utf-8"),message_id)
             return self.reply(200,result)
         except PermissionError as e:return self.reply(403,{"error":str(e)})
         except TimeoutError as e:return self.reply(504,{"error":str(e)})
@@ -132,6 +148,15 @@ def publish_inbound_events(adapter):
                     headers={"Authorization":"Bearer "+gateway_token,"Content-Type":"application/json"},method="POST")
                 with urllib.request.urlopen(req,timeout=8) as response:response.read()
                 pending.clear()
+            except (urllib.error.URLError,TimeoutError,ValueError):
+                pass
+        for receipt in adapter.completed_delivery_receipts():
+            try:
+                data=json.dumps(receipt).encode()
+                req=urllib.request.Request(collector+"/api/v1/gateways/"+gateway_id+"/receipts",data=data,
+                    headers={"Authorization":"Bearer "+gateway_token,"Content-Type":"application/json"},method="POST")
+                with urllib.request.urlopen(req,timeout=8) as response:response.read()
+                adapter.ack_delivery_receipt(receipt["message_id"])
             except (urllib.error.URLError,TimeoutError,ValueError):
                 pass
         time.sleep(1)
