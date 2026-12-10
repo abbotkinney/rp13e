@@ -21,12 +21,12 @@ reboots across storage-operation failure points. The ESP32-S3 qualification
 firmware targets the documented Seeed XIAO ESP32-S3 B2B + Wio-SX1262 kit,
 it exercises the codec, ESP-IDF mbedTLS SHA-256 and a pinned MIT-licensed ESPHome port of libsodium for Ed25519 verification; it does not touch the radio or GPIO38. The partition-backed flash adapter is compiled but disabled by default, and the firmware asserts that it remains disabled.
 
-See [SRR-1 two-node registry session](docs/SRR-1-TWO-NODE-REGISTRY.md),
+See [SRR-1 semantic bundle and transport](docs/SRR-1-SEMANTIC-TRANSPORT.md),\n[SRR-1 two-node registry session](docs/SRR-1-TWO-NODE-REGISTRY.md),
 [SRR-1 bounded persistence](docs/SRR-1-BOUNDED-STREAMING-PERSISTENCE.md),
 [hardware qualification plan](docs/SRR-1-HARDWARE-QUALIFICATION-PLAN.md),
 [trust-anchor and anti-rollback plan](docs/SRR-1-ESP32-TRUST-ANCHOR-AND-ANTI-ROLLBACK.md),
 and [signed dictionary update](docs/SRR-1-SIGNED-DICTIONARY-UPDATE.md).
-Host C99, Python, JavaScript and two-machine conformance passed on the prior revision; the new node-session C99 tests and final ESP-IDF build are running on the current revision. The ESP-IDF project now uses the official installer action with ESP-IDF v5.3.6, tests SHA-256 and Ed25519 against known-answer vectors, and compiles the gated partition adapter; the final build is pending. No physical board test, production trust-anchor provisioning, manifest installation, OTA or actuator authority is claimed.
+The C99 branch now includes the bounded SRB1 semantic bundle parser, triple lookup indexes, node boot-time semantic loading, generic transport framing, and an offset-checked streaming receive interface. Current CI is running for these additions; do not treat the new tests or latest ESP-IDF compile as passed until Actions completes. The ESP-IDF project now uses the official installer action with ESP-IDF v5.3.6, tests SHA-256 and Ed25519 against known-answer vectors, and compiles the gated partition adapter; the final build is pending. No physical board test, production trust-anchor provisioning, manifest installation, OTA or actuator authority is claimed.
 
 #
 
