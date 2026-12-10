@@ -1,0 +1,43 @@
+name: LWeb Hosted PostgreSQL Smoke Test
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_disposable_database:
+        description: "Confirm DATABASE_URL points to a dedicated disposable Neon test database, never production"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+jobs:
+  hosted-postgres:
+    if: inputs.confirm_disposable_database == 'yes' && secrets.LWEB_HOSTED_TEST_DATABASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.LWEB_HOSTED_TEST_DATABASE_URL }}
+      LWEB_ADMIN_TOKEN: hosted-ci-only-admin-token-xxxxxxxxxxxxxxxxxxxxxxxx
+      LWEB_ENROLLMENT_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL driver
+        run: python -m pip install "psycopg[binary]>=3.2,<4"
+      - name: Verify TLS is required
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse, parse_qs
+          url = os.environ["DATABASE_URL"]
+          params = parse_qs(urlparse(url).query)
+          sslmode = params.get("sslmode", [""])[0]
+          if sslmode not in ("require", "verify-ca", "verify-full"):
+              raise SystemExit("Refusing hosted test: DATABASE_URL must include sslmode=require or stricter")
+          print("Database URL includes required TLS mode; credentials are not printed.")
+          PY
+      - name: Run hosted PostgreSQL enrollment, TCP, and revocation test
+        run: python -m unittest discover -s tests -p 'test_lweb_postgres_runtime.py' -v
