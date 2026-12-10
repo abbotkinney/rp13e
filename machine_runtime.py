@@ -146,23 +146,23 @@ class TCPHandler(socketserver.StreamRequestHandler):
             if manifest.get("node_id") == runtime.profile.node_id:
                 raise ValueError("self-connection rejected")
             challenge = secrets.token_bytes(32)
-            self.wfile.write((json.dumps({"type":"challenge","challenge_hex":challenge.hex()})+"\\n").encode())
+            self.wfile.write((json.dumps({"type":"challenge","challenge_hex":challenge.hex()})+"\n").encode())
             proof_msg = json.loads(self.rfile.readline().decode("utf-8"))
             if proof_msg.get("type") != "proof" or not verify_challenge(
                     runtime.peer.profile, runtime.peer.key, challenge,
                     str(proof_msg.get("proof_hex",""))):
                 raise ValueError("challenge proof rejected")
-            self.wfile.write((json.dumps({"type":"ready","node_id":runtime.profile.node_id})+"\\n").encode())
+            self.wfile.write((json.dumps({"type":"ready","node_id":runtime.profile.node_id})+"\n").encode())
             packet = json.loads(self.rfile.readline().decode("utf-8"))
             if packet.get("type") != "frame":
                 raise ValueError("expected frame packet")
             result = runtime.accept_frame(manifest, packet["wire_hex"])
-            self.wfile.write((json.dumps({"type":"ack",**result})+"\\n").encode())
+            self.wfile.write((json.dumps({"type":"ack",**result})+"\n").encode())
         except Exception as exc:
             runtime.frames_rejected += 1
             runtime.last_error = str(exc)
             try:
-                self.wfile.write((json.dumps({"type":"reject","error":str(exc)})+"\\n").encode())
+                self.wfile.write((json.dumps({"type":"reject","error":str(exc)})+"\n").encode())
             except Exception:
                 pass
 
@@ -177,17 +177,17 @@ def send_frame(host: str, port: int, profile: MachineProfile, key: bytes,
     with socket.create_connection((host,port),timeout=10) as sock:
         stream = sock.makefile("rwb")
         manifest = profile.manifest()
-        stream.write((json.dumps({"type":"hello","manifest":manifest})+"\\n").encode()); stream.flush()
+        stream.write((json.dumps({"type":"hello","manifest":manifest})+"\n").encode()); stream.flush()
         challenge_msg = json.loads(stream.readline().decode())
         if challenge_msg.get("type") != "challenge": raise RuntimeError(str(challenge_msg))
         challenge = bytes.fromhex(challenge_msg["challenge_hex"])
         proof = challenge_proof(profile,key,challenge)
-        stream.write((json.dumps({"type":"proof","proof_hex":proof})+"\\n").encode()); stream.flush()
+        stream.write((json.dumps({"type":"proof","proof_hex":proof})+"\n").encode()); stream.flush()
         ready = json.loads(stream.readline().decode())
         if ready.get("type") != "ready": raise RuntimeError(str(ready))
         wire = encode_metric(profile,key,metric_id=metric_id,value=value,
                              timestamp_offset_s=timestamp_offset_s,counter=counter)
-        stream.write((json.dumps({"type":"frame","wire_hex":wire.hex()})+"\\n").encode()); stream.flush()
+        stream.write((json.dumps({"type":"frame","wire_hex":wire.hex()})+"\n").encode()); stream.flush()
         return json.loads(stream.readline().decode())
 
 class StatusHandler(BaseHTTPRequestHandler):
