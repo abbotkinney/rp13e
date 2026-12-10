@@ -25,6 +25,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_netdata_mcp_normalization.py" -v
       - name: Test machine semantic registry and SPO POS OSP lookups
         run: python -m unittest discover -s tests -p "test_semantic_registry.py" -v
+      - name: Test independent RP-13E receiver process
+        run: python -m unittest discover -s tests -p "test_independent_receiver.py" -v
       - name: Test Python SipHash-2-4 reference vectors
         run: python -m unittest discover -s tests -p "test_siphash24.py" -v
       - name: Test JavaScript SipHash-2-4 reference vectors
@@ -93,10 +95,12 @@ jobs:
           exit 1
       - name: Discover Netdata MCP tools and extract actual metrics
         run: python scripts/netdata_live_mcp_lab.py --endpoint http://127.0.0.1:19999/mcp --observations-output /tmp/netdata-mcp-observations.json --output /tmp/netdata-mcp-live-report.json
-      - name: Send MCP observations through RP-13E and reconstruct at receiver
-        run: python scripts/netdata_live_mcp_lab.py --replay /tmp/netdata-mcp-observations.json --output /tmp/rp13e-live-report.json
+      - name: Send MCP observations through RP-13E and emit wire bundle
+        run: python scripts/netdata_live_mcp_lab.py --replay /tmp/netdata-mcp-observations.json --output /tmp/rp13e-live-report.json --bundle-output /tmp/rp13e-wire-bundle.json
+      - name: Reconstruct frames in independent receiver process
+        run: python scripts/rp13e_independent_receiver.py --bundle /tmp/rp13e-wire-bundle.json --output /tmp/rp13e-independent-receiver.json
       - name: Build machine-class and triple-index qualification report
-        run: python scripts/netdata_semantic_qualification.py --input /tmp/netdata-mcp-observations.json --receiver-report /tmp/rp13e-live-report.json --output /tmp/netdata-semantic-interview.json
+        run: python scripts/netdata_semantic_qualification.py --input /tmp/netdata-mcp-observations.json --receiver-report /tmp/rp13e-independent-receiver.json --output /tmp/netdata-semantic-interview.json
       - name: Publish live MCP, receiver, and semantic registry evidence
         uses: actions/upload-artifact@v4
         with:
@@ -105,4 +109,6 @@ jobs:
             /tmp/netdata-mcp-observations.json
             /tmp/netdata-mcp-live-report.json
             /tmp/rp13e-live-report.json
+            /tmp/rp13e-wire-bundle.json
+            /tmp/rp13e-independent-receiver.json
             /tmp/netdata-semantic-interview.json
