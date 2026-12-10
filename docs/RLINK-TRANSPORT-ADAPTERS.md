@@ -24,7 +24,7 @@ MeshCoreBleAdapter wraps the existing Venice Bridge McLink state machine. It acc
 
 ## Reticulum/RNode
 
-The optional Python native adapter attaches to an existing Reticulum shared instance and its configured RNode interface. It requires a destination-hash allowlist and a single configured application/aspect channel. It creates encrypted SINGLE destinations and Reticulum Links, then reports PacketReceipt delivery status. It does not open a serial RNode device itself.
+The optional Python native adapter attaches to an existing Reticulum shared instance and its configured RNode interface. It requires a destination-hash allowlist and a single configured application/aspect channel. It creates encrypted SINGLE destinations and Reticulum Links, reports PacketReceipt delivery status, and forwards inbound packets plus available RSSI/SNR. Its route key represents a Reticulum-managed destination path, not a discovered physical next-hop radio. It does not open a serial RNode device itself.
 
 ## Ham/KISS
 
