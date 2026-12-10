@@ -27,7 +27,7 @@ def db():
     CREATE TABLE IF NOT EXISTS channels(channel_id TEXT NOT NULL,gateway_id TEXT NOT NULL,data TEXT NOT NULL,updated REAL NOT NULL,PRIMARY KEY(channel_id,gateway_id));
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE NOT NULL,gateway_id TEXT NOT NULL,data TEXT NOT NULL,observed REAL NOT NULL);
     CREATE INDEX IF NOT EXISTS events_observed ON events(observed);
-    CREATE TABLE IF NOT EXISTS outbox(message_id TEXT PRIMARY KEY,client_nonce TEXT UNIQUE,gateway_id TEXT NOT NULL,destination_id TEXT NOT NULL,channel_id TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL,created REAL NOT NULL,expires REAL NOT NULL,receipt TEXT);
+    CREATE TABLE IF NOT EXISTS outbox(message_id TEXT PRIMARY KEY,client_nonce TEXT UNIQUE,gateway_id TEXT NOT NULL,destination_id TEXT NOT NULL,channel_id TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL,created REAL NOT NULL,expires REAL NOT NULL,receipt TEXT);\n    CREATE TABLE IF NOT EXISTS routes(destination_id TEXT NOT NULL,next_hop_id TEXT NOT NULL,transport TEXT NOT NULL,successes INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0,last_observed REAL NOT NULL,latency_ms INTEGER NOT NULL DEFAULT 0,hops INTEGER NOT NULL DEFAULT 0,rssi_dbm INTEGER,snr_db REAL,revoked INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(destination_id,next_hop_id,transport));
     """)
     return c
 def clean_event(e,gid):
@@ -86,10 +86,9 @@ class Handler(BaseHTTPRequestHandler):
             a=channels.setdefault(key,{"transport":key[0],"channel_id":key[1],"channel_label":e.get("channel_label",key[1]),"preset":key[2],"messages_1m":0,"bytes_1m":0})
             a["messages_1m"]+=1;a["bytes_1m"]+=int(e.get("payload_bytes",0))
             pk=(key[0],key[2]);q=presets.setdefault(pk,{"transport":pk[0],"preset":pk[1],"messages_1m":0,"bytes_1m":0});q["messages_1m"]+=1;q["bytes_1m"]+=int(e.get("payload_bytes",0))
-        routes=[]
+        routes=[dict(destination_id=r["destination_id"],next_hop_id=r["next_hop_id"],transport=r["transport"],successes=r["successes"],failures=r["failures"],loss_ppm=int(r["failures"]*1000000/max(1,r["successes"]+r["failures"])),last_observed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(r["last_observed"])),latency_ms=r["latency_ms"],hops=r["hops"],rssi_dbm=r["rssi_dbm"],snr_db=r["snr_db"]) for r in c.execute("SELECT * FROM routes WHERE revoked=0 ORDER BY last_observed DESC LIMIT 200")]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
-        for ch in channels.values():pass
         return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
@@ -118,7 +117,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
             return self.receipts(gid,data)
         if len(parts)==5 and parts[:3]==["api","v1","channels"] and parts[4]=="join":
-            return self.send_json(202,{"joined":True,"channel_id":unquote(parts[3]),"note":"Subscription is local to this dashboard session; no RF transmission."})
+            channel=unquote(parts[3]);c=db()
+            if not c.execute("SELECT 1 FROM channels WHERE channel_id=? LIMIT 1",(channel,)).fetchone():return self.send_json(404,{"error":"channel not found"})
+            return self.send_json(202,{"joined":True,"channel_id":channel,"note":"Subscription is local to this dashboard session; no RF transmission."})
         return self.send_json(404,{"error":"not found"})
     def ingest(self,gid,data):
         c=db();now=time.time();gateway=data.get("gateway",{"gateway_id":gid,"authorized":True})
@@ -159,7 +160,20 @@ class Handler(BaseHTTPRequestHandler):
         if status not in ("custody","delivered","failed","expired","rejected"):return self.send_json(400,{"error":"invalid receipt status"})
         row=c.execute("SELECT message_id FROM outbox WHERE message_id=? AND gateway_id=?",(mid,gid)).fetchone()
         if not row:return self.send_json(404,{"error":"message not found"})
-        c.execute("UPDATE outbox SET status=?,receipt=? WHERE message_id=?",(status,json.dumps(d),mid));c.commit()
+        c.execute("UPDATE outbox SET status=?,receipt=? WHERE message_id=?",(status,json.dumps(d),mid))
+        ro=d.get("route_observation")
+        if ro and status in ("delivered","failed"):
+            dest=str(ro.get("destination_id", ""));nxt=str(ro.get("next_hop_id", ""));transport=str(ro.get("transport", ""))
+            if dest and nxt and transport:
+                success=1 if status=="delivered" else 0;failure=1 if status=="failed" else 0
+                c.execute("""INSERT INTO routes(destination_id,next_hop_id,transport,successes,failures,last_observed,latency_ms,hops,rssi_dbm,snr_db)
+                VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(destination_id,next_hop_id,transport) DO UPDATE SET
+                successes=successes+excluded.successes,failures=failures+excluded.failures,last_observed=excluded.last_observed,
+                latency_ms=CASE WHEN excluded.latency_ms>0 THEN (latency_ms*3+excluded.latency_ms)/4 ELSE latency_ms END,
+                hops=CASE WHEN excluded.hops>0 THEN excluded.hops ELSE hops END,
+                rssi_dbm=COALESCE(excluded.rssi_dbm,rssi_dbm),snr_db=COALESCE(excluded.snr_db,snr_db)""",
+                (dest,nxt,transport,success,failure,time.time(),int(ro.get("latency_ms",0)),int(ro.get("hops",0)),ro.get("rssi_dbm"),ro.get("snr_db")))
+        c.commit()
         return self.send_json(202,{"message_id":mid,"state":status})
 if __name__=="__main__":
     print("R-LINK collector listening on %s:%d"%(BIND,PORT),flush=True)
