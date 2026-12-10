@@ -28,6 +28,7 @@ def db():
     CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE NOT NULL,gateway_id TEXT NOT NULL,data TEXT NOT NULL,observed REAL NOT NULL);
     CREATE INDEX IF NOT EXISTS events_observed ON events(observed);
     CREATE TABLE IF NOT EXISTS outbox(message_id TEXT PRIMARY KEY,client_nonce TEXT UNIQUE,gateway_id TEXT NOT NULL,destination_id TEXT NOT NULL,channel_id TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL,created REAL NOT NULL,expires REAL NOT NULL,receipt TEXT);\n    CREATE TABLE IF NOT EXISTS routes(destination_id TEXT NOT NULL,next_hop_id TEXT NOT NULL,transport TEXT NOT NULL,successes INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0,last_observed REAL NOT NULL,latency_ms INTEGER NOT NULL DEFAULT 0,hops INTEGER NOT NULL DEFAULT 0,rssi_dbm INTEGER,snr_db REAL,revoked INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(destination_id,next_hop_id,transport));
+    CREATE TABLE IF NOT EXISTS spectrum_observations(id INTEGER PRIMARY KEY AUTOINCREMENT,gateway_id TEXT NOT NULL,data TEXT NOT NULL,observed REAL NOT NULL);
     """)
     return c
 def clean_event(e,gid):
@@ -53,6 +54,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         p=urlparse(self.path);path=p.path
         if path=="/health":return self.send_json(200,{"ok":True,"service":"rlink-collector"})
+        if path=="/":
+            target=Path(__file__).resolve().parent/"www"/"index.html"
+            if not target.exists():return self.send_json(404,{"error":"dashboard asset missing"})
+            b=target.read_bytes();self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.send_header("Content-Length",str(len(b)));self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(b);return
         if path=="/api/v1/snapshot":return self.snapshot()
         if path=="/api/v1/events":return self.sse()
         if path=="/api/v1/gateways":return self.list_table("gateways")
@@ -87,9 +92,10 @@ class Handler(BaseHTTPRequestHandler):
             a["messages_1m"]+=1;a["bytes_1m"]+=int(e.get("payload_bytes",0))
             pk=(key[0],key[2]);q=presets.setdefault(pk,{"transport":pk[0],"preset":pk[1],"messages_1m":0,"bytes_1m":0});q["messages_1m"]+=1;q["bytes_1m"]+=int(e.get("payload_bytes",0))
         routes=[dict(destination_id=r["destination_id"],next_hop_id=r["next_hop_id"],transport=r["transport"],successes=r["successes"],failures=r["failures"],loss_ppm=int(r["failures"]*1000000/max(1,r["successes"]+r["failures"])),last_observed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(r["last_observed"])),latency_ms=r["latency_ms"],hops=r["hops"],rssi_dbm=r["rssi_dbm"],snr_db=r["snr_db"]) for r in c.execute("SELECT * FROM routes WHERE revoked=0 ORDER BY last_observed DESC LIMIT 200")]
+        spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations ORDER BY observed DESC LIMIT 100")]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
-        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes})
+        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"spectrum_observations":spectrum})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
         last=int(parse_qs(urlparse(self.path).query).get("after",["0"])[0])
@@ -137,7 +143,12 @@ class Handler(BaseHTTPRequestHandler):
             for raw in data.get("events",[]):
                 e=clean_event(raw,gid);c.execute("INSERT OR IGNORE INTO events(event_id,gateway_id,data,observed) VALUES(?,?,?,?)",(e["event_id"],gid,json.dumps(e),now));inserted+=c.execute("SELECT changes()").fetchone()[0]
         except Exception as e:c.rollback();return self.send_json(400,{"error":str(e)})
-        c.commit();return self.send_json(202,{"accepted":inserted,"gateway_id":gid})
+        for raw in data.get("observations",[]):
+            o={k:raw.get(k) for k in ("transport","channel_id","channel_label","preset","observed_at","rssi_dbm","snr_db","airtime_us","source","confidence_permille")}
+            if not o.get("transport") or not o.get("channel_id") or not o.get("source") or not o.get("observed_at"):c.rollback();return self.send_json(400,{"error":"observation requires transport, channel_id, source and observed_at"})
+            o["gateway_id"]=gid
+            c.execute("INSERT INTO spectrum_observations(gateway_id,data,observed) VALUES(?,?,?)",(gid,json.dumps(o),now))
+        c.commit();return self.send_json(202,{"accepted":inserted,"observations":len(data.get("observations",[])),"gateway_id":gid})
     def submit_message(self,d):
         expected=os.environ.get("RLINK_ROOM_TOKEN_SHA256","")
         if not auth(self,expected):return self.send_json(401,{"error":"room session authentication required"})
