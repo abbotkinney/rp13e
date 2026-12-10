@@ -20,6 +20,7 @@ export function packFixedTableCPU(bytes,adapter){
  return{words,rowCount:rows,strideWords:adapter.rowWidth/4};
 }
 export function lookupFixedRowsCPU(words,rowCount,strideWords,indices){
+ if(Array.from(indices).some(v=>!Number.isInteger(v)||v<0||v>4294967295))throw new RangeError("Lookup indices must be u32 integers");
  const rows=new Uint32Array(indices.length*strideWords),status=new Int32Array(indices.length);
  for(let i=0;i<indices.length;i++){const idx=indices[i];if(!Number.isInteger(idx)||idx<0||idx>=rowCount){status[i]=-1;continue;}status[i]=0;rows.set(words.subarray(idx*strideWords,(idx+1)*strideWords),i*strideWords);}
  return{rows,status};
