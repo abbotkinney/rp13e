@@ -1,4 +1,6 @@
-import json,platform,statistics,time
+import json,platform,statistics,time,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from rp13e_srr import Definition,Instruction,OPERATORS,SRRRegistry,WorkingSetCache
 N=100000
 r=SRRRegistry([Definition(i,"sensor",f"s{i}",{}) for i in range(1,1025)])
