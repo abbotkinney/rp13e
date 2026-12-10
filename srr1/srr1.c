@@ -45,7 +45,8 @@ int srr1_load_manifest(const srr1_storage_t*s,const srr1_hash_provider_t*h,srr1_
 }
 int srr1_install_manifest(const srr1_storage_t*s,uint32_t seq,const uint8_t*p,size_t n,const uint8_t d[32],const uint8_t sig[64],const srr1_hash_provider_t*h,srr1_verify_fn v,void*c,unsigned*a){
  srr1_manifest_info_t old,check;unsigned active=0,target;int have;uint8_t actual[32],msg[40],head[SRR1_SLOT_HEADER_SIZE],buf[SRR1_STORAGE_CHUNK_SIZE];size_t off,padded,pad;
- if(!s||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!p||!n||n>UINT32_MAX||s->slot_capacity<sizeof(head)||!d||!sig||!h||!v||!a)return-1;\n pad=(4u-(n&3u))&3u;if(n>SIZE_MAX-pad)return-1;padded=n+pad;if(padded>s->slot_capacity-sizeof(head))return-1;
+ if(!s||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!p||!n||n>UINT32_MAX||s->slot_capacity<sizeof(head)||!d||!sig||!h||!v||!a)return-1;
+ pad=(4u-(n&3u))&3u;if(n>SIZE_MAX-pad)return-1;padded=n+pad;if(padded>s->slot_capacity-sizeof(head))return-1;
  if(hash_buffer(h,p,n,actual,c)||memcmp(actual,d,32))return-2;
  have=srr1_load_manifest(s,h,v,c,&active,&old);if(have<0)return-3;
  if(have&&seq<=old.sequence)return-4;
