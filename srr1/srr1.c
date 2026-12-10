@@ -88,6 +88,7 @@ int srr1_stream_install_finish(srr1_stream_install_t *st) {
  uint8_t digest[32],pad[4],crc[4],marker[4];srr1_manifest_info_t check;uint8_t msg[40];int r;
  if(!st||!st->active||!st->expected_offset||st->expected_offset!=st->total_length)return -1;
  memset(pad,0xff,sizeof(pad));
+ if(st->tail_length)memcpy(pad,st->tail,st->tail_length);
  if(st->tail_length&&st->storage->write_slot(st->target_slot,SRR1_SLOT_HEADER_SIZE+st->expected_offset-st->tail_length,pad,4,st->storage->ctx))return -2;
  if(st->hash->final(digest,st->crypto_ctx)||memcmp(digest,st->digest,32))return -3;
  signed_message(st->sequence,st->expected_offset,st->digest,msg);if(!st->verify(msg,sizeof(msg),st->signature,st->crypto_ctx))return -4;
