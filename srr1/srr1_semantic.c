@@ -6,7 +6,7 @@ static uint32_t u32(const uint8_t*p){return((uint32_t)p[0]<<24)|((uint32_t)p[1]<
 int srr1_semantic_load(srr1_bundle_read_fn rd,void*ctx,size_t length,srr1_semantic_registry_t*out){
  uint8_t h[SRR1_BUNDLE_HEADER_SIZE],r[SRR1_BUNDLE_RECORD_SIZE];size_t i;uint16_t count;
  if(!rd||!out||length<sizeof(h)||rd(0,h,sizeof(h),ctx))return -1;
- if(u32(h)!=BUNDLE_MAGIC||h[4]!=1||h[5]!=0||h[10]||h[11]||h[12]||h[13]||h[14]||h[15])return -2;
+ if(u32(h)!=BUNDLE_MAGIC||h[4]!=1||h[5]!=0||h[12]||h[13]||h[14]||h[15])return -2;
  count=u16(h+6);if(count>SRR1_SEMANTIC_MAX_DEFINITIONS||u32(h+8)!=length||length!=sizeof(h)+(size_t)count*SRR1_BUNDLE_RECORD_SIZE)return -3;
  memset(out,0,sizeof(*out));out->definition_count=count;
  for(i=0;i<count;i++){srr1_definition_t*d=&out->definitions[i];size_t j;
