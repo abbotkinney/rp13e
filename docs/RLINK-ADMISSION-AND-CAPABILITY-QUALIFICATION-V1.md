@@ -29,7 +29,7 @@ Evidence must bind candidate key fingerprint, software/build version, test ID, s
 
 ## 3. Interview command model
 
-The existing implementation is the MCP Machine Capability Interview. Keep its staged workflow:
+The prior MCP Machine Capability Interview prototype is present on the separate branch experiment/machine-semantic-registry-v0.1; it has not yet been ported into this R-LINK foundation branch. The documented workflow to preserve is:
 
 1. identify and bind candidate endpoint, transport, identity and version;
 2. initialize MCP and enumerate tools/resources/prompts/schemas;
