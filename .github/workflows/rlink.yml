@@ -2,7 +2,7 @@ name: R-LINK foundation checks
 
 on:
   push:
-    branches: ["feat/rlink-foundation", "main"]
+    branches: ["feat/rlink-foundation", "feat/rlink-stabilization-v0.2", "main"]
     paths:
       - "Cargo.toml"
       - "rlink/**"
