@@ -13,3 +13,7 @@ impl HamKissAdapter{
  }
  pub fn bridge_allowed(from:Domain,to:Domain)->bool{ham::bridge_allowed(from,to)}
 }
+
+#[cfg(test)]mod tests{use super::*;#[test]fn ham_and_encrypted_domains_never_bridge(){assert!(!HamKissAdapter::bridge_allowed(Domain::Ham,Domain::Encrypted));assert!(HamKissAdapter::bridge_allowed(Domain::Ham,Domain::Ham));}
+#[test]fn transmit_requires_operator_authorization(){let mut a=HamKissAdapter::new("KJ6ABC",false,200).unwrap();assert_eq!(a.send_text(b"hello",1),Err(HamAdapterError::NotAuthorized));}
+#[test]fn first_text_batch_includes_callsign_identification(){let mut a=HamKissAdapter::new("KJ6ABC",true,200).unwrap();let frames=a.send_text(b"hello",100).unwrap();assert_eq!(frames.len(),2);}}
