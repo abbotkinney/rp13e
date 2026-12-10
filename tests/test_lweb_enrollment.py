@@ -60,7 +60,7 @@ class EnrollmentTests(unittest.TestCase):
  def _enrolled_machine(self,seed):
   _,inv=self.req("/api/invitations",{}, "Bearer "+"a"*48)
   pub=base64.b64encode(bytes((seed+i)%256 for i in range(32))).decode()
-  status,result=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"revocation-test","ed25519_public_key":pub,"node_id":2002})
+  status,result=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"revocation-test","ed25519_public_key":pub,"node_id":10000+seed})
   self.assertEqual(status,201)
   return result["enrollment_id"]
  def test_revoke_requires_admin(self):
