@@ -7,7 +7,7 @@ typedef struct{uint8_t slots[2][SLOT_BYTES],durable[2][SLOT_BYTES];int fail_at,o
 static int tick(fixture_t*f){f->operations++;return f->fail_at>0&&f->operations==f->fail_at;}
 static int rd(unsigned s,size_t o,void*p,size_t n,void*c){fixture_t*f=c;if(s>1||o+n>SLOT_BYTES||tick(f))return-1;memcpy(p,f->slots[s]+o,n);return 0;}
 static int er(unsigned s,void*c){fixture_t*f=c;if(s>1||tick(f))return-1;memset(f->slots[s],0xff,SLOT_BYTES);return 0;}
-static int wr(unsigned s,size_t o,const void*p,size_t n,void*c){fixture_t*f=c;if(s>1||o+n>SLOT_BYTES||tick(f))return-1;memcpy(f->slots[s]+o,p,n);return 0;}
+static int wr(unsigned s,size_t o,const void*p,size_t n,void*c){fixture_t*f=c;if(s>1||o+n>SLOT_BYTES||(o&3u)||(n&3u)||tick(f))return-1;memcpy(f->slots[s]+o,p,n);return 0;}
 static int fl(unsigned s,void*c){fixture_t*f=c;if(s>1||tick(f))return-1;memcpy(f->durable[s],f->slots[s],SLOT_BYTES);return 0;}
 static void reboot(fixture_t*f){memcpy(f->slots,f->durable,sizeof(f->slots));f->fail_at=0;f->operations=0;}
 static int hi(void*c){fixture_t*f=c;unsigned i;for(i=0;i<8;i++)f->state[i]=2166136261u^(i*0x9e3779b9u);return 0;}
