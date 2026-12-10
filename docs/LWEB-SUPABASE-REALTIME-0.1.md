@@ -57,4 +57,4 @@ Realtime authorization is evaluated when a client joins and cached for the conne
 
 ## Status
 
-Source implementation and migration are draft artifacts on branch `runtime/lweb-supabase-realtime-v0.1`. No Edge Function has been deployed, no membership has been inserted, no Realtime setting has been changed, and no enrollment has been opened.
+Source implementation is on draft branch `runtime/lweb-supabase-realtime-v0.1` and draft PR #12. The membership migration was applied to the existing Supabase project as migration `20261210070826` and verified: table exists, RLS is enabled, both private Broadcast policies exist, and membership count is zero. No Edge Function has been deployed, no channel membership has been inserted, no Realtime project setting has been changed, and no enrollment has been opened. GitHub Actions passed 7 Deno tests and the browser transport type-check.
