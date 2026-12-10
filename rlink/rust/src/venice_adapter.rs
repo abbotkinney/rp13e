@@ -2,18 +2,20 @@
 //! Platform BLE code executes returned actions; this crate does not own a BLE stack or LoRa MAC.
 use crate::venice::{node_link::{Action,Config,NodeLink,State,SendError},meshcore::{McAction,McConfig,McEvent,McLink,McSendError,McState}};
 use crate::venice::wire::RxPacket;
+use crate::adapters::{BoundaryError,PacketBoundary};
+use crate::adapter::AdapterCapabilities;
 
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum AdapterAction { Meshtastic(Action), MeshCore(McAction) }
 #[derive(Debug,Clone,PartialEq)]
 pub struct NormalizedRx { pub transport:&'static str,pub source_id:String,pub destination_id:Option<String>,pub channel_id:String,pub payload:Vec<u8>,pub rssi_dbm:Option<i16>,pub snr_cdb:Option<i16>,pub received_at_ms:u64 }
 #[derive(Debug,Clone,PartialEq,Eq)]
-pub enum AdapterSendError { NotReady,TooLarge,InvalidDestination,StackRejected }
+pub enum AdapterSendError { NotReady,TooLarge,InvalidDestination,Unsupported,StackRejected }
 
 pub struct MeshtasticBleAdapter { link:NodeLink,channel_label:String,interface_id:u32 }
 impl MeshtasticBleAdapter {
- pub fn new(portnum:u32,channel:u32,hop_limit:u8,want_ack:bool,config_id:u32,id_seed:u32,channel_label:String)->Self{
-  Self{link:NodeLink::new(Config{portnum,channel,hop_limit,want_ack,config_id},id_seed),channel_label}
+ pub fn new(interface_id:u32,portnum:u32,channel:u32,hop_limit:u8,want_ack:bool,config_id:u32,id_seed:u32,channel_label:String)->Self{
+  Self{link:NodeLink::new(Config{portnum,channel,hop_limit,want_ack,config_id},id_seed),channel_label,interface_id}
  }
  pub fn connected(&mut self){self.link.connected()}
  pub fn mtu_set(&mut self){self.link.mtu_set()}
@@ -33,8 +35,8 @@ fn normalize_meshtastic(p:RxPacket,channel:&str,now:u64)->NormalizedRx{Normalize
 
 pub struct MeshCoreBleAdapter { link:McLink,channel_label:String,interface_id:u32 }
 impl MeshCoreBleAdapter {
- pub fn new(app_name:String,channel_index:u8,channel_name:String,channel_secret:Option<[u8;16]>,data_type:u16,channel_label:String)->Result<Self,crate::venice::meshcore::McConfigError>{
-  Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label})
+ pub fn new(interface_id:u32,app_name:String,channel_index:u8,channel_name:String,channel_secret:Option<[u8;16]>,data_type:u16,channel_label:String)->Result<Self,crate::venice::meshcore::McConfigError>{
+  Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label,interface_id})
  }
  pub fn connected(&mut self){self.link.connected()}
  pub fn mtu_set(&mut self){self.link.mtu_set()}
@@ -59,7 +61,7 @@ impl PacketBoundary for MeshtasticBleAdapter {
    let raw=destination.strip_prefix("0x").unwrap_or(destination);
    let node=u32::from_str_radix(raw,16).or_else(|_|destination.parse::<u32>()).map_err(|_|BoundaryError::Unauthorized)?;
    self.send_node(node,payload)
-  }.map_err(|e|match e{AdapterSendError::NotReady=>BoundaryError::NotReady,AdapterSendError::TooLarge=>BoundaryError::TooLarge,AdapterSendError::InvalidDestination=>BoundaryError::Unauthorized,AdapterSendError::Unsupported=>BoundaryError::Unsupported})?;
+  }.map_err(|e|match e{AdapterSendError::NotReady=>BoundaryError::NotReady,AdapterSendError::TooLarge=>BoundaryError::TooLarge,AdapterSendError::InvalidDestination=>BoundaryError::Unauthorized,AdapterSendError::Unsupported=>BoundaryError::Unsupported,AdapterSendError::StackRejected=>BoundaryError::UnderlyingStack("native stack rejected packet".into())})?;
   Ok(format!("meshtastic-packet-{id}"))
  }
 }
