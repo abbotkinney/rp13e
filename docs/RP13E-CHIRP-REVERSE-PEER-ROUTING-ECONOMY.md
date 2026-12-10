@@ -18,9 +18,11 @@ CHIRP expands to **Chirp, Handshake, Identity, Rights & Permissions**. Treat the
 2. **Handshake / channel establishment**: negotiate a mutually supported security level and establish a protected channel when required. A low-risk public discovery exchange may be minimal; sensitive operations require a cryptographically authenticated session. Never silently downgrade a protected operation.
 3. **Identity / subject and object verification**: distinguish node, device, interface, service, point/endpoint, content object, route, and issuer. Authenticate the node key where appropriate; separately validate signed service/point descriptors and content integrity/provenance. A relay's identity does not authenticate the content it carries.
 4. **Rights / entitlements**: describe what a participant is eligible to receive, access, contribute, retrieve, earn, or appeal. Rights may be pending, conditional, or recorded before exercise.
-5. **Permissions / action authorization**: authorize a specific action against a resource under policy, scope, audience, time, quota, route, and risk constraints. Permissions may be delayed, attenuated, expired, or revoked.
+5. **Permissions / participation standing**: record what the participant is allowed to do next in the federation after rights and contribution evidence are evaluated. This includes welcome-back eligibility, permission to re-advertise, claim earned credits, participate in additional groups, or request higher service tiers. These decisions may be delayed, scoped, expired, or revoked.
 
-Suggested implementation split: CHIRP advertisement and handshake exchange; identity/descriptor registry; rights and contribution ledger; permission decision and enforcement points.
+**Important distinction:** runtime action authorization is a separate enforcement gate. It is checked immediately before a sensitive action (for example, relay.forward or content.read). The CHIRP P stage described here is the later participation/ledger decision, not the cryptographic session handshake and not a blanket permission to perform every action.
+
+Suggested implementation split: CHIRP advertisement and handshake exchange; identity/descriptor registry; rights and contribution evidence; post-action ledger/standing decision; and a separate runtime authorization enforcement point.
 
 The existing srr1_chirp v0.1 lease engine does not yet implement this full lifecycle. It currently provides a session-bound local lease table and test/policy callbacks only. It does not implement canonical wire messages, object identity, remote rights exchange, or mandatory enforcement in every adapter.
 
@@ -61,7 +63,9 @@ Initial right classes:
 
 Rights are scoped by issuer, subject, resource class, purpose, audience, validity interval, quota, and delegation rules.
 
-### Permissions / actions
+### Runtime action authorization (orthogonal to CHIRP P)
+
+These are technical action gates checked at the point of use. They are not the post-action ledger/participation permissions represented by the final CHIRP stage.
 
 Initial action vocabulary:
 - discover.advertise
@@ -81,7 +85,7 @@ Initial action vocabulary:
 - admin.configure
 - admin.revoke
 
-A permission is checked at the enforcement point immediately before the action. A relay may have relay.forward without content.read; a cache may have content.cache only for public or specifically authorized objects. A successful handshake alone grants no application permission.
+An action authorization is checked at the enforcement point immediately before the action. A relay may have relay.forward without content.read; a cache may have content.cache only for public or specifically authorized objects. A successful handshake alone grants no application authority. After the action, contribution evidence is recorded and the CHIRP P/standing decision can determine rewards, welcome-back, or future participation.
 
 Admission states: UNKNOWN, DISCOVERED, GUEST, SESSION_AUTHENTICATED, DESCRIPTOR_VERIFIED, RIGHTS_RECORDED, PERMISSION_GRANTED, LIMITED, SUSPENDED, EXPIRED, REVOKED, QUARANTINED, APPEAL_PENDING, WELCOME_BACK_PENDING. Welcome-back means a returning peer can present prior signed history and request restoration. It does not automatically restore expired or revoked permissions.
 
@@ -274,7 +278,7 @@ Meshtastic region, modem preset, bandwidth, spreading factor, and radio settings
 
 ## 14. Decision and action record — 2026-12-10
 
-**Discussion captured:** CHIRP should begin with an advertisement/chirp; handshake can be minimal or cryptographically strong depending on operation; identity must include the point/content and not only the node/relay; rights are entitlements; permissions are action authorization and may be delayed; returning peers need a welcome-back process; routes need alternate/time-dependent paths and packet-size ceilings; reverse-pointer patterns should include callbacks, webhooks, caches, reverse indexes, and historical routing forms; peer history should remember past contribution; proof of prudence should support non-monetary rewards and separate external blockchain assets.
+**Discussion captured:** CHIRP should begin with an advertisement/chirp; handshake can be minimal or cryptographically strong depending on operation; node authentication may occur during the handshake while point/content identity is separately verified afterward; rights describe entitlements; the final CHIRP permissions stage records post-action participation standing, reward eligibility, and welcome-back; runtime action authorization remains a separate gate; routes need alternate/time-dependent paths and packet-size ceilings; reverse-pointer patterns should include callbacks, webhooks, caches, reverse indexes, and historical routing forms; peer history should remember past contribution; proof of prudence should support non-monetary rewards and separate external blockchain assets.
 
 **Proposed terminology:** CHIRP lifecycle; point identity; content identity; peer history graph; relay step/contact/path candidate; typed reverse-reference/chirpback; Proof of Prudence evidence; service credit; Federated Service Credential (FSC).
 
@@ -295,3 +299,8 @@ Meshtastic region, modem preset, bandwidth, spreading factor, and radio settings
 - Lu et al., "Pi: A Practical Incentive Protocol for Delay Tolerant Networks" (2010): https://nsec.sjtu.edu.cn/publications/2010/2010%20pi.pdf
 - IETF Internet-Draft, "Web4 Terminology" (individual informational submission, work in progress): https://www.ietf.org/ietf-ftp/internet-drafts/draft-jacobs-web4-terminology-00.html
 - Macaroons: https://theory.stanford.edu/~ataly/Papers/macaroons.pdf
+
+
+## Addendum — CHIRP P-stage clarification
+
+The follow-up discussion clarified that the final P in CHIRP is intended to describe post-evaluation participation permissions/standing: welcome-back, eligibility to advertise again, claim ledger rewards, join additional participation tiers, or be denied re-entry. It is not intended to mean that a node receives unrestricted action permissions merely by completing the handshake. Technical action authorization remains a separate policy gate checked at the point of use. The sequence is therefore: Chirp -> Handshake -> Identity -> Rights -> contribution/action evidence -> ledger evaluation -> participation permissions/standing. The implementation's current capability leases are an action-authorization primitive, not yet the complete CHIRP P-stage ledger system.
