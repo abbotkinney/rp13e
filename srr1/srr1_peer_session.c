@@ -69,7 +69,7 @@ static int derive_session(srr1_peer_session_t *s,const uint8_t peer_ephemeral[32
     uint8_t shared[32],i2r[32],r2i[32];
     int rc=s->crypto->dh(s->ephemeral_secret,peer_ephemeral,shared,s->crypto->ctx);
     if(rc==0) rc=s->crypto->derive(shared,s->transcript,s->transcript_n,i2r,r2i,s->crypto->ctx);
-    memset(shared,0,sizeof(shared));
+    memset(shared,0,sizeof(shared));\n    memset(s->ephemeral_secret,0,sizeof(s->ephemeral_secret));
     if(rc!=0) {memset(i2r,0,sizeof(i2r));memset(r2i,0,sizeof(r2i));return SRR1_PEER_ERR_CRYPTO;}
     if(s->initiator) {memcpy(s->tx_key,i2r,32);memcpy(s->rx_key,r2i,32);}
     else {memcpy(s->tx_key,r2i,32);memcpy(s->rx_key,i2r,32);}
@@ -112,7 +112,7 @@ int srr1_peer_finish_handshake(srr1_peer_session_t *s,
 }
 static void make_nonce(const srr1_peer_session_t *s,uint64_t seq,uint8_t n[24]) {
     /* Initiator's fresh 128-bit challenge salts both directional nonce spaces. */
-    memcpy(n,s->initiator?s->transcript+46:s->transcript+46,16);
+    memcpy(n,s->transcript+46,16);
     put64(n+16,seq);
 }
 int srr1_peer_seal(srr1_peer_session_t *s,const uint8_t *plain,size_t plain_n,
@@ -138,7 +138,7 @@ int srr1_peer_open(srr1_peer_session_t *s,const uint8_t *frame,size_t frame_n,
        frame[0]!=D_MAGIC0 || frame[1]!=D_MAGIC1 || frame[2]!=D_MAGIC2 || frame[3]!=D_MAGIC3)
         return SRR1_PEER_ERR_ARG;
     seq=get64(frame+4);
-    if(seq!=s->rx_sequence+1u) return SRR1_PEER_ERR_REPLAY;
+    if(seq==0 || seq<=s->rx_sequence) return SRR1_PEER_ERR_REPLAY;
     if(cap<frame_n-DATA_HEADER-SRR1_PEER_TAG_BYTES) return SRR1_PEER_ERR_SIZE;
     make_nonce(s,seq,nonce);
     if(s->crypto->open(s->rx_key,nonce,frame,DATA_HEADER,frame+DATA_HEADER,
