@@ -9,13 +9,18 @@ int srr1_node_boot(srr1_node_t *n,const srr1_storage_t *s,const srr1_hash_provid
  r=srr1_load_manifest(s,h,v,c,&n->active_slot,&n->manifest);if(r<0)return -2;n->has_manifest=(r==1);return r;
 }
 int srr1_node_make_hello(const srr1_node_t *n,uint8_t w[SRR1_NODE_HELLO_SIZE]) {
- if(!n||!w) return -1;\n memset(w,0,SRR1_NODE_HELLO_SIZE);\n put32(w,NODE_MAGIC);\n w[4]=SRR1_NODE_PROTOCOL_MAJOR;
+ if(!n||!w) return -1;
+ memset(w,0,SRR1_NODE_HELLO_SIZE);
+ put32(w,NODE_MAGIC);
+ w[4]=SRR1_NODE_PROTOCOL_MAJOR;
  if(n->has_manifest){put32(w+8,n->manifest.sequence);put32(w+12,n->manifest.payload_len);memcpy(w+16,n->manifest.digest,32);}return 0;
 }
 int srr1_node_parse_hello(const uint8_t w[SRR1_NODE_HELLO_SIZE],srr1_node_hello_t *h) {
  size_t i;if(!w||!h||get32(w)!=NODE_MAGIC||w[4]!=SRR1_NODE_PROTOCOL_MAJOR||w[5]||w[6]||w[7])return -1;
  h->protocol_major=w[4];h->sequence=get32(w+8);h->payload_len=get32(w+12);memcpy(h->digest,w+16,32);
- if((h->sequence==0)!=(h->payload_len==0)) return -1;\n if(h->sequence==0){for(i=0;i<32;i++){if(h->digest[i]) return -1;}}\n return 0;
+ if((h->sequence==0)!=(h->payload_len==0)) return -1;
+ if(h->sequence==0){for(i=0;i<32;i++){if(h->digest[i]) return -1;}}
+ return 0;
 }
 srr1_peer_decision_t srr1_node_compare_peer(const srr1_node_t *n,const srr1_node_hello_t *r) {
  if(!n||!r||r->protocol_major!=SRR1_NODE_PROTOCOL_MAJOR)return SRR1_PEER_PROTOCOL_MISMATCH;
@@ -40,8 +45,10 @@ int srr1_node_accept_manifest(srr1_node_t *n,const srr1_node_hello_t *r,const ui
  if(n->has_manifest&&r->sequence<=n->manifest.sequence)return -2;
  if(n->hash->init(n->crypto_ctx))return -3;
  while(off<len){size_t z=len-off;if(z>SRR1_STORAGE_CHUNK_SIZE)z=SRR1_STORAGE_CHUNK_SIZE;if(n->hash->update(p+off,z,n->crypto_ctx))return -3;off+=z;}
- if(n->hash->final(d,n->crypto_ctx)) return -3;\n if(memcmp(d,r->digest,32)) return -4;
+ if(n->hash->final(d,n->crypto_ctx)) return -3;
+ if(memcmp(d,r->digest,32)) return -4;
  result=srr1_install_manifest(n->storage,r->sequence,p,len,r->digest,sig,n->hash,n->verify,n->crypto_ctx,&n->active_slot);
- if(result!=1) return -5;\n n->has_manifest=1;
+ if(result!=1) return -5;
+ n->has_manifest=1;
  return srr1_load_manifest(n->storage,n->hash,n->verify,n->crypto_ctx,&n->active_slot,&n->manifest)==1?1:-6;
 }
