@@ -1,0 +1,28 @@
+name: RP13E two-machine conformance
+on:
+  pull_request:
+    branches: ["experiment/netdata-mcp-transport-lab"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  two-machine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test two-machine identity, manifest, transport, and receiver conformance
+        shell: bash
+        run: |
+          if [ -f tests/test_two_machine_conformance.py ]; then
+            python -m unittest discover -s tests -p "test_two_machine_conformance.py" -v
+          else
+            echo "Two-machine test is not part of this pull request; skipping."
+          fi
+          if [ -f tests/test_machine_runtime_socket.py ]; then
+            python -m unittest discover -s tests -p "test_machine_runtime_socket.py" -v
+          else
+            echo "Machine runtime socket test is not part of this pull request; skipping."
+          fi

@@ -19,6 +19,10 @@ jobs:
         run: python -m unittest discover -s tests -p "test_x256_reference_vectors.py" -v
       - name: Test x256 authenticated envelope runtime and replay policy
         run: python -m unittest discover -s tests -p "test_x256_runtime.py" -v
+      - name: Test experimental Netdata telemetry profile and x256 round trip
+        run: python -m unittest discover -s tests -p "test_netdata_telemetry.py" -v
+      - name: Test live Netdata MCP response normalization and receiver reconstruction
+        run: python -m unittest discover -s tests -p "test_netdata_mcp_normalization.py" -v
       - name: Test Python SipHash-2-4 reference vectors
         run: python -m unittest discover -s tests -p "test_siphash24.py" -v
       - name: Test JavaScript SipHash-2-4 reference vectors
@@ -43,7 +47,6 @@ jobs:
           /tmp/test_rprl /tmp/rules.bin
       - name: Run existing table demonstration
         run: python tools/show_tables.py
-
       - name: Test Python RPFS compiler, parser, and event admission runtime
         run: python -m unittest discover -s tests -p "test_rpfs.py" -v
       - name: Generate RPFS fixture for C99 structural validator and lookup
@@ -60,7 +63,6 @@ jobs:
           PY
       - name: Test C99 RPFS structural validator and binary search
         run: gcc -std=c99 -Wall -Wextra -Werror -pedantic tests-c/test_rpfs.c -o /tmp/test_rpfs && /tmp/test_rpfs /tmp/fsm.bin
-
       - name: Test JavaScript RPFS structural validator
         run: node tests-js/rpfs.test.mjs /tmp/fsm.bin
       - name: Test Python RPRL and RPFS integration
@@ -69,3 +71,33 @@ jobs:
         run: python -m unittest discover -s tests -p "test_meshtastic_rp13e_bridge.py" -v
       - name: Test RP-13E local dashboard API
         run: python -m unittest discover -s tests -p "test_dashboard.py" -v
+      - name: Install Netdata Agent on disposable GitHub runner
+        shell: bash
+        run: |
+          curl -fsSL https://get.netdata.cloud/kickstart.sh -o /tmp/netdata-kickstart.sh
+          sudo bash /tmp/netdata-kickstart.sh --non-interactive --stable-channel --disable-telemetry --dont-wait
+      - name: Start local Netdata Agent
+        shell: bash
+        run: |
+          sudo systemctl enable --now netdata || sudo service netdata start
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:19999/api/v1/info >/tmp/netdata-info.json; then
+              cat /tmp/netdata-info.json
+              exit 0
+            fi
+            sleep 2
+          done
+          sudo journalctl -u netdata --no-pager -n 100 || true
+          exit 1
+      - name: Discover Netdata MCP tools and extract actual metrics
+        run: python scripts/netdata_live_mcp_lab.py --endpoint http://127.0.0.1:19999/mcp --observations-output /tmp/netdata-mcp-observations.json --output /tmp/netdata-mcp-live-report.json
+      - name: Send MCP observations through RP-13E and reconstruct at receiver
+        run: python scripts/netdata_live_mcp_lab.py --replay /tmp/netdata-mcp-observations.json --output /tmp/rp13e-live-report.json
+      - name: Publish live MCP and receiver evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: netdata-mcp-rp13e-live-lab
+          path: |
+            /tmp/netdata-mcp-observations.json
+            /tmp/netdata-mcp-live-report.json
+            /tmp/rp13e-live-report.json
