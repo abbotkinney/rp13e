@@ -2,7 +2,7 @@ name: SRR-1 multi-language conformance
 on:
   push:
     branches: [experiment/srr-1-memory-runtime]
-    paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-c/test_srr1_stream_install.c','tests-c/test_srr1_udp_transport.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json','.github/workflows/srr1-multilang.yml']
+    paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-c/test_srr1_stream_install.c','tests-c/test_srr1_udp_transport.c','tests-c/test_srr1_semantic_node.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json','.github/workflows/srr1-multilang.yml']
   pull_request:
     paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-c/test_srr1_stream_install.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json']
   workflow_dispatch:
@@ -23,6 +23,8 @@ jobs:
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c srr1/srr1_transport.c srr1/srr1_stream.c tests-c/test_srr1_stream_install.c -o /tmp/test_srr1_stream_install && /tmp/test_srr1_stream_install
       - name: UDP loopback transport test
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c srr1/srr1_transport.c srr1/srr1_udp_transport.c tests-c/test_srr1_udp_transport.c -o /tmp/test_srr1_udp && /tmp/test_srr1_udp
+      - name: Authenticated node semantic-index integration
+        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c tests-c/test_srr1_semantic_node.c -o /tmp/test_srr1_semantic_node && /tmp/test_srr1_semantic_node
   javascript:
     runs-on: ubuntu-latest
     steps:
