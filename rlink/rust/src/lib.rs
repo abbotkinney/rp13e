@@ -10,7 +10,6 @@ pub mod compression;
 pub mod chirp_gateway;
 pub mod learning;
 pub mod reticulum;
-pub mod ham_adapter;
 pub mod spectrum;
 pub mod spectrum_intelligence;
 
