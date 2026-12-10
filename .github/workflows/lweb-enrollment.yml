@@ -1,0 +1,15 @@
+name: LWeb Enrollment API
+on:
+  push:
+    branches: ["runtime/lweb-enrollment-v0.1"]
+  pull_request:
+    paths: ["lweb_enrollment.py", "tests/test_lweb_enrollment.py", ".github/workflows/lweb-enrollment.yml"]
+  workflow_dispatch:
+jobs:
+  enrollment-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m unittest discover -s tests -p 'test_lweb_enrollment.py' -v
