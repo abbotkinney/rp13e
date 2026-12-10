@@ -7,8 +7,8 @@
 #define OFF_SIGNATURE 44u
 #define OFF_CRC 108u
 #define OFF_COMMIT 112u
-#define COMMIT_MARKER 0xa5u
-#define UNCOMMITTED_MARKER 0xffu
+#define COMMIT_MARKER 0xa55aa55au
+#define UNCOMMITTED_MARKER 0xffffffffu
 static uint16_t rd16(const uint8_t*p){return(uint16_t)(((uint16_t)p[0]<<8)|p[1]);}
 static void wr16(uint8_t*p,uint16_t v){p[0]=(uint8_t)(v>>8);p[1]=(uint8_t)v;}
 static uint32_t rd32(const uint8_t*p){return((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];}
@@ -24,7 +24,7 @@ static void signed_message(uint32_t seq,uint32_t len,const uint8_t d[32],uint8_t
 static int valid(const srr1_storage_t*s,unsigned slot,srr1_manifest_info_t*out,const srr1_hash_provider_t*hash,srr1_verify_fn verify,void*ctx,int allow_uncommitted){
  uint8_t h[SRR1_SLOT_HEADER_SIZE],buf[SRR1_STORAGE_CHUNK_SIZE],actual[32],msg[40];uint32_t len,crc=0xffffffffu;size_t off=0;
  if(s->read_slot(slot,0,h,sizeof(h),s->ctx))return-1;
- if(rd32(h+OFF_MAGIC)!=SRR1_SLOT_MAGIC||(h[OFF_COMMIT]!=COMMIT_MARKER&&!(allow_uncommitted&&h[OFF_COMMIT]==UNCOMMITTED_MARKER)))return 0;
+ if(rd32(h+OFF_MAGIC)!=SRR1_SLOT_MAGIC||(rd32(h+OFF_COMMIT)!=COMMIT_MARKER&&!(allow_uncommitted&&rd32(h+OFF_COMMIT)==UNCOMMITTED_MARKER)))return 0;
  len=rd32(h+OFF_LENGTH);if(!len||s->slot_capacity<sizeof(h)||len>s->slot_capacity-sizeof(h))return 0;
  if(!hash||!hash->init||!hash->update||!hash->final||hash->init(ctx))return-1;
  while(off<len){size_t n=(size_t)(len-off);if(n>sizeof(buf))n=sizeof(buf);if(s->read_slot(slot,sizeof(h)+off,buf,n,s->ctx)||hash->update(buf,n,ctx))return-1;crc=crc_update(crc,buf,n);off+=n;}
@@ -50,12 +50,12 @@ int srr1_install_manifest(const srr1_storage_t*s,uint32_t seq,const uint8_t*p,si
  have=srr1_load_manifest(s,h,v,c,&active,&old);if(have<0)return-3;
  if(have&&seq<=old.sequence)return-4;
  target=have?(active^1u):0u;signed_message(seq,(uint32_t)n,d,msg);if(!v(msg,sizeof(msg),sig,c))return-5;
- memset(head,0xff,sizeof(head));wr32(head+OFF_MAGIC,SRR1_SLOT_MAGIC);wr32(head+OFF_SEQUENCE,seq);wr32(head+OFF_LENGTH,(uint32_t)n);memcpy(head+OFF_DIGEST,d,32);memcpy(head+OFF_SIGNATURE,sig,64);wr32(head+OFF_CRC,srr1_crc32(p,n));head[OFF_COMMIT]=UNCOMMITTED_MARKER;
+ memset(head,0xff,sizeof(head));wr32(head+OFF_MAGIC,SRR1_SLOT_MAGIC);wr32(head+OFF_SEQUENCE,seq);wr32(head+OFF_LENGTH,(uint32_t)n);memcpy(head+OFF_DIGEST,d,32);memcpy(head+OFF_SIGNATURE,sig,64);wr32(head+OFF_CRC,srr1_crc32(p,n));
  if(s->erase_slot(target,s->ctx)||s->write_slot(target,0,head,sizeof(head),s->ctx))return-6;
  off=0;while(off<n){size_t z=n-off;if(z>sizeof(buf))z=sizeof(buf);memcpy(buf,p+off,z);if(s->write_slot(target,sizeof(head)+off,buf,z,s->ctx))return-6;off+=z;}
  if(s->flush_slot(target,s->ctx))return-7;
  {int check_result=valid(s,target,&check,h,v,c,1);if(check_result!=1)return-7;}
- {uint8_t marker=COMMIT_MARKER;if(s->write_slot(target,OFF_COMMIT,&marker,1,s->ctx)||s->flush_slot(target,s->ctx))return-8;}
+ {uint8_t marker[4];wr32(marker,COMMIT_MARKER);if(s->write_slot(target,OFF_COMMIT,marker,sizeof(marker),s->ctx)||s->flush_slot(target,s->ctx))return-8;}
  if(valid(s,target,&check,h,v,c,0)!=1)return-9;
  *a=target;return 1;
 }
