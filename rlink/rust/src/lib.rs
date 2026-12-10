@@ -5,6 +5,7 @@
 //! physical interface is enforced at adapter-registration time.
 
 pub mod adapter;
+pub mod spectrum;
 use std::cmp::Reverse;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
