@@ -15,6 +15,7 @@ import time
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from lweb_db import connect as open_db, init_identity_schema, init_runtime_schema
 
 from rp13e_telemetry import MetricDefinition
 from rp13e_two_machine import (
@@ -64,24 +65,15 @@ class Runtime:
         self.session_epoch_s = int(self.config.get("session_epoch_s", 1800000000))
 
     def _connect_db(self):
-        db = sqlite3.connect(self.db_path, timeout=10)
-        db.execute("PRAGMA journal_mode=WAL")
-        db.execute("PRAGMA synchronous=FULL")
-        return db
+        return open_db(self.db_path)
 
     def _init_db(self):
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect_db() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS peer_state (
-                peer_id INTEGER PRIMARY KEY, last_rx_counter INTEGER NOT NULL)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS event_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, received_at REAL NOT NULL,
-                peer_id INTEGER NOT NULL, counter INTEGER NOT NULL,
-                metric TEXT NOT NULL, value TEXT, unit TEXT NOT NULL,
-                timestamp INTEGER NOT NULL, quality INTEGER NOT NULL,
-                wire_hex TEXT NOT NULL, UNIQUE(peer_id,counter))""")
-            db.execute("""INSERT OR IGNORE INTO peer_state(peer_id,last_rx_counter)
-                VALUES(?,0)""", (self.peer.profile.node_id,))
+            init_identity_schema(db)
+            init_runtime_schema(db)
+            db.execute("""INSERT INTO peer_state(peer_id,last_rx_counter)
+                VALUES(?,0) ON CONFLICT(peer_id) DO NOTHING""", (self.peer.profile.node_id,))
 
     def _load_counter(self):
         with self._connect_db() as db:
@@ -140,6 +132,14 @@ class TCPHandler(socketserver.StreamRequestHandler):
             if hello.get("type") != "hello" or not isinstance(hello.get("manifest"), dict):
                 raise ValueError("expected hello with manifest")
             manifest = hello["manifest"]
+            # Shared identity registry is authoritative for new handshakes.
+            # Revocation therefore blocks reconnects on every runtime using DATABASE_URL.
+            sender_node_id = manifest.get("node_id")
+            with runtime._connect_db() as identity_db:
+                identity = identity_db.execute(
+                    "SELECT status FROM machines WHERE node_id=?", (sender_node_id,)).fetchone()
+            if identity is None or identity[0] != "active":
+                raise ValueError("sender identity is not enrolled and active")
             compatibility = compare_manifests(runtime.peer.profile, manifest)
             if not compatibility["compatible"]:
                 raise ValueError("manifest mismatch: " + ",".join(compatibility["mismatches"]))
