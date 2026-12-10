@@ -18,7 +18,15 @@ jobs:
           python-version: "3.12"
       - name: Compile profile adapter and fixtures
         run: python -m py_compile integrations/anycast_kernel_adapter.py tools/show_tables.py
-      - name: Run adapter tests
+      - name: Run Python adapter and shared-vector tests
         run: python -m unittest discover -s tests -v
+      - name: Run JavaScript shared-vector tests
+        run: node --test tests-js/*.test.mjs
+      - name: Check generated C vectors
+        run: python tools/generate_anycast_c_vectors.py --check
+      - name: Compile and run C99 shared-vector tests
+        run: |
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic -Ic c/anycast_kernel_adapter.c tests-c/test_anycast_kernel_adapter.c -o /tmp/rp13e-anycast-test
+          /tmp/rp13e-anycast-test
       - name: Validate existing table demo
         run: python tools/show_tables.py
