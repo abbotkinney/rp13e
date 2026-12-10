@@ -6,8 +6,8 @@ services:
       - ./config/machine-a.example.json:/config/machine.json:ro
       - node-a-data:/data
     ports:
-      - "9131:9131"
-      - "9130:9130"
+      - "127.0.0.1:9131:9131"
+      - "127.0.0.1:9130:9130"
     networks: [lweb]
   node-b:
     build: .
@@ -16,8 +16,22 @@ services:
       - ./config/machine-b.example.json:/config/machine.json:ro
       - node-b-data:/data
     ports:
-      - "9132:9131"
-      - "9133:9130"
+      - "127.0.0.1:9132:9131"
+      - "127.0.0.1:9133:9130"
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:9131/health',timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    networks: [lweb]
+  sender:
+    build: .
+    command: ["python","scripts/rp13e_send_metric.py","--config","/config/machine.json","--host","node-b","--port","9130","--metric-id","1","--value","12.34","--timestamp-offset-s","7","--counter","1"]
+    volumes:
+      - ./config/machine-a.example.json:/config/machine.json:ro
+    depends_on:
+      node-b:
+        condition: service_healthy
     networks: [lweb]
 networks:
   lweb:
