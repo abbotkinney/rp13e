@@ -8,3 +8,8 @@ test("big-endian fixed rows pack to stable u32 words",()=>{const p=packFixedTabl
 test("CPU oracle batch lookup returns rows and explicit invalid status",()=>{const p=packFixedTableCPU(bytes,adapter),r=lookupFixedRowsCPU(p.words,p.rowCount,p.strideWords,[1,0,9]);assert.deepEqual(Array.from(r.status),[0,0,-1]);assert.deepEqual(Array.from(r.rows.slice(0,4)),[0x14410000,0xb9540000,0x14400000,0xb9550000]);});
 test("CPU oracle range mask handles signed i32 fields",()=>{const p=packFixedTableCPU(bytes,adapter),m=filterRangeMaskCPU(p.words,p.rowCount,p.strideWords,adapter.fields[0],339000000,340100000);assert.deepEqual(Array.from(m),[1,1]);});
 test("table bytes must be whole bounded rows",()=>{assert.throws(()=>packFixedTableCPU(bytes.slice(0,7),adapter),/whole number/);});
+
+test("GPU lookup input rejects non-u32 indices before coercion",()=>{
+ const p=packFixedTableCPU(bytes,adapter);
+ assert.throws(()=>lookupFixedRowsCPU(p.words,p.rowCount,p.strideWords,[1.5]),/invalid/i);
+});
