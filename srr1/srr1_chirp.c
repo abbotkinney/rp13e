@@ -34,7 +34,7 @@ int srr1_chirp_complete_test(srr1_chirp_t *c,const uint8_t *proof,
  srr1_chirp_lease_t lease;
  if(!c || !out || (!proof && proof_n) || !proof_n) return SRR1_CHIRP_ERR_ARG;
  if(!session_matches(c) || !c->pending) return SRR1_CHIRP_ERR_STATE;
- if(now>c->test.deadline_ms) {c->pending=0;return SRR1_CHIRP_ERR_EXPIRED;}
+ if(now>=c->test.deadline_ms) {c->pending=0;return SRR1_CHIRP_ERR_EXPIRED;}
  if(c->verify(c->peer_id,c->test.capability_id,c->test.test_id,
     c->test.challenge,proof,proof_n,c->ctx)!=0) {
   c->pending=0;return SRR1_CHIRP_ERR_AUTH;
@@ -83,7 +83,7 @@ void srr1_chirp_expire(srr1_chirp_t *c,uint64_t now) {
    memset(&c->leases[--c->lease_count],0,sizeof(c->leases[0]));
   } else i++;
  }
- if(c->pending && now>c->test.deadline_ms) {
+ if(c->pending && now>=c->test.deadline_ms) {
   c->pending=0;memset(&c->test,0,sizeof(c->test));
  }
 }
