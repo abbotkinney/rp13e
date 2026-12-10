@@ -14,7 +14,8 @@
 
 ## Verification truth
 
-- The original R-LINK C header received a C99 smoke check in the earlier foundation milestone.
-- This milestone adds Rust unit tests in source, but they have not been executed in a Rust toolchain during this GitHub-only edit.
+- GitHub Actions executed the current Rust suite: **11 passed, 0 failed**.
+- Clippy found one remaining manual `div_ceil` warning after the earlier import/lifetime fixes; that warning was corrected in the latest branch commit. A fresh full CI run is pending.
+- All 16 R-LINK JSON table/schema files were parsed and registry cross-references checked in this session. The workflow also contains Python table validation and a C99 header smoke check, but those steps were skipped in the last run because Clippy failed first.
 - No live radio, spectrum scan, multi-node route, Meshtastic, Reticulum or direct SX126x test is claimed.
 - No project has been merged into main; work remains on `feat/rlink-foundation`.
