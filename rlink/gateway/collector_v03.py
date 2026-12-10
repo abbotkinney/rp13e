@@ -77,7 +77,8 @@ def ingest(self,gid,data):
         if gateway.get("transport")!=manifest["transport"]:return self.send_json(400,{"error":"gateway transport differs from registered adapter"})
         if gateway.get("adapter_manifest_sha256")!=row["manifest_sha256"]:return self.send_json(403,{"error":"gateway manifest digest does not match active registration"})
         if gateway.get("send_enabled") and "send" not in manifest["capabilities"]:return self.send_json(403,{"error":"registered adapter does not permit send capability"})
-        if manifest["transport"]=="ham-kiss" and (gateway.get("encrypted_payloads") is not False or gateway.get("automatic_cross_transport_forwarding") is not False):return self.send_json(403,{"error":"KISS gateway must explicitly disable encrypted payloads and cross-transport forwarding"})\n        if any(isinstance(e,dict) and int(e.get("payload_bytes",0))>manifest["max_payload_bytes"] for e in data.get("events",[])):return self.send_json(400,{"error":"event exceeds registered adapter payload limit"})
+        if manifest["transport"]=="ham-kiss" and (gateway.get("encrypted_payloads") is not False or gateway.get("automatic_cross_transport_forwarding") is not False):return self.send_json(403,{"error":"KISS gateway must explicitly disable encrypted payloads and cross-transport forwarding"})
+        if any(isinstance(e,dict) and int(e.get("payload_bytes",0))>manifest["max_payload_bytes"] for e in data.get("events",[])):return self.send_json(400,{"error":"event exceeds registered adapter payload limit"})
         c.execute("UPDATE adapter_registry SET last_seen=? WHERE adapter_id=?",(time.time(),aid));c.commit()
     return _base_ingest(self,gid,data)
 
