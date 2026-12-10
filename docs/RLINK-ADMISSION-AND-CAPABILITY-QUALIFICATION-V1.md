@@ -64,7 +64,7 @@ These are permission tiers, not a universal quality ranking. A node may be highl
 |---|---|---|---|
 | L0 | Advertised | public/self-asserted metadata only | receive/display bounded public advertisements; no trusted commands or forwarding |
 | L1 | Identified | proof of possession of candidate private key; fresh challenge; valid protocol profile | quarantine session, interview traffic only, strict rate/byte limits |
-| L2 | Verified endpoint | score >= 70; identity and codec hard gates; at least one independently verified read-only capability | scoped direct peer service; no relay or privileged mutation |
+| L2 | Verified endpoint | score >= 70; identity, codec and security/replay hard gates; at least one independently verified read-only capability | scoped direct peer service; no relay or privileged mutation |
 | L3 | Qualified worker | score >= 80; all L2 gates; task-specific capability tests and operator/sponsor approval | only explicitly assigned worker tasks, bounded inputs/outputs and quotas |
 | L4 | Relay eligible | score >= 90; all L3 gates; transport, routing, replay, store/forward, abuse and availability tests; explicit relay approval | relay only approved traffic classes, destinations, quotas and time window |
 | L5 | Operator authority | separate human/admin identity, MFA or equivalent strong control, explicit policy approval and audit trail | manage policy/enrollment/revocation; never inferred from node score |
