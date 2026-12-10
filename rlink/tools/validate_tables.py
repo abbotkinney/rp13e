@@ -14,6 +14,9 @@ def unique(values, label):
         raise SystemExit(f"duplicate {label}")
 
 def main():
+    for table_file in TABLES.glob("*.json"):
+        json.loads(table_file.read_text(encoding="utf-8"))
+
     transports = load("transport_registry.json")["transports"]
     unique([x["id"] for x in transports], "transport ID")
     transport_ids = {x["id"] for x in transports}
@@ -22,6 +25,11 @@ def main():
     unique([x["transport_id"] for x in caps], "adapter transport ID")
     if not {x["transport_id"] for x in caps} <= transport_ids:
         raise SystemExit("adapter references unknown transport")
+
+    interfaces = load("interface_registry.json")["interfaces"]
+    unique([x["interface_id"] for x in interfaces], "interface ID")
+    if not {x["transport_id"] for x in interfaces} <= transport_ids:
+        raise SystemExit("interface references unknown transport")
 
     mac = load("mac_ownership.json")
     unique([x["transport_id"] for x in mac["bindings"]], "MAC binding transport ID")
@@ -39,6 +47,9 @@ def main():
     unique([x["chirp_kind"] for x in mappings], "Chirp message kind")
     if any(x["gateway_service"] not in {s["name"] for s in services} for x in mappings):
         raise SystemExit("Chirp mapping references unknown gateway service")
+
+    dictionaries = load("dictionary_registry.json")["dictionaries"]
+    unique([x["dictionary_id"] for x in dictionaries], "dictionary ID")
 
     profiles = load("compression_profiles.json")["profiles"]
     unique([x["id"] for x in profiles], "compression profile ID")
