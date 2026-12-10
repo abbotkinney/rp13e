@@ -82,6 +82,7 @@ pub fn qualify(score: ScoreBreakdown, evidence: Evidence, failures: &[HardFailur
         && evidence.identity_proven
         && evidence.verified_read_only_capability
         && evidence.codec_round_trip_verified
+        && evidence.security_and_replay_verified
         && total >= 70
     {
         tier = AdmissionTier::VerifiedEndpoint;
@@ -146,6 +147,7 @@ mod tests {
             identity_proven: true,
             verified_read_only_capability: true,
             codec_round_trip_verified: true,
+            security_and_replay_verified: true,
             ..Evidence::default()
         };
         let q = qualify(high_score(), e, &[]);
