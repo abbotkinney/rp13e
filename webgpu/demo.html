@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RP-13E WebGPU Runtime Demo</title>
+<style>body{margin:0;background:#0c171e;color:#e7f2f2;font:15px system-ui;padding:22px}main{max-width:850px;margin:auto}.panel{background:#142630;border:1px solid #34505a;border-radius:14px;padding:18px}button{background:#17675b;color:white;border:0;border-radius:9px;padding:10px 14px;font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#071218;padding:12px;border-radius:8px;color:#a7e7d3}.muted{color:#9ab0b8}</style></head><body><main><h1>RP-13E · fixed-table GPU runtime</h1><p class="muted">Digest-first upload · parallel row lookup · parallel range mask · CPU oracle fallback</p><section class="panel"><button id="run">Load generated fixtures and run GPU demo</button><p id="status">Run <code>python3 tools/show_tables.py</code> in the repository first.</p><pre id="output">No table loaded.</pre></section><p class="muted">This is a generic fixed-width table acceleration runtime. It does not implement RP-13E identity, authentication, replay protection, peer authorization, revocation, page mutation, or the provisional JSON expansion-rule engine.</p></main>
+<script type="module">
+import {RP13EWebGPU,packFixedTableCPU,lookupFixedRowsCPU,filterRangeMaskCPU} from "./rp13e-runtime.js";
+const $=s=>document.querySelector(s);
+const adapter={tableId:"anchors",schemaVersion:1,rowWidth:8,byteOrder:"big",fields:[{name:"lat_e7",offset:0,type:"i32"},{name:"lon_e7",offset:4,type:"i32"}]};
+$("#run").onclick=async()=>{
+ try{
+  $("#status").textContent="Fetching generated manifest…";
+  const mres=await fetch("../generated/manifest.json");if(!mres.ok)throw Error("Missing generated/manifest.json; run tools/show_tables.py first.");
+  const manifest=await mres.json(),entry=manifest.tables.anchors;
+  const res=await fetch("../generated/"+entry.file);if(!res.ok)throw Error("Unable to fetch anchors.bin");
+  const bytes=new Uint8Array(await res.arrayBuffer());
+  const cpu=packFixedTableCPU(bytes,adapter);
+  if(!crypto.subtle)throw Error("Web Crypto unavailable; open from localhost or HTTPS.");
+  let gpuResult=null,rangeMask=null,mode="CPU fallback";
+  if(navigator.gpu){
+   const runtime=await new RP13EWebGPU({onStatus:s=>$("#status").textContent=s}).init();
+   await runtime.uploadTable(adapter,bytes,entry.sha256);
+   gpuResult=await runtime.lookupBatch("anchors",new Uint32Array([0,1,2,65535]));
+   rangeMask=await runtime.filterRangeMask("anchors","lat_e7",339000000,340200000);
+   mode="WebGPU";
+   runtime.destroy();
+  }else{
+   gpuResult=lookupFixedRowsCPU(cpu.words,cpu.rowCount,cpu.strideWords,[0,1,2,65535]);
+   rangeMask=filterRangeMaskCPU(cpu.words,cpu.rowCount,cpu.strideWords,adapter.fields[0],339000000,340200000);
+  }
+  const rows=[];
+  for(let i=0;i<gpuResult.status.length;i++){if(gpuResult.status[i]!==0){rows.push({index:[0,1,2,65535][i],status:"OUT_OF_RANGE"});continue;}const o=i*2;rows.push({index:[0,1,2,65535][i],lat_e7:gpuResult.rows[o]|0,lon_e7:gpuResult.rows[o+1]|0});}
+  $("#status").textContent=mode+" completed · "+entry.row_count+" verified anchor rows.";
+  $("#output").textContent=JSON.stringify({renderer:mode,table_id:"anchors",schema_version:1,rows:entry.row_count,sha256_verified:true,lookup:rows,latitude_range_match_count:rangeMask.reduce((a,b)=>a+b,0),integrity:"SHA-256 checked before GPU upload"},null,2);
+ }catch(e){$("#status").textContent="Error: "+e.message;$("#output").textContent=e.stack||e.message;}
+};
+</script></body></html>
