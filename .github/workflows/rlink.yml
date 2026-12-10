@@ -35,6 +35,11 @@ jobs:
         run: python3 -m unittest discover -s rlink/gateway -p 'test_*.py'
       - name: Check C99 headers
         run: gcc -std=c99 -Wall -Wextra -Werror -Irlink/include -fsyntax-only rlink/tools/header_smoke.c
+      - name: Validate Docker Compose configuration
+        run: |
+          export RLINK_GATEWAY_TOKEN_SHA256='{}'
+          export RLINK_ROOM_TOKEN_SHA256='ci-placeholder-digest'
+          docker compose -f rlink/gateway/docker-compose.yml config --quiet
       - name: Build and smoke-test collector container
         run: |
           docker build -f rlink/gateway/Dockerfile -t rlink-gateway:ci .
