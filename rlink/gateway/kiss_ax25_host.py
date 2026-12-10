@@ -29,9 +29,13 @@ class KISSDriver:
         events,self.events=self.events,[]
         names=sorted(set(self.allowed)|set(self.nodes))
         return {"nodes":[{"node_id":n,"label":n,"callsign":n,"receive_enabled":True,"send_enabled":self.tx_enabled and n in self.allowed} for n in names],"channels":[{"channel_id":"ham-kiss-ui","channel_label":"AX.25 UI / plaintext","send_enabled":self.tx_enabled}],"events":events}
-    def send(self,destination,channel,payload,message_id):
+    def authorize(self,destination,channel,payload):
         if channel!="ham-kiss-ui":raise PermissionError("unsupported AX.25 channel")
         if not self.tx_enabled:raise PermissionError("ham TX disabled by operator configuration")
+        if str(destination).upper() not in self.allowed:raise PermissionError("destination callsign not allowlisted")
+        if not isinstance(payload,str) or not payload or len(payload.encode("ascii","strict"))>180:raise ValueError("AX.25 message must be 1..180 printable ASCII bytes")
+    def send(self,destination,channel,payload,message_id):
+        self.authorize(destination,channel,payload)
         return self.link.send_plaintext(destination,payload,self.operator_token)
     def close(self):
         self.running=False;self.link.close()
