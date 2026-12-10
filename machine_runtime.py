@@ -72,13 +72,14 @@ class Runtime:
         with self._connect_db() as db:
             init_identity_schema(db)
             init_runtime_schema(db)
-            db.execute("""INSERT INTO peer_state(peer_id,last_rx_counter)
-                VALUES(?,0) ON CONFLICT(peer_id) DO NOTHING""", (self.peer.profile.node_id,))
+            db.execute("""INSERT INTO peer_state(receiver_id,peer_id,last_rx_counter)
+                VALUES(?,?,0) ON CONFLICT(receiver_id,peer_id) DO NOTHING""",
+                (self.profile.node_id, self.peer.profile.node_id))
 
     def _load_counter(self):
         with self._connect_db() as db:
-            row = db.execute("SELECT last_rx_counter FROM peer_state WHERE peer_id=?",
-                             (self.peer.profile.node_id,)).fetchone()
+            row = db.execute("SELECT last_rx_counter FROM peer_state WHERE receiver_id=? AND peer_id=?",
+                             (self.profile.node_id, self.peer.profile.node_id)).fetchone()
             return int(row[0]) if row else 0
 
     def accept_frame(self, manifest, wire_hex):
@@ -90,12 +91,12 @@ class Runtime:
             # Persist the accepted counter and event in one durable transaction.
             with self._connect_db() as db:
                 db.execute("BEGIN IMMEDIATE")
-                db.execute("UPDATE peer_state SET last_rx_counter=? WHERE peer_id=?",
-                           (counter, self.peer.profile.node_id))
+                db.execute("UPDATE peer_state SET last_rx_counter=? WHERE receiver_id=? AND peer_id=?",
+                           (counter, self.profile.node_id, self.peer.profile.node_id))
                 db.execute("""INSERT INTO event_log
-                    (received_at,peer_id,counter,metric,value,unit,timestamp,quality,wire_hex)
-                    VALUES(?,?,?,?,?,?,?,?,?)""",
-                    (time.time(), record["sender_id"], counter, record["metric"],
+                    (receiver_id,received_at,peer_id,counter,metric,value,unit,timestamp,quality,wire_hex)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (self.profile.node_id, time.time(), record["sender_id"], counter, record["metric"],
                      record["value"], record["unit"], record["timestamp"],
                      record["quality"], wire_hex))
                 db.commit()
@@ -106,7 +107,7 @@ class Runtime:
 
     def status(self):
         with self.lock, self._connect_db() as db:
-            count = db.execute("SELECT COUNT(*) FROM event_log").fetchone()[0]
+            count = db.execute("SELECT COUNT(*) FROM event_log WHERE receiver_id=?", (self.profile.node_id,)).fetchone()[0]
             identity = db.execute("SELECT status FROM machines WHERE node_id=?",
                                   (self.peer.profile.node_id,)).fetchone()
             peer_active = bool(identity and identity[0] == "active")
