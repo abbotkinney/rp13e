@@ -8,8 +8,22 @@ impl ChirpKind{pub fn from_u8(v:u8)->Option<Self>{Some(match v{1=>Self::Text,2=>
 pub const CHIRP_OUTER_HEADER_BYTES:usize=13;pub const MAX_INLINE_GATEWAY_PAYLOAD:usize=256;
 pub fn classify(e:&ChirpEnvelope,now_ms:u64)->Result<GatewayAction,ChirpError>{if e.expires_at_ms<=now_ms{return Err(ChirpError::Expired)}if e.body.len()>MAX_INLINE_GATEWAY_PAYLOAD{return Err(ChirpError::PayloadTooLarge)}let protected=matches!(e.kind,ChirpKind::Pointer|ChirpKind::Want|ChirpKind::Blob|ChirpKind::BlobChunk|ChirpKind::Sync|ChirpKind::MbTiles|ChirpKind::Crypto|ChirpKind::Auth);if protected&&!e.authenticated{return Err(ChirpError::Unauthenticated)}Ok(match e.kind{ChirpKind::Text=>GatewayAction::PublishText(e.body.clone()),ChirpKind::Pointer|ChirpKind::Want=>GatewayAction::ResolvePointer(e.body.clone()),ChirpKind::Blob|ChirpKind::BlobChunk|ChirpKind::MbTiles=>GatewayAction::FetchBlob(e.body.clone()),ChirpKind::Sync=>GatewayAction::StoreBlob(e.body.clone()),ChirpKind::Telemetry=>GatewayAction::PublishTelemetry(e.body.clone()),ChirpKind::Bulletin|ChirpKind::Wiki|ChirpKind::Sos=>GatewayAction::PublishBulletin(e.body.clone()),ChirpKind::Gps=>GatewayAction::Presence(e.body.clone()),ChirpKind::Print|ChirpKind::Tts|ChirpKind::Game=>GatewayAction::Reject("service handler not registered"),ChirpKind::Crypto|ChirpKind::Auth=>GatewayAction::Reject("identity service must handle protected control message")})}
 pub trait ChirpDaemonClient{fn put_blob(&mut self,content_hash:&str,bytes:&[u8])->Result<(),String>;fn get_blob(&mut self,content_hash:&str)->Result<Vec<u8>,String>;fn publish_event(&mut self,event_kind:&str,payload:&[u8])->Result<String,String>;}
+#[derive(Debug,Clone,PartialEq,Eq)]pub enum ChirpResult{Event(String),Blob(Vec<u8>),Stored}
 pub struct ChirpGateway<C:ChirpDaemonClient>{client:C}
-impl<C:ChirpDaemonClient>ChirpGateway<C>{pub fn new(client:C)->Self{Self{client}}pub fn execute(&mut self,action:GatewayAction,content_hash:Option<&str>)->Result<Option<String>,String>{match action{GatewayAction::PublishText(b)=>self.client.publish_event("text",&b).map(Some),GatewayAction::PublishBulletin(b)=>self.client.publish_event("bulletin",&b).map(Some),GatewayAction::PublishTelemetry(b)=>self.client.publish_event("telemetry",&b).map(Some),GatewayAction::Presence(b)=>self.client.publish_event("presence",&b).map(Some),GatewayAction::StoreBlob(b)=>{let h=content_hash.ok_or("content hash required")?;self.client.put_blob(h,&b)?;Ok(None)},GatewayAction::FetchBlob(_)=>{let h=content_hash.ok_or("content hash required")?;self.client.get_blob(h).map(|_|None)},GatewayAction::ResolvePointer(b)=>self.client.publish_event("pointer-resolve",&b).map(Some),GatewayAction::Reject(r)=>Err(r.to_string())}}pub fn into_inner(self)->C{self.client}}
+impl<C:ChirpDaemonClient>ChirpGateway<C>{
+ pub fn new(client:C)->Self{Self{client}}
+ pub fn execute(&mut self,action:GatewayAction,content_hash:Option<&str>)->Result<ChirpResult,String>{match action{
+  GatewayAction::PublishText(b)=>self.client.publish_event("text",&b).map(ChirpResult::Event),
+  GatewayAction::PublishBulletin(b)=>self.client.publish_event("bulletin",&b).map(ChirpResult::Event),
+  GatewayAction::PublishTelemetry(b)=>self.client.publish_event("telemetry",&b).map(ChirpResult::Event),
+  GatewayAction::Presence(b)=>self.client.publish_event("presence",&b).map(ChirpResult::Event),
+  GatewayAction::StoreBlob(b)=>{let h=content_hash.ok_or("content hash required")?;self.client.put_blob(h,&b)?;Ok(ChirpResult::Stored)},
+  GatewayAction::FetchBlob(_)=>{let h=content_hash.ok_or("content hash required")?;self.client.get_blob(h).map(ChirpResult::Blob)},
+  GatewayAction::ResolvePointer(b)=>self.client.publish_event("pointer-resolve",&b).map(ChirpResult::Event),
+  GatewayAction::Reject(r)=>Err(r.to_string())
+ }}
+ pub fn into_inner(self)->C{self.client}
+}
 #[cfg(test)]mod tests{use super::*;fn env(k:ChirpKind,a:bool)->ChirpEnvelope{ChirpEnvelope{kind:k,source:1,destination:2,body:b"hi".to_vec(),authenticated:a,expires_at_ms:5000}}
 #[test]fn protected_blob_ops_require_auth(){assert_eq!(classify(&env(ChirpKind::Blob,false),1000),Err(ChirpError::Unauthenticated));assert!(classify(&env(ChirpKind::Blob,true),1000).is_ok());}
 #[test]fn public_text_maps_to_local_event(){assert_eq!(classify(&env(ChirpKind::Text,false),1000),Ok(GatewayAction::PublishText(b"hi".to_vec())));}
