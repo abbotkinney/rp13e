@@ -4,10 +4,30 @@ RP-13E protocol profile and implementation workbench.
 
 ## Current repository status
 
-This repository currently contains draft profile documents, registry data,
-and example vectors. The table builder below is an executable Python demo.
-It is **not** a complete protocol implementation, and cross-runtime
-conformance has not yet been demonstrated.
+This repository contains draft RP-13/RP-13E profile documents, registry data,
+reference implementations, example vectors and experimental runtime work.
+It is **not** a complete normative protocol implementation. The SRR-1 research
+branch has its own multi-language golden-vector and two-machine conformance
+tests; those results do not imply full RP-13E or production network conformance.
+
+## SRR-1 smart registry runtime (research branch)
+
+Branch: `experiment/srr-1-memory-runtime` · Draft PR: [#6](https://github.com/abbotkinney/rp13e/pull/6)
+
+The branch contains a Python semantic registry runtime, JavaScript runtime,
+portable C99 codec and bounded streaming dual-slot manifest persistence.
+C99 tests model durable flash, aligned writes, corruption, anti-replay and
+reboots across storage-operation failure points. The ESP32-S3 qualification
+firmware targets the documented Seeed XIAO ESP32-S3 B2B + Wio-SX1262 kit,
+but only exercises the codec; it does not touch the radio or GPIO38.
+
+See [SRR-1 bounded persistence](docs/SRR-1-BOUNDED-STREAMING-PERSISTENCE.md),
+[hardware qualification plan](docs/SRR-1-HARDWARE-QUALIFICATION-PLAN.md) and
+[signed dictionary update](docs/SRR-1-SIGNED-DICTIONARY-UPDATE.md).
+Host conformance tests are passing. ESP-IDF compilation has passed once after
+the application source-list correction; the latest flash-aligned revision is
+being requalified. No physical board test, production cryptographic provider,
+flash adapter, key provisioning, OTA or actuator authority is claimed.
 
 #
 
@@ -51,10 +71,10 @@ byte layouts, corrected hex, CRC, and limitations.
 
 The following remain pending until their source and tests are committed:
 - Normative RP-13 v1 and RP-13E v2 specifications with a clear authority hierarchy.
-- Python, browser JavaScript, C99 host, and ESP32 runtime implementations.
+- Normative Python/JavaScript/C99/ESP32 protocol runtimes beyond the experimental SRR-1 subset.
 - Registry binding generator and normative bundle packer.
-- Cross-runtime golden vectors and automated conformance tests.
-- ESP-IDF application entry point and verified PlatformIO builds.
+- Full-protocol cross-runtime golden vectors and automated conformance beyond SRR-1.
+- Board-specific ESP-IDF storage/crypto adapters, physical qualification, and verified production flashing.
 
 Do not interpret planned paths or target configurations as implemented code.
 See [docs/INTEROPERABILITY.md](docs/INTEROPERABILITY.md) for current status.
