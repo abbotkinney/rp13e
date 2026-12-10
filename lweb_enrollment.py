@@ -102,6 +102,28 @@ class Handler(BaseHTTPRequestHandler):
                     (secrets.token_urlsafe(12),enrollment_id,"revoked",now,reason or "operator_revoked"))
                 db.commit()
             self.send_json(200,{"enrollment_id":enrollment_id,"status":"revoked","changed":True,"revoked_at":now})
+        elif path.startswith("/api/machines/") and path.endswith("/revoke"):
+            if not self.authorized():
+                self.send_json(401,{"error":"unauthorized"}); return
+            enrollment_id=path[len("/api/machines/"):-len("/revoke")].strip("/")
+            if not enrollment_id or "/" in enrollment_id:
+                self.send_json(404,{"error":"not_found"}); return
+            reason=data.get("reason","operator_revoked")
+            if not isinstance(reason,str) or len(reason)>200 or any(ord(c)<32 for c in reason):
+                self.send_json(400,{"error":"invalid_reason"}); return
+            now=int(time.time())
+            with connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                row=db.execute("SELECT status FROM machines WHERE enrollment_id=?",(enrollment_id,)).fetchone()
+                if row is None:
+                    db.rollback(); self.send_json(404,{"error":"machine_not_found"}); return
+                if row[0]=="revoked":
+                    db.commit(); self.send_json(200,{"enrollment_id":enrollment_id,"status":"revoked","changed":False}); return
+                db.execute("UPDATE machines SET status='revoked' WHERE enrollment_id=?",(enrollment_id,))
+                db.execute("INSERT INTO revocation_events(event_id,enrollment_id,action,occurred_at,reason) VALUES(?,?,?,?,?)",
+                    (secrets.token_urlsafe(12),enrollment_id,"revoked",now,reason or "operator_revoked"))
+                db.commit()
+            self.send_json(200,{"enrollment_id":enrollment_id,"status":"revoked","changed":True,"revoked_at":now})
         else: self.send_json(404,{"error":"not_found"})
     def do_POST(self):
         path=urlparse(self.path).path
