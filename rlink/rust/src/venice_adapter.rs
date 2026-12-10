@@ -4,6 +4,8 @@ use crate::venice::{node_link::{Action,Config,NodeLink,State,SendError},meshcore
 use crate::venice::wire::RxPacket;
 use crate::adapters::{BoundaryError,PacketBoundary};
 use crate::adapter::AdapterCapabilities;
+use crate::adapters::{GatewayBoundary,InboundEvent,OutboundRequest};
+use std::time::{SystemTime,UNIX_EPOCH};
 
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum AdapterAction { Meshtastic(Action), MeshCore(McAction) }
@@ -12,10 +14,10 @@ pub struct NormalizedRx { pub transport:&'static str,pub source_id:String,pub de
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum AdapterSendError { NotReady,TooLarge,InvalidDestination,Unsupported,StackRejected }
 
-pub struct MeshtasticBleAdapter { link:NodeLink,channel_label:String,interface_id:u32 }
+pub struct MeshtasticBleAdapter { link:NodeLink,channel_label:String,interface_id:u32,preset:String }
 impl MeshtasticBleAdapter {
- pub fn new(interface_id:u32,config:Config,id_seed:u32,channel_label:String)->Self{
-  Self{link:NodeLink::new(config,id_seed),channel_label,interface_id}
+ pub fn new(interface_id:u32,config:Config,id_seed:u32,channel_label:String,preset:String)->Self{
+  Self{link:NodeLink::new(config,id_seed),channel_label,interface_id,preset}
  }
  pub fn connected(&mut self){self.link.connected()}
  pub fn mtu_set(&mut self){self.link.mtu_set()}
@@ -33,10 +35,10 @@ impl MeshtasticBleAdapter {
 fn map_meshtastic_error(e:SendError)->AdapterSendError{match e{SendError::NotReady=>AdapterSendError::NotReady,SendError::TooLong=>AdapterSendError::TooLarge}}
 fn normalize_meshtastic(p:RxPacket,channel:&str,now:u64)->NormalizedRx{NormalizedRx{transport:"meshtastic",source_id:format!("{:08x}",p.from),destination_id:Some(format!("{:08x}",p.to)),channel_id:channel.to_string(),payload:p.payload,rssi_dbm:None,snr_cdb:None,received_at_ms:now}}
 
-pub struct MeshCoreBleAdapter { link:McLink,channel_label:String,interface_id:u32 }
+pub struct MeshCoreBleAdapter { link:McLink,channel_label:String,interface_id:u32,preset:String }
 impl MeshCoreBleAdapter {
- pub fn new(interface_id:u32,app_name:String,channel_index:u8,channel_name:String,channel_secret:Option<[u8;16]>,data_type:u16,channel_label:String)->Result<Self,crate::venice::meshcore::McConfigError>{
-  Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label,interface_id})
+ pub fn new(interface_id:u32,app_name:String,channel_index:u8,channel_name:String,channel_secret:Option<[u8;16]>,data_type:u16,channel_label:String,preset:String)->Result<Self,crate::venice::meshcore::McConfigError>{
+  Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label,interface_id,preset})
  }
  pub fn connected(&mut self){self.link.connected()}
  pub fn mtu_set(&mut self){self.link.mtu_set()}
@@ -86,13 +88,30 @@ impl MeshCoreBleAdapter {
 #[cfg(test)]mod boundary_tests{
  use super::*;
  #[test]fn meshtastic_implements_common_boundary_and_firmware_mac_owner(){
-  let mut a=MeshtasticBleAdapter::new(4,Config{portnum:300,channel:0,hop_limit:3,want_ack:false,config_id:77},1000,"primary".into());
+  let mut a=MeshtasticBleAdapter::new(4,Config{portnum:300,channel:0,hop_limit:3,want_ack:false,config_id:77},1000,"primary".into(),"LONG_FAST".into());
   a.connected();let _=a.next_action();a.mtu_set();let _=a.next_action();let _=a.next_action();a.from_radio(&[0x38,77]);
   assert_eq!(a.send("@channel","primary",b"hello").unwrap(),"meshtastic-packet-1000");
   assert_eq!(a.capabilities().channel_access_authority,"meshtastic-firmware");
  }
  #[test]fn meshcore_common_boundary_rejects_fake_node_unicast(){
-  let mut a=MeshCoreBleAdapter::new(5,"rlink".into(),0,"community".into(),None,0xff42,"community".into()).unwrap();
+  let mut a=MeshCoreBleAdapter::new(5,"rlink".into(),0,"community".into(),None,0xff42,"community".into(),"MESHCORE_CHANNEL".into()).unwrap();
   assert_eq!(a.send("peer-1","community",b"hi"),Err(BoundaryError::Unsupported));
  }
+}
+
+fn now_ms()->u64{SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64}
+fn validate_outbound(r:&OutboundRequest)->Result<(),BoundaryError>{if r.authorization_id.trim().is_empty()||r.expires_at_ms<=now_ms(){return Err(BoundaryError::Unauthorized)}Ok(())}
+impl GatewayBoundary for MeshtasticBleAdapter{
+ fn capabilities(&self)->AdapterCapabilities{MeshtasticBleAdapter::capabilities(self)}
+ fn receive_events(&mut self)->Result<Vec<InboundEvent>,BoundaryError>{
+  Ok(self.drain_rx(now_ms()).into_iter().map(|e|InboundEvent{transport_id:1,interface_id:self.interface_id,source_id:e.source_id,destination_id:e.destination_id,channel_id:e.channel_id,channel_label:self.channel_label.clone(),preset:self.preset.clone(),received_at_ms:e.received_at_ms,payload:e.payload,rssi_dbm:e.rssi_dbm,snr_cdb:e.snr_cdb,delivery_receipt:false}).collect())
+ }
+ fn send_authorized(&mut self,r:OutboundRequest)->Result<String,BoundaryError>{validate_outbound(&r)?;PacketBoundary::send(self,&r.destination_id,&r.channel_id,&r.payload)}
+}
+impl GatewayBoundary for MeshCoreBleAdapter{
+ fn capabilities(&self)->AdapterCapabilities{MeshCoreBleAdapter::capabilities(self)}
+ fn receive_events(&mut self)->Result<Vec<InboundEvent>,BoundaryError>{
+  Ok(self.take_rx(now_ms()).into_iter().map(|e|InboundEvent{transport_id:10,interface_id:self.interface_id,source_id:e.source_id,destination_id:e.destination_id,channel_id:e.channel_id,channel_label:self.channel_label.clone(),preset:self.preset.clone(),received_at_ms:e.received_at_ms,payload:e.payload,rssi_dbm:e.rssi_dbm,snr_cdb:e.snr_cdb,delivery_receipt:false}).collect())
+ }
+ fn send_authorized(&mut self,r:OutboundRequest)->Result<String,BoundaryError>{validate_outbound(&r)?;PacketBoundary::send(self,&r.destination_id,&r.channel_id,&r.payload)}
 }
