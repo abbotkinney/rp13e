@@ -30,9 +30,9 @@ A three-index cover is a space-conscious lookup strategy. Six permutations may b
 
 ## Netdata MCP reference interview
 
-The live lab ingests the actual Netdata MCP tool list and metric observations, then builds facts for a local Netdata monitoring agent, its MCP service and tools, its machine classes, observed metrics, and the invocation and transport status of query_metrics.
+The live lab ingests the actual Netdata MCP tool list and metric observations, then builds facts for a local Netdata monitoring agent, its MCP service and tools, its machine classes, observed metrics, and invocation and transport status. The interview invokes only an explicit read-only allowlist: list_nodes, list_metrics, get_metrics_details, and query_metrics. Calls use bounded arguments derived from advertised schemas and an exact discovered node/context where required. Tool-level errors and blocked calls are recorded separately from successful invocation. No alert mutation, function execution, or other state-changing tool is invoked.
 
-The test exercises forward lookup (tools advertised by a service), reverse lookup (providers of a metric), and all eight triple patterns. It uses the RP-13E receiver report as evidence. The registry is a local semantic representation; it is not itself transmitted as a full graph in the 19-byte envelope.
+The test exercises forward lookup (tools advertised by a service), reverse lookup (providers of a metric), and all eight triple patterns. It uses the RP-13E receiver report as evidence. Only query_metrics is eligible for verified status in this profile, and only when actual observations and an exact receiver round trip are both present; other successful read-only calls remain invoked. The registry is a local semantic representation; it is not itself transmitted as a full graph in the 19-byte envelope.
 
 ## Compatibility boundaries
 
