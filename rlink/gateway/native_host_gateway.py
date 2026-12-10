@@ -7,7 +7,7 @@ client. MeshCore uses the host's MeshCore Companion bridge plugin so the
 Companion stack, not R-LINK, owns BLE/serial framing and MAC.
 """
 from __future__ import annotations
-import importlib, json, os, secrets, threading, time
+import importlib, json, os, secrets, sqlite3, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -76,6 +76,25 @@ def load_driver():
     if not spec or ":" not in spec: raise DriverError("set RLINK_NATIVE_DRIVER=meshtastic|meshcore or RLINK_NATIVE_DRIVER_FACTORY=module:factory")
     module,name=spec.split(":",1);return getattr(importlib.import_module(module),name)()
 
+class SendJournal:
+    """Persist send intents before native I/O; never blindly replay an uncertain send."""
+    def __init__(self,path):
+        self.db=sqlite3.connect(path,check_same_thread=False);self.lock=threading.Lock()
+        self.db.execute("CREATE TABLE IF NOT EXISTS sends(message_id TEXT PRIMARY KEY,payload_hash TEXT NOT NULL,status TEXT NOT NULL,result TEXT,updated REAL NOT NULL)")
+        self.db.commit()
+    def begin(self,message_id,payload_hash):
+        with self.lock:
+            row=self.db.execute("SELECT payload_hash,status,result FROM sends WHERE message_id=?",(message_id,)).fetchone()
+            if row:
+                if row[0]!=payload_hash: raise ValueError("message_id reused with different payload")
+                if row[1]=="complete": return json.loads(row[2])
+                raise RuntimeError("previous send intent is unresolved; operator reconciliation required")
+            self.db.execute("INSERT INTO sends VALUES(?,?, 'sending',NULL,?)",(message_id,payload_hash,time.time()));self.db.commit()
+            return None
+    def complete(self,message_id,result):
+        with self.lock:
+            self.db.execute("UPDATE sends SET status='complete',result=?,updated=? WHERE message_id=?",(json.dumps(result),time.time(),message_id));self.db.commit()
+
 class NativeHandler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def reply(self,status,obj):
@@ -100,7 +119,12 @@ class NativeHandler(BaseHTTPRequestHandler):
             if float(d.get("expires_at",0))<=time.time():return self.reply(410,{"error":"message expired"})
             mid=str(d.get("message_id",""));payload=d.get("payload","")
             if not mid or len(mid)>96 or not isinstance(payload,str) or not payload or len(payload.encode())>self.server.max_payload:raise ValueError("invalid message")
+            import hashlib
+            fingerprint=hashlib.sha256(json.dumps({k:d.get(k) for k in ("destination_id","channel_id","payload")},sort_keys=True).encode()).hexdigest()
+            cached=self.server.journal.begin(mid,fingerprint)
+            if cached is not None:return self.reply(200,{**cached,"idempotent_replay":True})
             result=self.server.driver.send(str(d.get("destination_id","")),str(d.get("channel_id","")),payload,mid)
+            self.server.journal.complete(mid,result)
             return self.reply(202,result)
         except PermissionError as e:return self.reply(403,{"error":str(e)})
         except Exception as e:return self.reply(400,{"error":str(e)})
@@ -113,6 +137,7 @@ def serve(driver=None):
     if len(token)<24:raise DriverError("RLINK_NATIVE_ADAPTER_TOKEN must be at least 24 characters")
     server=ThreadingHTTPServer((os.environ.get("RLINK_NATIVE_BIND","127.0.0.1"),int(os.environ.get("RLINK_NATIVE_PORT","8790"))),NativeHandler)
     server.driver=driver;server.transport=transport;server.token=token;server.max_payload=int(os.environ.get("RLINK_MAX_PAYLOAD_BYTES","180"))
+    server.journal=SendJournal(os.environ.get("RLINK_NATIVE_JOURNAL_PATH","rlink-native-journal.sqlite3"))
     try:server.serve_forever()
     finally:
         server.server_close()
