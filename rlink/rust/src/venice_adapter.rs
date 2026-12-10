@@ -66,7 +66,7 @@ impl PacketBoundary for MeshtasticBleAdapter {
  }
 }
 impl MeshtasticBleAdapter {
- pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:1,interface_id:self.interface_id,channel_access_authority:"meshtastic-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::node_link::MAX_PAYLOAD,provides_link_ack:true,provides_link_retry:true,provides_duplicate_filter:true,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:false}}
+ pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:1,interface_id:self.interface_id,channel_access_authority:"meshtastic-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::node_link::MAX_PAYLOAD as u32,provides_link_ack:true,provides_link_retry:true,provides_duplicate_filter:true,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:false}}
 }
 impl PacketBoundary for MeshCoreBleAdapter {
  fn transport_id(&self)->u16{10}
@@ -81,7 +81,7 @@ impl PacketBoundary for MeshCoreBleAdapter {
  }
 }
 impl MeshCoreBleAdapter {
- pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:10,interface_id:self.interface_id,channel_access_authority:"meshcore-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::meshcore::MAX_DATAGRAM,provides_link_ack:false,provides_link_retry:false,provides_duplicate_filter:false,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:true}}
+ pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:10,interface_id:self.interface_id,channel_access_authority:"meshcore-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::meshcore::MAX_DATAGRAM as u32,provides_link_ack:false,provides_link_retry:false,provides_duplicate_filter:false,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:true}}
 }
 #[cfg(test)]mod boundary_tests{
  use super::*;
@@ -92,7 +92,7 @@ impl MeshCoreBleAdapter {
   assert_eq!(a.capabilities().channel_access_authority,"meshtastic-firmware");
  }
  #[test]fn meshcore_common_boundary_rejects_fake_node_unicast(){
-  let a=MeshCoreBleAdapter::new(5,"rlink".into(),0,"community".into(),None,0xff42,"community".into()).unwrap();
+  let mut a=MeshCoreBleAdapter::new(5,"rlink".into(),0,"community".into(),None,0xff42,"community".into()).unwrap();
   assert_eq!(a.send("peer-1","community",b"hi"),Err(BoundaryError::Unsupported));
  }
 }
