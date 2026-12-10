@@ -1,7 +1,8 @@
 """Reticulum/RNode runtime adapter using an existing local Reticulum shared instance.
 Requires the RNS Python package and a configured rnsd/Reticulum shared instance.
 """
-import hmac, json, os, re, threading, time
+import hashlib, hmac, json, os, re, threading, time, urllib.request, urllib.error
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HASH=re.compile(r"^[0-9a-fA-F]{32}$")
@@ -97,9 +98,46 @@ class Handler(BaseHTTPRequestHandler):
         except TimeoutError as e:return self.reply(504,{"error":str(e)})
         except Exception as e:return self.reply(400,{"error":str(e)})
 
+def publish_inbound_events(adapter):
+    collector=os.environ["RLINK_COLLECTOR_URL"].rstrip("/")
+    gateway_id=os.environ["RLINK_GATEWAY_ID"]
+    gateway_token=os.environ["RLINK_GATEWAY_TOKEN"]
+    gateway_meta=json.loads(os.environ["RLINK_GATEWAY_META"])
+    pending=[]
+    while True:
+        pending.extend(adapter.receive_events())
+        if len(pending)>500:pending=pending[-500:]
+        if pending:
+            events=[];observations=[]
+            for item in pending:
+                payload=item["payload"];observed=datetime.fromtimestamp(item["received_at"],timezone.utc).isoformat()
+                event_id=hashlib.sha256(item["source_id"].encode()+payload+observed.encode()).hexdigest()[:32]
+                events.append({"event_id":event_id,"transport":"reticulum-rnode","gateway_id":gateway_id,"node_id":item["source_id"],
+                    "channel_id":adapter.channel_id,"channel_label":adapter.channel_id,"preset":"RETICULUM_LINK","direction":"rx",
+                    "observed_at":observed,"payload_bytes":len(payload),"delivery_state":"observed","rssi_dbm":item.get("rssi_dbm"),
+                    "snr_db":item.get("snr_db"),"message_kind":"reticulum-packet","privacy_class":"redacted","payload_preview":None})
+                if item.get("rssi_dbm") is not None or item.get("snr_db") is not None:
+                    observations.append({"transport":"reticulum-rnode","channel_id":adapter.channel_id,"channel_label":adapter.channel_id,
+                        "preset":"RETICULUM_LINK","observed_at":observed,"rssi_dbm":item.get("rssi_dbm"),"snr_db":item.get("snr_db"),
+                        "airtime_us":0,"source":"RNS Packet.get_rssi/get_snr","confidence_permille":900})
+            nodes=[{"node_id":h,"label":h[:12],"send_enabled":True,"receive_enabled":True} for h in sorted(adapter.allowlist)]
+            channels=[{"channel_id":adapter.channel_id,"channel_label":adapter.channel_id,"preset":"RETICULUM_LINK","send_enabled":bool(gateway_meta.get("send_enabled",False))}]
+            body={"gateway":dict({"gateway_id":gateway_id,"authorized":True,"transport":"reticulum-rnode"},**gateway_meta),
+                  "nodes":nodes,"channels":channels,"events":events,"observations":observations}
+            try:
+                data=json.dumps(body).encode()
+                req=urllib.request.Request(collector+"/api/v1/gateways/"+gateway_id+"/events",data=data,
+                    headers={"Authorization":"Bearer "+gateway_token,"Content-Type":"application/json"},method="POST")
+                with urllib.request.urlopen(req,timeout=8) as response:response.read()
+                pending.clear()
+            except (urllib.error.URLError,TimeoutError,ValueError):
+                pass
+        time.sleep(1)
+
 def main():
     adapter=ReticulumAdapter()
     Handler.adapter=adapter;Handler.token=os.environ["RLINK_NATIVE_ADAPTER_TOKEN"]
+    threading.Thread(target=publish_inbound_events,args=(adapter,),daemon=True).start()
     bind=os.environ.get("RLINK_NATIVE_ADAPTER_BIND","127.0.0.1");port=int(os.environ.get("RLINK_NATIVE_ADAPTER_PORT","8790"))
     print("R-LINK Reticulum adapter on %s:%d (local shared instance)"%(bind,port),flush=True)
     ThreadingHTTPServer((bind,port),Handler).serve_forever()
