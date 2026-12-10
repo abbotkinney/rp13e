@@ -58,13 +58,14 @@ class MeshtasticDriver:
             user=node.get("user",{}) if isinstance(node,dict) else {}
             nodes.append({"node_id":str(node_id),"label":user.get("longName") or user.get("shortName") or str(node_id),"receive_enabled":True,"send_enabled":True})
         return {"nodes":nodes,"channels":[{"channel_id":"meshtastic-0","channel_label":"Primary","send_enabled":True,"channel_index":0}],"events":self.drain_events()}
+    def authorize(self,destination,channel,payload):
+        if channel!="meshtastic-0":raise PermissionError("Meshtastic channel is not configured")
+        if destination!="@channel" and str(destination) not in self.allowed_nodes:raise PermissionError("Meshtastic destination is not in the native node inventory")
     def send(self, destination, channel, payload, message_id):
         if not hasattr(self.iface,"sendText"): raise DriverError("Meshtastic client has no sendText API")
-        if channel!="meshtastic-0":raise PermissionError("Meshtastic channel is not configured")
+        self.authorize(destination,channel,payload)
         if destination=="@channel":dest="^all"
-        else:
-            dest=str(destination)
-            if dest not in self.allowed_nodes:raise PermissionError("Meshtastic destination is not in the native node inventory")
+        else:dest=str(destination)
         with self._lock:
             self.iface.sendText(payload,destinationId=dest,channelIndex=int(channel.rsplit("-",1)[-1]))
         return {"status":"custody","native_stack":"meshtastic-python","message_id":message_id}
@@ -241,6 +242,8 @@ class NativeHandler(BaseHTTPRequestHandler):
             mid=str(d.get("message_id",""));payload=d.get("payload","")
             if not mid or len(mid)>96 or not isinstance(payload,str) or not payload or len(payload.encode())>self.server.max_payload:raise ValueError("invalid message")
             import hashlib
+            authorize=getattr(self.server.driver,"authorize",None)
+            if authorize:authorize(str(d.get("destination_id","")),str(d.get("channel_id","")),payload)
             fingerprint=hashlib.sha256(json.dumps({k:d.get(k) for k in ("destination_id","channel_id","payload")},sort_keys=True).encode()).hexdigest()
             cached=self.server.journal.begin(mid,fingerprint)
             if cached is not None:return self.reply(200,{**cached,"idempotent_replay":True})
