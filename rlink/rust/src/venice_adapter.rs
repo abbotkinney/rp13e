@@ -86,6 +86,24 @@ impl PacketBoundary for MeshCoreBleAdapter {
 impl MeshCoreBleAdapter {
  pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:10,interface_id:self.interface_id,channel_access_authority:"meshcore-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::meshcore::MAX_DATAGRAM as u32,provides_link_ack:false,provides_link_retry:false,provides_duplicate_filter:false,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:false}}
 }
+fn now_ms()->u64{SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64}
+fn validate_outbound(r:&OutboundRequest)->Result<(),BoundaryError>{if r.authorization_id.trim().is_empty()||r.expires_at_ms<=now_ms(){return Err(BoundaryError::Unauthorized)}Ok(())}
+impl GatewayBoundary for MeshtasticBleAdapter{
+ fn capabilities(&self)->AdapterCapabilities{MeshtasticBleAdapter::capabilities(self)}
+ fn receive_events(&mut self)->Result<Vec<InboundEvent>,BoundaryError>{
+  Ok(self.drain_rx(now_ms()).into_iter().map(|e|InboundEvent{transport_id:1,interface_id:self.interface_id,source_id:e.source_id,destination_id:e.destination_id,channel_id:e.channel_id,channel_label:self.channel_label.clone(),preset:self.preset.clone(),received_at_ms:e.received_at_ms,payload:e.payload,rssi_dbm:e.rssi_dbm,snr_cdb:e.snr_cdb,delivery_receipt:false}).collect())
+ }
+ fn send_authorized(&mut self,r:OutboundRequest)->Result<String,BoundaryError>{validate_outbound(&r)?;PacketBoundary::send(self,&r.destination_id,&r.channel_id,&r.payload)}
+}
+impl GatewayBoundary for MeshCoreBleAdapter{
+ fn capabilities(&self)->AdapterCapabilities{MeshCoreBleAdapter::capabilities(self)}
+ fn receive_events(&mut self)->Result<Vec<InboundEvent>,BoundaryError>{
+  Ok(self.take_rx(now_ms()).into_iter().map(|e|InboundEvent{transport_id:10,interface_id:self.interface_id,source_id:e.source_id,destination_id:e.destination_id,channel_id:e.channel_id,channel_label:self.channel_label.clone(),preset:self.preset.clone(),received_at_ms:e.received_at_ms,payload:e.payload,rssi_dbm:e.rssi_dbm,snr_cdb:e.snr_cdb,delivery_receipt:false}).collect())
+ }
+ fn send_authorized(&mut self,r:OutboundRequest)->Result<String,BoundaryError>{validate_outbound(&r)?;PacketBoundary::send(self,&r.destination_id,&r.channel_id,&r.payload)}
+}
+
+
 #[cfg(test)]mod boundary_tests{
  use super::*;
  #[test]fn meshtastic_implements_common_boundary_and_firmware_mac_owner(){
@@ -105,21 +123,4 @@ impl MeshCoreBleAdapter {
   let request=OutboundRequest{destination_id:"@channel".into(),channel_id:"primary".into(),payload:b"hello".to_vec(),authorization_id:"".into(),expires_at_ms:u64::MAX};
   assert_eq!(GatewayBoundary::send_authorized(&mut a,request),Err(BoundaryError::Unauthorized));
  }
-}
-
-fn now_ms()->u64{SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64}
-fn validate_outbound(r:&OutboundRequest)->Result<(),BoundaryError>{if r.authorization_id.trim().is_empty()||r.expires_at_ms<=now_ms(){return Err(BoundaryError::Unauthorized)}Ok(())}
-impl GatewayBoundary for MeshtasticBleAdapter{
- fn capabilities(&self)->AdapterCapabilities{MeshtasticBleAdapter::capabilities(self)}
- fn receive_events(&mut self)->Result<Vec<InboundEvent>,BoundaryError>{
-  Ok(self.drain_rx(now_ms()).into_iter().map(|e|InboundEvent{transport_id:1,interface_id:self.interface_id,source_id:e.source_id,destination_id:e.destination_id,channel_id:e.channel_id,channel_label:self.channel_label.clone(),preset:self.preset.clone(),received_at_ms:e.received_at_ms,payload:e.payload,rssi_dbm:e.rssi_dbm,snr_cdb:e.snr_cdb,delivery_receipt:false}).collect())
- }
- fn send_authorized(&mut self,r:OutboundRequest)->Result<String,BoundaryError>{validate_outbound(&r)?;PacketBoundary::send(self,&r.destination_id,&r.channel_id,&r.payload)}
-}
-impl GatewayBoundary for MeshCoreBleAdapter{
- fn capabilities(&self)->AdapterCapabilities{MeshCoreBleAdapter::capabilities(self)}
- fn receive_events(&mut self)->Result<Vec<InboundEvent>,BoundaryError>{
-  Ok(self.take_rx(now_ms()).into_iter().map(|e|InboundEvent{transport_id:10,interface_id:self.interface_id,source_id:e.source_id,destination_id:e.destination_id,channel_id:e.channel_id,channel_label:self.channel_label.clone(),preset:self.preset.clone(),received_at_ms:e.received_at_ms,payload:e.payload,rssi_dbm:e.rssi_dbm,snr_cdb:e.snr_cdb,delivery_receipt:false}).collect())
- }
- fn send_authorized(&mut self,r:OutboundRequest)->Result<String,BoundaryError>{validate_outbound(&r)?;PacketBoundary::send(self,&r.destination_id,&r.channel_id,&r.payload)}
 }
