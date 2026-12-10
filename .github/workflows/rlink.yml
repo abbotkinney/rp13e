@@ -52,4 +52,4 @@ jobs:
           done
           curl -fsS http://127.0.0.1:18787/health
           curl -fsS http://127.0.0.1:18787/ -o /dev/null
-          curl -fsS http://127.0.0.1:18787/api/v1/snapshot | grep -q 'traffic_1m'
+          curl -fsS http://127.0.0.1:18787/api/v1/snapshot | grep -q 'messages_1m'
