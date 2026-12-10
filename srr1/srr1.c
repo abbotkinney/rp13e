@@ -19,7 +19,7 @@ int srr1_compare(int32_t v,uint8_t o,int16_t t){switch(o){case 0:return v==t;cas
 int srr1_authorized_dispatch(const srr1_instruction_t*x,srr1_authorize_fn f,void*c){if(!x||!f||x->opcode>63||!x->sensor_id||!x->action_id||x->op>5)return-1;return f(x->opcode,x->action_id,c)?1:0;}
 static uint32_t crc_update(uint32_t c,const uint8_t*p,size_t n){size_t i;unsigned k;for(i=0;i<n;i++){c^=p[i];for(k=0;k<8;k++)c=(c>>1)^((c&1u)?0xedb88320u:0u);}return c;}
 uint32_t srr1_crc32(const uint8_t*p,size_t n){return crc_update(0xffffffffu,p,n)^0xffffffffu;}
-static int hash_buffer(const srr1_hash_provider_t*h,const uint8_t*p,size_t n,uint8_t out[32],void*c){if(!h||!h->init||!h->update||!h->final||h->init(c)||h->update(p,n,c)||h->final(out,c))return-1;return 0;}
+static int hash_buffer(const srr1_hash_provider_t*h,const uint8_t*p,size_t n,uint8_t out[32],void*c){size_t off=0;if(!h||!h->init||!h->update||!h->final||h->init(c))return-1;while(off<n){size_t z=n-off;if(z>SRR1_STORAGE_CHUNK_SIZE)z=SRR1_STORAGE_CHUNK_SIZE;if(h->update(p+off,z,c))return-1;off+=z;}return h->final(out,c)?-1:0;}
 static void signed_message(uint32_t seq,uint32_t len,const uint8_t d[32],uint8_t m[40]){wr32(m,seq);wr32(m+4,len);memcpy(m+8,d,32);}
 static int valid(const srr1_storage_t*s,unsigned slot,srr1_manifest_info_t*out,const srr1_hash_provider_t*hash,srr1_verify_fn verify,void*ctx,int allow_uncommitted){
  uint8_t h[SRR1_SLOT_HEADER_SIZE],buf[SRR1_STORAGE_CHUNK_SIZE],actual[32],msg[40];uint32_t len,crc=0xffffffffu;size_t off=0;
