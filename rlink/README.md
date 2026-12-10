@@ -1,8 +1,14 @@
 # R-LINK
 
-R-LINK is the transport-independent link intelligence subsystem for RP-13E and related LWeb services.
+R-LINK is an independent, transport-independent mesh routing and gateway system. It can operate on its own; RP13E, Venice Bridge, Chirp Bridge and hosted services are optional integrations.
 
 It is **not** a second mesh protocol and does not automatically own radio channel access. Each physical interface has exactly one channel-access authority. R-LINK consumes the capabilities and delivery contract exposed by that authority.
+
+## Independent system boundary
+
+R-LINK Core owns transport-independent identity references, routing, compression selection, backpointers, delivery observations and policy. The Universal Adapter Interface is the integration contract. Native gateway services expose Meshtastic, MeshCore, Reticulum/RNode and authorized KISS/AX.25 interfaces. The Gateway Collector stores normalized telemetry and delivery events. Venice LoRa Room is the standalone browser console. Spectrum Intelligence learns only from observations reported by gateways.
+
+R-LINK never becomes a second radio scheduler: each gateway firmware or radio stack retains MAC, channel access, framing and native reliability ownership. R-LINK chooses gateways/routes and applies higher-level policy above that boundary.
 
 ## Initial implementation scope
 
@@ -20,7 +26,7 @@ See [architecture](../docs/RLINK-ARCHITECTURE.md) and [gateway catalog](../docs/
 
 ## Current foundation
 
-The initial branch includes:
+The foundation branch includes:
 - C contracts for transport, routing records, spectrum snapshots, compression and gateway requests;
 - JSON registries for transports, channel-access ownership, adapter capabilities, route policy, gateway services, Chirp mappings, compression profiles and spectrum policy;
 - a Rust core for deterministic route selection, adapter ownership validation, MTU/dictionary-aware encoding choice and LoRa airtime estimation/budgeting;
