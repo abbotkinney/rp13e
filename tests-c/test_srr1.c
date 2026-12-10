@@ -18,7 +18,7 @@ static void make_digest(const uint8_t*p,size_t n,uint8_t o[32],fixture_t*f){hi(f
 static void vector(srr1_instruction_t x,const uint8_t e[8]){uint8_t b[8];srr1_instruction_t y;assert(!srr1_encode(&x,b));assert(!memcmp(b,e,8));assert(!srr1_decode(b,&y));assert(y.opcode==x.opcode&&y.sensor_id==x.sensor_id&&y.op==x.op&&y.threshold==x.threshold&&y.action_id==x.action_id);}
 int main(void){
  const uint8_t v1[8]={0x24,0,1,4,0,30,0,2},v2[8]={0,0xff,0xff,2,0x80,0,0,1},v3[8]={0x3f,0x80,0,5,0x7f,0xff,0xff,0xff};
- fixture_t f; srr1_storage_t st; srr1_hash_provider_t hp={hi,hu,hf};uint8_t payload[700],dg[32],sig[64];unsigned active=99;size_t i;srr1_manifest_info_t info;srr1_instruction_t x={0x24,1,4,30,2};
+ fixture_t f; srr1_storage_t st; srr1_hash_provider_t hp={hi,hu,hf};uint8_t payload[701],dg[32],sig[64];unsigned active=99;size_t i;srr1_manifest_info_t info;srr1_instruction_t x={0x24,1,4,30,2};
  memset(&f,0,sizeof(f));memset(f.slots,0xff,sizeof(f.slots));memset(f.durable,0xff,sizeof(f.durable));memset(&st,0,sizeof(st));st.read_slot=rd;st.erase_slot=er;st.write_slot=wr;st.flush_slot=fl;st.ctx=&f;st.slot_capacity=SLOT_BYTES;memset(sig,0,sizeof(sig));sig[0]=0x5a;
  for(i=0;i<sizeof(payload);i++)payload[i]=(uint8_t)(i*17u);
  vector(x,v1);x.opcode=0;x.sensor_id=65535;x.op=2;x.threshold=-32768;x.action_id=1;vector(x,v2);x.opcode=63;x.sensor_id=32768;x.op=5;x.threshold=32767;x.action_id=65535;vector(x,v3);
