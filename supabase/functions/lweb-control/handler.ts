@@ -1,14 +1,16 @@
 export function handleLwebControl(req: Request, allowedOrigins: string[] = []): Response {
   const origin = req.headers.get("origin");
-  const allowed = origin ? allowedOrigins.includes(origin) : false;
-  const cors = origin && allowed ? {
-    "Access-Control-Allow-Origin": origin,
-    "Vary": "Origin",
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-  } : {};
+  const cors: Record<string, string> = {};
+  if (origin && allowedOrigins.includes(origin)) {
+    cors["Access-Control-Allow-Origin"] = origin;
+    cors["Vary"] = "Origin";
+    cors["Access-Control-Allow-Headers"] = "authorization, apikey, content-type";
+    cors["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+  }
 
-  if (origin && !allowed) return Response.json({ error: "origin_not_allowed" }, { status: 403 });
+  if (origin && !allowedOrigins.includes(origin)) {
+    return Response.json({ error: "origin_not_allowed" }, { status: 403 });
+  }
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: cors });
   }
