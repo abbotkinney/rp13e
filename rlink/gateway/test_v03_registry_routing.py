@@ -1,6 +1,7 @@
 import hashlib,json,os,tempfile,threading,time,unittest,urllib.request,urllib.error
 from http.server import ThreadingHTTPServer
-import collector_v03 as v03\nfrom adapter_contract import validate_manifest
+import collector_v03 as v03
+from adapter_contract import validate_manifest
 import collector
 class V03Tests(unittest.TestCase):
  @classmethod
