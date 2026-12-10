@@ -78,3 +78,77 @@ The optional Reticulum native adapter is now executable code, not just a trait. 
 6. Set the gateway agent's RLINK_NATIVE_ADAPTER_URL to http://127.0.0.1:8790 and its native adapter token to the same local token.
 
 The adapter requires an existing shared Reticulum instance and uses RNS path lookup, identity recall, encrypted SINGLE destinations, Links, Packets and PacketReceipt delivery callbacks. It also forwards inbound link packets plus available packet RSSI/SNR into the collector. It does not instantiate a second RNode driver or MAC. Its route key is a logical Reticulum destination path, not a claim about the physical next-hop radio. It maps one configured Reticulum application/aspect to the gateway's channel ID and rejects other channel IDs. Its encrypted packet payload cap is 383 bytes; larger messages must use a higher-level chunk/blob service.
+
+
+# Universal Adapter Interface v0.3
+
+The normative contract is in `rlink/gateway/adapter_contract.py` and
+`docs/RLINK-UNIVERSAL-ADAPTER-0.3.md`. Every adapter registers a manifest
+with the operator-authenticated `POST /api/v1/adapters/register` endpoint.
+Registration is per gateway, stable by adapter_id, revocable, and records a
+SHA-256 digest of the canonical manifest. If gateway inventory includes an
+adapter_id, ingest is rejected unless that adapter is active and bound to the
+same gateway and transport.
+
+A manifest must explicitly declare `mac_owned_by_gateway=true` and
+`native_reliability_owned_by_gateway=true`. The normalized event envelope
+includes event_id, node_id, channel_id, direction, observed_at, payload_bytes
+and delivery_state. Receipts distinguish custody from delivered.
+
+## Meshtastic host process
+
+Install the optional `meshtastic` Python package on the gateway host. Set
+`RLINK_NATIVE_DRIVER=meshtastic`, `RLINK_TRANSPORT=meshtastic`, and either
+`RLINK_MESHTASTIC_PORT` or `RLINK_MESHTASTIC_HOST`. Set a 24+ character
+`RLINK_NATIVE_ADAPTER_TOKEN`. Run
+`python rlink/gateway/native_host_gateway.py`. The process uses the
+Meshtastic Python client's native SerialInterface/TCPInterface and sendText;
+the firmware remains MAC owner. RX payload previews default to redacted;
+set `RLINK_MESHTASTIC_PRIVACY_CLASS=community` only when the channel's
+participants have consented to display message text in the room.
+
+## MeshCore host process
+
+Run the MeshCore Companion/native stack on the gateway host and expose its
+local authenticated bridge contract: `GET /api/v1/state` returns contacts,
+channels, optional normalized events and observations; `POST
+/api/v1/channel/send` accepts channel_id, text, message_id and idempotency_key.
+Set `RLINK_NATIVE_DRIVER=meshcore`, `RLINK_TRANSPORT=meshcore`,
+`RLINK_MESHCORE_BRIDGE_URL`, `RLINK_MESHCORE_BRIDGE_TOKEN`, and the local
+adapter token, then run the same host service. This path is channel-datagram
+only; it does not claim per-peer unicast. The Companion bridge must call the
+native MeshCore stack and must not implement a second MAC.
+
+## KISS/AX.25
+
+`kiss_ax25_gateway.py` implements KISS escaping and AX.25 UI/no-layer-3
+frames. RX accepts printable plaintext only. TX is disabled by default and
+requires an explicit station callsign, allowlisted destination, a local
+operator TX enable and local native adapter authorization. Ham traffic is
+never routed to/from another transport or another KISS gateway; encrypted
+payloads and automatic cross-transport forwarding are rejected. The KISS TNC
+owns channel access and AX.25 link behavior. Operator must independently
+configure callsign, identification, permitted frequencies/power and all
+applicable amateur-radio rules.
+
+## Registration
+
+The operator uses the room token to POST a JSON body containing the manifest
+to `/api/v1/adapters/register`. The returned manifest_sha256 is the stable
+registration fingerprint. `GET /api/v1/adapters` lists registrations;
+`POST /api/v1/adapters/{adapter_id}/revoke` revokes one. Registration does
+not enable TX or public access. Gateway-specific send_enabled, channel and
+node permissions still gate delivery.
+
+## Routing and intelligence
+
+The v0.3 collector chooses among gateways that advertise the destination node,
+matching channel, and send permission. It ranks recent delivery observations
+using smoothed success rate, latency, hop count and freshness; absent history
+gets a neutral prior and a small local-gateway preference. The chosen gateway
+receives the expiring outbox item. Cross-transport routing is off by default
+(`RLINK_ALLOW_CROSS_TRANSPORT=1` is an explicit operator override); KISS/AX.25
+is excluded from cross-gateway and cross-transport relay. Route decisions are
+auditable at `GET /api/v1/routes/decisions`; aggregate traffic intelligence is
+at `GET /api/v1/traffic/intelligence`. RSSI/SNR and traffic density are
+observations, not channel-clear or transmit authorization.
