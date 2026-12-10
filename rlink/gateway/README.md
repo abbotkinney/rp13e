@@ -152,3 +152,18 @@ is excluded from cross-gateway and cross-transport relay. Route decisions are
 auditable at `GET /api/v1/routes/decisions`; aggregate traffic intelligence is
 at `GET /api/v1/traffic/intelligence`. RSSI/SNR and traffic density are
 observations, not channel-clear or transmit authorization.
+
+
+## Adapter registration CLI
+
+Create a manifest JSON file on the gateway host using the fields in
+`docs/RLINK-UNIVERSAL-ADAPTER-0.3.md`. Then set `RLINK_ROOM_TOKEN` locally
+and run:
+
+```sh
+python rlink/gateway/register_adapter.py ./my-gateway-manifest.json
+```
+
+The token is read from the local environment and is never written to the
+manifest. The collector returns the canonical manifest digest. Revoke with
+`POST /api/v1/adapters/{adapter_id}/revoke` using the same operator credential.
