@@ -1,0 +1,2 @@
+[functions.lweb-control]
+verify_jwt = true
