@@ -14,8 +14,8 @@ pub enum AdapterSendError { NotReady,TooLarge,InvalidDestination,Unsupported,Sta
 
 pub struct MeshtasticBleAdapter { link:NodeLink,channel_label:String,interface_id:u32 }
 impl MeshtasticBleAdapter {
- pub fn new(interface_id:u32,portnum:u32,channel:u32,hop_limit:u8,want_ack:bool,config_id:u32,id_seed:u32,channel_label:String)->Self{
-  Self{link:NodeLink::new(Config{portnum,channel,hop_limit,want_ack,config_id},id_seed),channel_label,interface_id}
+ pub fn new(interface_id:u32,config:Config,id_seed:u32,channel_label:String)->Self{
+  Self{link:NodeLink::new(config,id_seed),channel_label,interface_id}
  }
  pub fn connected(&mut self){self.link.connected()}
  pub fn mtu_set(&mut self){self.link.mtu_set()}
@@ -86,7 +86,7 @@ impl MeshCoreBleAdapter {
 #[cfg(test)]mod boundary_tests{
  use super::*;
  #[test]fn meshtastic_implements_common_boundary_and_firmware_mac_owner(){
-  let mut a=MeshtasticBleAdapter::new(4,300,0,3,false,77,1000,"primary".into());
+  let mut a=MeshtasticBleAdapter::new(4,Config{portnum:300,channel:0,hop_limit:3,want_ack:false,config_id:77},1000,"primary".into());
   a.connected();let _=a.next_action();a.mtu_set();let _=a.next_action();let _=a.next_action();a.from_radio(&[0x38,77]);
   assert_eq!(a.send("@channel","primary",b"hello").unwrap(),"meshtastic-packet-1000");
   assert_eq!(a.capabilities().channel_access_authority,"meshtastic-firmware");
