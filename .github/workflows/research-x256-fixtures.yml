@@ -27,6 +27,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_semantic_registry.py" -v
       - name: Test independent RP-13E receiver process
         run: python -m unittest discover -s tests -p "test_independent_receiver.py" -v
+      - name: Test semantic capability adapter to RPRL and RPFS
+        run: python -m unittest discover -s tests -p "test_semantic_policy_adapter.py" -v
       - name: Test Python SipHash-2-4 reference vectors
         run: python -m unittest discover -s tests -p "test_siphash24.py" -v
       - name: Test JavaScript SipHash-2-4 reference vectors
