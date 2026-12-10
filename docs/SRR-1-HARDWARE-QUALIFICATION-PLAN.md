@@ -13,6 +13,8 @@
 | H8 | Trust anchor | authenticate and provision public key; test rotation and anti-rollback | not implemented; no production key installed |
 | H9 | Long-run | repeated updates, wear accounting, brownout and reboot loops | not run |
 
+See [ESP32-S3 trust-anchor and anti-rollback plan](SRR-1-ESP32-TRUST-ANCHOR-AND-ANTI-ROLLBACK.md) before enabling any manifest installation or irreversible security setting.
+
 ## Required hardware record
 
 Record exact board/module, chip variant and revision, flash size/mode/partition table, firmware commit, ESP-IDF and compiler versions, optimization and sdkconfig hash, CPU frequency, heap/stack measurements, benchmark duration, serial log, interruption point, boot slot, digest/sequence and verifier/key fingerprints.
