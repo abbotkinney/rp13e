@@ -1,7 +1,7 @@
 import unittest
 from rp13e_telemetry import MetricDefinition, encode_inner, QUALITY_VALID
 from rp13e_x256 import PeerSecurity, make_tag, X256Error
-from rp13e_independent_receiver import decode_bundle
+from scripts.rp13e_independent_receiver import decode_bundle
 
 PSK=bytes.fromhex("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
 
