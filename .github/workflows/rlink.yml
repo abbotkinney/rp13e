@@ -34,3 +34,16 @@ jobs:
         run: python3 -m unittest discover -s rlink/gateway -p 'test_*.py'
       - name: Check C99 headers
         run: gcc -std=c99 -Wall -Wextra -Werror -Irlink/include -fsyntax-only rlink/tools/header_smoke.c
+      - name: Build and smoke-test collector container
+        run: |
+          docker build -f rlink/gateway/Dockerfile -t rlink-gateway:ci .
+          mkdir -p "$RUNNER_TEMP/rlink-data"
+          docker run -d --name rlink-ci -p 127.0.0.1:18787:8787 -e RLINK_GATEWAY_TOKEN_SHA256='{}' -e RLINK_ROOM_TOKEN_SHA256='ci-placeholder-digest' -v "$RUNNER_TEMP/rlink-data:/data" rlink-gateway:ci
+          trap 'docker rm -f rlink-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18787/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18787/health
+          curl -fsS http://127.0.0.1:18787/ | grep -q 'VENICE LoRa ROOM'
+          curl -fsS http://127.0.0.1:18787/api/v1/snapshot | grep -q 'traffic_1m'
