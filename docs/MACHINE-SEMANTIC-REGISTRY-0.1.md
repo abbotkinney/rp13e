@@ -1,0 +1,48 @@
+# RP-13E Machine Semantic Registry v0.1 (Experimental)
+
+## Purpose
+
+Provide a local, deterministic semantic layer between MCP machine interviews, machine classes, RPRL/RPFS policy/state tables, and RP-13E transport. The registry stores typed subject-predicate-object facts and builds three covering indexes: SPO, POS, and OSP.
+
+This is an experimental registry profile, not a complete RDF implementation, not a SPARQL engine, and not a ratified RP13/RP13E wire extension.
+
+## Model
+
+- Entity: stable machine, service, tool, metric, capability, class, or evidence identifier.
+- Triple: subject, predicate, object, with a graph identifier for provenance grouping.
+- Dictionary: deterministic term-to-integer mapping derived from sorted terms.
+- Indexes: SPO, POS, and OSP sorted permutations over the same canonical triples.
+- Machine class: typed category such as monitoring-agent or telemetry-provider.
+- Capability evidence: advertised, invoked, verified, blocked, or failed.
+
+The three-index cover supports all eight basic triple patterns. SPO serves subject-bound patterns, POS serves predicate/object-bound patterns, and OSP serves object-bound patterns. The implementation filters residual bound terms to guarantee correct results.
+
+A three-index cover is a space-conscious lookup strategy. Six permutations may be useful for join ordering and more complex query workloads.
+
+## Trust and qualification rules
+
+1. MCP tool discovery establishes advertised, not verified, capability.
+2. A recorded read-only tool call establishes invoked.
+3. Verified requires explicit evidence references and successful end-to-end receiver reconstruction.
+4. Unknown or state-changing MCP tools are not invoked by this qualification layer.
+5. Capability facts are descriptive evidence. RPRL remains the authorization gate; RPFS remains the event/state-transition gate.
+6. Evidence identifiers in v0.1 are report-local references, not signed attestations. Production requires issuer identity, timestamps, signatures, expiry, revocation, and trust policy.
+
+## Netdata MCP reference interview
+
+The live lab ingests the actual Netdata MCP tool list and metric observations, then builds facts for a local Netdata monitoring agent, its MCP service and tools, its machine classes, observed metrics, and the invocation and transport status of query_metrics.
+
+The test exercises forward lookup (tools advertised by a service), reverse lookup (providers of a metric), and all eight triple patterns. It uses the RP-13E receiver report as evidence. The registry is a local semantic representation; it is not itself transmitted as a full graph in the 19-byte envelope.
+
+## Compatibility boundaries
+
+- No changes to RP13's 13-byte frame or RP13E x256's 19-byte envelope.
+- No changes to existing opcode meanings, including 0x22 and 0x23.
+- No automatic policy grants from discovered or verified capabilities.
+- No changes to Venice Oracle.
+- Dictionary distribution, multi-node replication, conflict resolution, signatures, persistence, and graph delta transport remain future work.
+
+## Run tests
+
+    python -m unittest discover -s tests -p 'test_semantic_registry.py' -v
+    python scripts/netdata_semantic_qualification.py --input /tmp/netdata-mcp-observations.json --receiver-report /tmp/rp13e-live-report.json --output /tmp/netdata-semantic-interview.json
