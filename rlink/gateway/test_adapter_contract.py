@@ -14,6 +14,9 @@ class AdapterContractTests(unittest.TestCase):
   self.assertEqual(validate_manifest(m)["transport"],"ham-kiss")
   m["automatic_cross_transport_forwarding"]=True
   with self.assertRaises(ContractError):validate_manifest(m)
+ def test_meshcore_native_contact_unicast_is_a_valid_capability(self):
+  m=self.base();m.update({"transport":"meshcore","native_stack":"meshcore_py"})
+  self.assertIn("unicast",validate_manifest(m)["capabilities"])
  def test_normalized_event_attaches_gateway_identity(self):
   m=validate_manifest(self.base());e=normalized_event({"event_id":"e1","node_id":"n1","channel_id":"c1","direction":"rx","observed_at":"2026-12-10T10:00:00Z","payload_bytes":4,"delivery_state":"observed"},m)
   self.assertEqual(e["gateway_id"],"gw-1");self.assertEqual(e["transport"],"meshtastic")
