@@ -10,6 +10,7 @@ pub mod compression;
 pub mod learning;
 pub mod spectrum;
 pub mod venice;
+pub mod venice_adapter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RouteMetrics {
