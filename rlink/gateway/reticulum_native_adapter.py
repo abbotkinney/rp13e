@@ -49,8 +49,10 @@ class ReticulumAdapter:
         with self.lock:self.links[destination_hash]=(link,closed)
         return link
     def send(self,destination_hash,payload,message_id=None):
-        if not message_id:return self._send_transport(destination_hash,payload,None)
+        if not message_id:raise ValueError("message_id is required for durable Reticulum send idempotency")
         if not isinstance(message_id,str) or not message_id or len(message_id)>128:raise ValueError("message_id must be 1..128 characters")
+        if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
+        if not isinstance(payload,bytes) or not payload or len(payload)>self.max_payload:raise ValueError("Reticulum encrypted packet payload exceeds the runtime encrypted MDU")
         payload_hash=hashlib.sha256(destination_hash.encode()+b"\\0"+payload).hexdigest()
         with sqlite3.connect(self.state_path,timeout=10) as state:
             state.execute("BEGIN IMMEDIATE")
