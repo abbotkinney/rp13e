@@ -64,13 +64,13 @@ class ReticulumAdapterTests(unittest.TestCase):
     def test_allowlisted_destination_sends_through_shared_instance_link(self):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
             a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"])
-            result=a.send("0123456789abcdef0123456789abcdef",b"hello")
+            result=a.send("0123456789abcdef0123456789abcdef",b"hello","send-hello")
             self.assertEqual(result["status"],"delivered")
             self.assertEqual(result["route_observation"]["transport"],"reticulum-rnode")
     def test_unlisted_destination_is_rejected_before_path_lookup(self):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
             a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"])
-            with self.assertRaises(PermissionError): a.send("ffffffffffffffffffffffffffffffff",b"hello")
+            with self.assertRaises(PermissionError): a.send("ffffffffffffffffffffffffffffffff",b"hello","send-unlisted")
     def test_custody_is_followed_by_final_delivery_receipt(self):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
             FakePacket.next_status=FakeReceipt.SENT
@@ -95,5 +95,5 @@ class ReticulumAdapterTests(unittest.TestCase):
     def test_payload_is_bounded_to_reticulum_encrypted_mdu(self):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
             a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"])
-            with self.assertRaises(ValueError): a.send("0123456789abcdef0123456789abcdef",b"x"*384)
+            with self.assertRaises(ValueError): a.send("0123456789abcdef0123456789abcdef",b"x"*384,"send-too-large")
 if __name__=="__main__": unittest.main()
