@@ -24,6 +24,6 @@ The initial branch includes:
 - C contracts for transport, routing records, spectrum snapshots, compression and gateway requests;
 - JSON registries for transports, channel-access ownership, adapter capabilities, route policy, gateway services, Chirp mappings, compression profiles and spectrum policy;
 - a Rust core for deterministic route selection, adapter ownership validation, MTU/dictionary-aware encoding choice and LoRa airtime estimation/budgeting;
-- copied source references from Chirp Bridge and Venice Bridge, plus a static control-deck UI.
+- a copied Chirp Bridge reference snapshot and a static control-deck UI. Venice Bridge is explicitly deferred and is not a runtime or build dependency.
 
 The radio policy is receive-only by default. Live transport adapters, RF sensing, regulatory-profile provisioning and end-to-end protocol conformance remain future work.
