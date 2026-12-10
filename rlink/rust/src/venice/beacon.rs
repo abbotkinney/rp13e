@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn a_4_byte_frame_that_is_not_an_ack_is_refused() {
         let mut a = encode_ack(Code::None, 1).unwrap();
-        a[0] = a[0] & !0x38; // kind Sos
+        a[0] &= !0x38; // kind Sos
         assert_eq!(decode(&a, &O), Err(BeaconError::BadKind));
     }
 
