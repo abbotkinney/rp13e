@@ -1,0 +1,25 @@
+name: RP13E Machine Runtime
+
+on:
+  pull_request:
+    paths:
+      - "machine_runtime.py"
+      - "rp13e_two_machine.py"
+      - "rp13e_x256.py"
+      - "rp13e_telemetry.py"
+      - "config/**"
+      - "tests/test_machine_runtime_socket.py"
+      - ".github/workflows/machine-runtime.yml"
+  workflow_dispatch:
+
+jobs:
+  socket-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start two-node TCP runtime integration
+        run: python -m unittest tests.test_machine_runtime_socket -v
