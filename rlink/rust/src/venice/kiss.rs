@@ -215,7 +215,7 @@ pub enum Aprs {
 /// Build the info field of an APRS message: `:ADDRESSEE :text{id`.
 pub fn aprs_message(to: &str, text: &str, id: Option<&str>) -> Result<Vec<u8>, KissError> {
     let to = Addr::parse_station(to)?.text();
-    if text.len() > MAX_APRS_TEXT || text.bytes().any(|b| matches!(b, b'|' | b'~' | b'{' | b'\r' | b'\n') || b > 126 || b < 32) {
+    if text.len() > MAX_APRS_TEXT || text.bytes().any(|b| matches!(b, b'|' | b'~' | b'{' | b'\r' | b'\n') || !(32..=126).contains(&b)) {
         return Err(KissError::TooLong);
     }
     let mut s = format!(":{:<9}:{}", to, text);
