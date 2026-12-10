@@ -55,3 +55,16 @@ The native adapter must:
 - post later final receipts to the callback URL when the first response was only custody.
 
 The agent intentionally leaves transient native-adapter errors queued for retry. The native endpoint is a required deployment-specific host bridge; the worker does not emulate Bluetooth or transmit RF itself.
+
+## Reticulum/RNode runtime adapter
+
+The optional Reticulum native adapter is now executable code, not just a trait. On a gateway that already runs a Reticulum shared instance with its RNode interface configured:
+
+1. Install the optional package: pip install -r rlink/gateway/requirements-reticulum.txt.
+2. Set RETICULUM_CONFIG_DIR if the shared instance uses a non-default config directory.
+3. Set RLINK_RETICULUM_DESTINATIONS to a JSON array of explicitly authorized 32-character destination hashes.
+4. Set RLINK_NATIVE_ADAPTER_TOKEN to a long random local token.
+5. Run python rlink/gateway/reticulum_native_adapter.py. It binds to 127.0.0.1:8790 by default.
+6. Set the gateway agent's RLINK_NATIVE_ADAPTER_URL to http://127.0.0.1:8790 and its native adapter token to the same local token.
+
+The adapter requires an existing shared Reticulum instance and uses RNS identity recall, path lookup, encrypted SINGLE destinations, Links, Packets and PacketReceipt delivery callbacks. It does not instantiate a second RNode driver or MAC. It maps one configured Reticulum application/aspect to the gateway's channel ID and rejects other channel IDs. Its encrypted packet payload cap is 383 bytes; larger messages must use a higher-level chunk/blob service.
