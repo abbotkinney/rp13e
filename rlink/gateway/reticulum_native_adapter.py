@@ -1,7 +1,7 @@
 """Reticulum/RNode runtime adapter using an existing local Reticulum shared instance.
 Requires the RNS Python package and a configured rnsd/Reticulum shared instance.
 """
-import json, os, re, threading, time
+import hmac, json, os, re, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HASH=re.compile(r"^[0-9a-fA-F]{32}$")
@@ -15,7 +15,7 @@ class ReticulumAdapter:
         if not self.allowlist:raise ValueError("RLINK_RETICULUM_DESTINATIONS must contain explicitly authorized destination hashes")
         for h in self.allowlist:
             if not HASH.fullmatch(h):raise ValueError("Reticulum destination hashes must be 32 hexadecimal characters")
-        self.app_name=app_name;self.aspects=tuple(aspects);self.link_timeout=link_timeout;self.receipt_timeout=receipt_timeout
+        self.app_name=app_name;self.aspects=tuple(aspects);self.channel_id=".".join((app_name,*self.aspects));self.link_timeout=link_timeout;self.receipt_timeout=receipt_timeout
         self.links={};self.lock=threading.RLock();self.inbound=[]
     def _open_link(self,destination_hash):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
@@ -30,7 +30,9 @@ class ReticulumAdapter:
         destination=self.RNS.Destination(identity,self.RNS.Destination.OUT,self.RNS.Destination.SINGLE,self.app_name,*self.aspects)
         established=threading.Event();closed=threading.Event()
         def on_established(link):
-            link.set_packet_callback(lambda data,packet:self.inbound.append({"source_id":destination_hash,"payload":bytes(data),"received_at":time.time()}))
+            def received(data,packet):
+                with self.lock:self.inbound.append({"source_id":destination_hash,"payload":bytes(data),"received_at":time.time()})
+            link.set_packet_callback(received)
             established.set()
         def on_closed(link):closed.set()
         link=self.RNS.Link(destination,established_callback=on_established,closed_callback=on_closed)
@@ -51,6 +53,7 @@ class ReticulumAdapter:
         receipt.set_delivery_callback(lambda r:completed.set())
         receipt.set_timeout_callback(lambda r:completed.set())
         receipt.set_timeout(self.receipt_timeout)
+        if receipt.get_status() in (self.RNS.PacketReceipt.DELIVERED,self.RNS.PacketReceipt.FAILED,self.RNS.PacketReceipt.CULLED):completed.set()
         completed.wait(self.receipt_timeout+1)
         status=receipt.get_status()
         if status==self.RNS.PacketReceipt.DELIVERED:state="delivered"
@@ -77,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path!="/api/v1/send":return self.reply(404,{"error":"not found"})
         supplied=self.headers.get("Authorization","")
-        if not self.token or supplied!="Bearer "+self.token:return self.reply(401,{"error":"native adapter token required"})
+        if not self.token or not hmac.compare_digest(supplied,"Bearer "+self.token):return self.reply(401,{"error":"native adapter token required"})
         try:
             n=int(self.headers.get("Content-Length","0"))
             if n<1 or n>8192:return self.reply(413,{"error":"request too large"})
@@ -85,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
             dest=str(data.get("destination_id",""))
             expires=float(data.get("expires_at",0))
             if expires and expires<time.time():return self.reply(410,{"error":"message expired"})
-            if data.get("channel_id") in (None,""):return self.reply(400,{"error":"channel_id required"})
+            if data.get("channel_id")!=self.adapter.channel_id:return self.reply(403,{"error":"channel_id is not mapped to this Reticulum destination aspect"})
             result=self.adapter.send(dest,str(data.get("payload","")).encode("utf-8"))
             return self.reply(200,result)
         except PermissionError as e:return self.reply(403,{"error":str(e)})
