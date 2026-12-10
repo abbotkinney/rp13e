@@ -2,7 +2,7 @@
 
 | Gate | Procedure | Pass condition | Current status |
 |---|---|---|---|
-| H0 | ESP-IDF compile for ESP32-S3 | clean CI build | CI run pending; see Actions |
+| H0 | ESP-IDF compile for ESP32-S3 | clean CI build | passed on commit 13efedf65be69a0510eed50e2dd61eec7276dd3b; requalification of later aligned-storage changes pending |
 | H1 | Codec golden vector | exact 8 bytes and successful decode | implemented in firmware and host tests |
 | H2 | Heap | record free/minimum heap before and after loop | telemetry in firmware; physical run pending |
 | H3 | Stack | record FreeRTOS high-water mark | telemetry in firmware; physical run pending |
