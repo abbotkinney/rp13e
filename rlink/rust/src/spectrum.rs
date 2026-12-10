@@ -47,7 +47,7 @@ impl LoRaAirtimeConfig {
         let blocks = if numerator <= 0 {
             0u64
         } else {
-            ((numerator + denominator - 1) / denominator) as u64
+            (numerator as u64).div_ceil(denominator as u64)
         };
         let payload_symbols = 8u64 + blocks * self.coding_rate_denominator as u64;
         // Four quarter-symbols per full symbol plus the 4.25-symbol preamble tail.
@@ -210,7 +210,7 @@ mod tests {
     fn emergency_can_borrow_but_chat_cannot() {
         let mut g = AirtimeGovernor::new(10_000, [300, 100, 100, 500], 600_000, 0, None).unwrap();
         assert!(!g.reserve(0, TrafficClass::Chat, 1_000_000));
-        assert!(g.reserve(0, TrafficClass::Emergency, 1_000_000));
+        assert!(g.reserve(0, TrafficClass::Emergency, 2_000_000));
     }
 
     #[test]
