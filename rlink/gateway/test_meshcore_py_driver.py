@@ -22,7 +22,7 @@ class FakeMeshCore:
 
 class MeshCoreDriverTests(unittest.TestCase):
  def setUp(self):
-  self.client=FakeMeshCore();self.driver=MeshCorePyDriver(client=self.client,event_type=FakeEventType)
+  self.client=FakeMeshCore();self.driver=MeshCorePyDriver(client=self.client,event_type=FakeEventType);self.driver.snapshot()
  def tearDown(self):self.driver.close()
  def test_native_contact_channel_inventory(self):
   state=self.driver.snapshot()
