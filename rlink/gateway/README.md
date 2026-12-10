@@ -1,0 +1,28 @@
+# R-LINK local gateway room
+
+This is a no-signup, no-paid-service local deployment. It uses Python's standard library and SQLite. The static room page is served by the collector at http://127.0.0.1:8787/ and reads /api/v1/snapshot plus /api/v1/events.
+
+## Run with Docker
+From the repository root:
+
+1. Create a room token and one token per gateway. Keep the plaintext tokens on your own devices only.
+2. Store SHA-256 digests in environment variables. Example digest generation: python3 -c 'import hashlib; print(hashlib.sha256(b"replace-with-a-long-random-token").hexdigest())'
+3. Set RLINK_GATEWAY_TOKEN_SHA256 to a JSON object mapping gateway IDs to token digests, e.g. {"venice-meshcore-gw":"<sha256>"}.
+4. Set RLINK_ROOM_TOKEN_SHA256 to the room token digest.
+5. Run docker compose -f rlink/gateway/docker-compose.yml up --build -d.
+
+The compose file publishes only 127.0.0.1:8787. To expose it to gateway devices, bind a reverse proxy to a WireGuard interface address and require TLS plus gateway-scoped authentication. Do not publish this port to the public internet. Never put WireGuard private keys or gateway tokens in the browser or repository.
+
+## Gateway event payload
+POST /api/v1/gateways/{gateway_id}/events with a gateway bearer token and JSON containing gateway metadata, nodes, channels, events and optional hardware observations. Traffic counters are deduplicated by event_id. Private/redacted payload previews are removed.
+
+## Sending
+The room token is entered into the page and held in memory only. POST /api/v1/messages creates an expiring outbox item. The gateway agent must poll GET /api/v1/gateways/{gateway_id}/outbox, re-authorize the destination and channel, and call its native stack. It then POSTs a receipt. The collector does not directly open BLE, KISS, RNode or radio hardware.
+
+## Protocol constraints
+- Meshtastic: Venice Bridge NodeLink wrapper supports configured-channel broadcast and node-number unicast. BLE platform code must execute NodeLink actions in order. Firmware remains MAC owner.
+- MeshCore: current Venice companion state machine sends channel datagrams (flooded). The UI must not advertise per-node unicast unless a later native API capability explicitly supplies it.
+- Reticulum/RNode: adapter contract expects a Reticulum shared-instance client and allowlisted destination hashes. Reticulum owns RNode and link reliability.
+- Ham/KISS: callsign-gated plaintext path only; identification timing requires local operator/rule validation. Ham and private encrypted domains are never bridged.
+- WireGuard: authorized gateway-to-gateway overlay and locality metadata; it is not a radio interface.
+- Spectrum Intelligence only aggregates actual gateway observations. RSSI/SNR do not certify an idle channel or authorize transmit.
