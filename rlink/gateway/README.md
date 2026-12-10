@@ -64,7 +64,7 @@ The native adapter must:
 - return custody only when the native stack has accepted responsibility, and delivered only with an end-to-end delivery observation;
 - post later final receipts to the callback URL when the first response was only custody.
 
-The agent intentionally leaves transient native-adapter errors queued for retry. The native endpoint is a required deployment-specific host bridge; the worker does not emulate Bluetooth or transmit RF itself.
+The agent reads `RLINK_GATEWAY_META` (JSON) locally, adds the stable gateway_id, and periodically posts native node/channel inventory plus normalized events to the collector. Set `RLINK_REPORT_INTERVAL` (default 15 seconds). The adapter_id in metadata must already be registered if supplied. The agent intentionally leaves transient native-adapter errors queued for retry. The native endpoint is a required deployment-specific host bridge; the worker does not emulate Bluetooth or transmit RF itself.
 
 ## Reticulum/RNode runtime adapter
 
@@ -97,7 +97,7 @@ and delivery_state. Receipts distinguish custody from delivered.
 
 ## Meshtastic host process
 
-Install the optional `meshtastic` Python package on the gateway host. Set
+Install the optional client with `python -m pip install meshtastic` on the gateway host. Set
 `RLINK_NATIVE_DRIVER=meshtastic`, `RLINK_TRANSPORT=meshtastic`, and either
 `RLINK_MESHTASTIC_PORT` or `RLINK_MESHTASTIC_HOST`. Set a 24+ character
 `RLINK_NATIVE_ADAPTER_TOKEN`. Run
@@ -167,3 +167,21 @@ python rlink/gateway/register_adapter.py ./my-gateway-manifest.json
 The token is read from the local environment and is never written to the
 manifest. The collector returns the canonical manifest digest. Revoke with
 `POST /api/v1/adapters/{adapter_id}/revoke` using the same operator credential.
+
+
+## KISS/AX.25 host service
+
+Connect the TNC's KISS TCP endpoint to the gateway host. Set
+`RLINK_HAM_CALLSIGN`, `RLINK_KISS_HOST`, `RLINK_KISS_PORT`,
+`RLINK_HAM_DEST_ALLOWLIST`, `RLINK_NATIVE_ADAPTER_TOKEN` and the gateway
+agent variables. Run `python rlink/gateway/kiss_ax25_host.py`. Receive-only
+is the default. To enable local TX, an operator must deliberately set
+`RLINK_HAM_TX_ENABLED=1` and provide a 24+ character
+`RLINK_HAM_OPERATOR_TX_TOKEN`; the adapter still restricts destinations to
+the callsign allowlist and accepts printable plaintext only. Set
+`RLINK_GATEWAY_META` with `transport:"ham-kiss"`,
+`send_enabled:true`, `operator_tx_gate:true`, `encrypted_payloads:false`,
+and `automatic_cross_transport_forwarding:false` only when that local
+operator authorization is in place. Do not route ham traffic to another
+gateway or transport. Verify all station identification and operating
+requirements independently before any transmission.
