@@ -40,3 +40,18 @@ This is a software-host integration step, not a request for you to perform hardw
 ## Chirp Bridge blob connector
 
 The Python ChirpBridgeClient calls the existing Chirp daemon's authenticated GET/PUT blob endpoints and posts normalized events to R-LINK. Configure CHIRP_BLOB_API, CHIRP_DEVICE_TOKEN, RLINK_COLLECTOR_URL, RLINK_GATEWAY_ID, RLINK_GATEWAY_TOKEN and RLINK_GATEWAY_META. The metadata must explicitly declare the native transport and any send permissions. Blob IDs must be the existing daemon's 16-character hexadecimal IDs; no new blob hash format is invented here.
+
+## Native gateway agent
+
+Run rlink/gateway/gateway_agent.py on the gateway host where the native adapter service is reachable. Configure RLINK_COLLECTOR_URL, RLINK_GATEWAY_ID, RLINK_GATEWAY_TOKEN, RLINK_NATIVE_ADAPTER_URL and RLINK_NATIVE_ADAPTER_TOKEN. It polls the expiring outbox and forwards each command to POST /api/v1/send on the local native adapter.
+
+The native adapter must:
+- treat message_id as an idempotency key;
+- re-check destination, channel, TTL, authorization and transport capability;
+- map @channel to the existing Meshtastic broadcast or MeshCore channel-datagram method only;
+- map a real Meshtastic node number or Reticulum destination hash to the corresponding unicast method;
+- never implement a second LoRa MAC;
+- return custody only when the native stack has accepted responsibility, and delivered only with an end-to-end delivery observation;
+- post later final receipts to the callback URL when the first response was only custody.
+
+The agent intentionally leaves transient native-adapter errors queued for retry. The native endpoint is a required deployment-specific host bridge; the worker does not emulate Bluetooth or transmit RF itself.
