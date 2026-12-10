@@ -6,7 +6,7 @@ class V03Tests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.tmp=tempfile.TemporaryDirectory();os.environ["RLINK_DB_PATH"]=str(cls.tmp.name+"/v03.sqlite");collector.DB=os.environ["RLINK_DB_PATH"]
-  os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"ga").hexdigest(),"gw-b":hashlib.sha256(b"gb").hexdigest(),"gw-relay":hashlib.sha256(b"gr").hexdigest()})
+  os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"ga").hexdigest(),"gw-b":hashlib.sha256(b"gb").hexdigest(),"gw-relay":hashlib.sha256(b"gr").hexdigest(),"ham-a":hashlib.sha256(b"ha").hexdigest(),"ham-b":hashlib.sha256(b"hb").hexdigest()})
   os.environ["RLINK_ROOM_TOKEN_SHA256"]=hashlib.sha256(b"room").hexdigest()
   cls.server=ThreadingHTTPServer(("127.0.0.1",0),collector.Handler);threading.Thread(target=cls.server.serve_forever,daemon=True).start();cls.base="http://127.0.0.1:%d"%cls.server.server_address[1]
  @classmethod
@@ -50,6 +50,13 @@ class V03Tests(unittest.TestCase):
   self.assertEqual(queued["selected_gateway"],"gw-relay")
   _,out=self.req("/api/v1/gateways/gw-relay/outbox",token="gr")
   self.assertEqual(out["messages"][0]["destination_id"],"far-node")
+ def test_kiss_is_not_cross_gateway_routed(self):
+  for gid,token,node in [("ham-a","ha","ham-src"),("ham-b","hb","ham-dest")]:
+   body={"gateway":{"gateway_id":gid,"transport":"ham-kiss","authorized":True,"send_enabled":True,"operator_tx_gate":True,"encrypted_payloads":False,"automatic_cross_transport_forwarding":False},"nodes":[{"node_id":node,"send_enabled":True}],"channels":[{"channel_id":"ham-kiss-ui","send_enabled":True}],"events":[]}
+   self.req("/api/v1/gateways/"+gid+"/events","POST",body,token)
+  with self.assertRaises(urllib.error.HTTPError) as e:
+   self.req("/api/v1/messages","POST",{"gateway_id":"ham-a","destination_id":"ham-dest","channel_id":"ham-kiss-ui","payload":"plain test","client_nonce":"ham-cross"})
+  self.assertEqual(e.exception.code,404)
  def test_traffic_intelligence_is_observation_only(self):
   _,data=self.req("/api/v1/traffic/intelligence")
   self.assertIn("policy_note",data);self.assertIn("route_candidates",data)
