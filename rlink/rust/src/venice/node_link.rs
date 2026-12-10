@@ -119,7 +119,7 @@ impl NodeLink {
         if matches!(self.state, State::Disconnected | State::WaitMtu) {
             return;
         }
-        let rebooted = self.last_from_num.map_or(false, |last| n < last);
+        let rebooted = self.last_from_num.is_some_and(|last| n < last);
         self.last_from_num = Some(n);
         if rebooted {
             self.begin_config(); // the node restarted: it forgot us
