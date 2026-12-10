@@ -10,7 +10,7 @@
 | 4. Chirp Bridge integration | Source snapshot, message-kind mapping, daemon/UI provenance and adapter plan | Reference copied; runtime adapter pending |
 | 5. Transport adapters | Capability/ownership registry and adapter contracts for Meshtastic, Reticulum/RNode, direct SX126x, Wi-Fi/Ethernet | Contracts committed; live adapters pending |
 | 6. Application gateway | Service registry and common request envelope, content transfer, event, presence and local RPC catalog | Registry/contract committed; handlers pending |
-| 7. Spectrum intelligence | Venice airtime-gate source snapshot, radio capability/policy schema and integration boundary | Architecture and schema committed; sensing/driver integration pending |
+| 7. Spectrum intelligence | Venice airtime-gate source snapshot, radio capability/policy schema, LoRa airtime estimator and direct-radio airtime governor | Foundation committed; real sensing/driver and verified regional profiles pending |
 
 ## Verification truth
 
