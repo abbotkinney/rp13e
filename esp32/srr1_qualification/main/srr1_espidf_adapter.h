@@ -9,6 +9,7 @@ typedef struct {
     const void *slot_partition[2];
     mbedtls_sha256_context sha256;
     int sha256_ready;
+    int crypto_ready;
     uint8_t trusted_ed25519_public_key[32];
     int trusted_ed25519_public_key_set;
 } srr1_espidf_context_t;
