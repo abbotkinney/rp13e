@@ -5,6 +5,9 @@
 //! physical interface is enforced at adapter-registration time.
 
 pub mod adapter;
+pub mod adapters;
+pub mod compression;
+pub mod learning;
 pub mod spectrum;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
