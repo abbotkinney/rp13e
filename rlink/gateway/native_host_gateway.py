@@ -124,6 +124,7 @@ class MeshCorePyDriver:
         return {"nodes":nodes,"channels":channels,"events":events}
     def snapshot(self):return self._run(self._snapshot())
     async def _send(self,destination,channel,payload,message_id):
+        if len(payload.encode("utf-8"))>133:raise ValueError("MeshCore message exceeds 133-byte adapter limit")
         if destination=="@channel":
             if not channel.startswith("meshcore-") or channel=="meshcore-dm":raise PermissionError("select a MeshCore channel")
             idx=int(channel.split("-",1)[1]);result=await self.client.commands.send_chan_msg(idx,payload)
@@ -239,7 +240,7 @@ def serve(driver=None):
     token=os.environ.get("RLINK_NATIVE_ADAPTER_TOKEN","")
     if len(token)<24:raise DriverError("RLINK_NATIVE_ADAPTER_TOKEN must be at least 24 characters")
     server=ThreadingHTTPServer((os.environ.get("RLINK_NATIVE_BIND","127.0.0.1"),int(os.environ.get("RLINK_NATIVE_PORT","8790"))),NativeHandler)
-    server.driver=driver;server.transport=transport;server.token=token;server.max_payload=int(os.environ.get("RLINK_MAX_PAYLOAD_BYTES","180"))
+    server.driver=driver;server.transport=transport;server.token=token;server.max_payload=int(os.environ.get("RLINK_MAX_PAYLOAD_BYTES","133" if transport=="meshcore" else "180"))
     server.journal=SendJournal(os.environ.get("RLINK_NATIVE_JOURNAL_PATH","rlink-native-journal.sqlite3"))
     try:server.serve_forever()
     finally:
