@@ -151,8 +151,14 @@ impl NodeLink {
         self.want_read(); // keep reading until the node returns an empty read
     }
 
-    /// Queues one packet for broadcast on our port. Returns the packet id used.
+    /// Queues one packet for broadcast on our configured channel.
     pub fn send(&mut self, payload: &[u8]) -> Result<u32, SendError> {
+        self.send_to(wire::BROADCAST, payload)
+    }
+
+    /// Queues a packet to a specific Meshtastic node number. The firmware remains
+    /// responsible for LoRa scheduling, link ACKs and retries.
+    pub fn send_to(&mut self, to: u32, payload: &[u8]) -> Result<u32, SendError> {
         if self.state != State::Ready {
             return Err(SendError::NotReady);
         }
@@ -162,7 +168,7 @@ impl NodeLink {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
         let msg = wire::to_radio_packet(&TxPacket {
-            to: wire::BROADCAST,
+            to,
             channel: self.cfg.channel,
             portnum: self.cfg.portnum,
             payload,
@@ -173,7 +179,7 @@ impl NodeLink {
         self.actions.push_back(Action::WriteToRadio(msg));
         Ok(id)
     }
-}
+}}
 
 #[cfg(test)]
 mod tests {
