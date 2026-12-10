@@ -1,0 +1,27 @@
+services:
+  node-a:
+    build: .
+    command: ["python","machine_runtime.py","--config","/config/machine.json","--db","/data/runtime.sqlite3","--tcp-host","0.0.0.0","--http-host","0.0.0.0"]
+    volumes:
+      - ./config/machine-a.example.json:/config/machine.json:ro
+      - node-a-data:/data
+    ports:
+      - "9131:9131"
+      - "9130:9130"
+    networks: [lweb]
+  node-b:
+    build: .
+    command: ["python","machine_runtime.py","--config","/config/machine.json","--db","/data/runtime.sqlite3","--tcp-host","0.0.0.0","--http-host","0.0.0.0"]
+    volumes:
+      - ./config/machine-b.example.json:/config/machine.json:ro
+      - node-b-data:/data
+    ports:
+      - "9132:9131"
+      - "9133:9130"
+    networks: [lweb]
+networks:
+  lweb:
+    driver: bridge
+volumes:
+  node-a-data:
+  node-b-data:
