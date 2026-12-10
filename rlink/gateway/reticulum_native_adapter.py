@@ -32,7 +32,8 @@ class ReticulumAdapter:
         established=threading.Event();closed=threading.Event()
         def on_established(link):
             def received(data,packet):
-                rssi=packet.get_rssi() if hasattr(packet,"get_rssi") else None
+                raw_rssi=packet.get_rssi() if hasattr(packet,"get_rssi") else None
+                rssi=round(raw_rssi) if raw_rssi is not None else None
                 snr=packet.get_snr() if hasattr(packet,"get_snr") else None
                 with self.lock:self.inbound.append({"source_id":destination_hash,"payload":bytes(data),"received_at":time.time(),"rssi_dbm":rssi,"snr_db":snr})
             link.set_packet_callback(received)
