@@ -1,4 +1,4 @@
-import sys, unittest
+import os, sys, tempfile, unittest
 from unittest.mock import patch
 from reticulum_native_adapter import ReticulumAdapter
 
@@ -56,6 +56,11 @@ class FakeRNS:
     def Reticulum(**kwargs): return object()
 
 class ReticulumAdapterTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        os.environ["RLINK_RETICULUM_STATE_DB"]=os.path.join(self.tmp.name,"native-sends.sqlite3")
+    def tearDown(self):
+        self.tmp.cleanup()
     def test_allowlisted_destination_sends_through_shared_instance_link(self):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
             a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"])
@@ -72,12 +77,20 @@ class ReticulumAdapterTests(unittest.TestCase):
             a=ReticulumAdapter(allowlist=["0123456789abcdef0123456789abcdef"],receipt_timeout=0.01)
             result=a.send("0123456789abcdef0123456789abcdef",b"hello","message-1")
             self.assertEqual(result["status"],"custody")
+            duplicate=a.send("0123456789abcdef0123456789abcdef",b"hello","message-1")
+            self.assertEqual(duplicate["status"],"custody")
+            first_receipt=FakePacket.last_receipt
+            self.assertIs(FakePacket.last_receipt,first_receipt)
             FakePacket.last_receipt.status=FakeReceipt.DELIVERED
             final=a.completed_delivery_receipts()
             self.assertEqual(final[0]["status"],"delivered")
             self.assertEqual(final[0]["route_observation"]["latency_ms"],250)
             a.ack_delivery_receipt("message-1")
             self.assertEqual(a.completed_delivery_receipts(),[])
+            replay=a.send("0123456789abcdef0123456789abcdef",b"hello","message-1")
+            self.assertEqual(replay["status"],"delivered")
+            self.assertTrue(replay.get("idempotent_replay",False) is False)
+            self.assertIs(FakePacket.last_receipt,first_receipt)
             FakePacket.next_status=FakeReceipt.DELIVERED
     def test_payload_is_bounded_to_reticulum_encrypted_mdu(self):
         with patch.dict(sys.modules,{"RNS":FakeRNS}):
