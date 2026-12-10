@@ -87,7 +87,9 @@ class KISSAX25Gateway:
     def receive(self):
         if not self.sock:self.connect()
         data=self.sock.recv(4096)
-        if not data:\n            self.close()\n            return []
+        if not data:
+            self.close()
+            return []
         self.rx_buffer.extend(data);out=[]
         while FEND in self.rx_buffer:
             start=self.rx_buffer.index(FEND)
