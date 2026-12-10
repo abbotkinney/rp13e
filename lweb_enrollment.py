@@ -94,8 +94,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400,{"error":"invalid_public_key"}); return
             if len(raw)!=32:
                 self.send_json(400,{"error":"ed25519_public_key_must_be_32_bytes"}); return
-            if type(node_id) is not int or not 1 <= node_id <= 4294967295:
-                self.send_json(400,{"error":"node_id must be an integer from 1 to 4294967295"}); return
+            if type(node_id) is not int or not 1 <= node_id <= 0xFEFF:
+                self.send_json(400,{"error":"node_id must be an RP13E unicast ID from 1 to 0xFEFF"}); return
             fingerprint=hashlib.sha256(raw).hexdigest()
             token_hash=hashlib.sha256(token.encode()).hexdigest()
             now=int(time.time()); enrollment_id=secrets.token_urlsafe(18)
