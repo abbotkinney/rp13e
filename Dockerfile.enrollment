@@ -1,7 +1,8 @@
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=10000 LWEB_ENROLLMENT_DB=/var/data/lweb-enrollment.sqlite3
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=10000 LWEB_ENROLLMENT_DB=/var/data/lweb-enrollment.sqlite3 LWEB_ENROLLMENT_ENABLED=false
 WORKDIR /app
-COPY lweb_enrollment.py ./lweb_enrollment.py
+COPY lweb_enrollment.py lweb_db.py ./
+RUN pip install --no-cache-dir "psycopg[binary]>=3.2,<4"
 RUN useradd --create-home --uid 10001 appuser && mkdir -p /var/data && chown -R appuser:appuser /app /var/data
 USER appuser
 EXPOSE 10000

@@ -7,7 +7,7 @@ An executable, standard-library Python daemon that gives a machine:
 - an authenticated TCP peer handshake (fresh 256-bit challenge + HMAC-SHA256 proof);
 - compact 19-byte experimental x256 telemetry-frame exchange;
 - receiver-side decoding with the receiver's own metric dictionary;
-- durable SQLite replay-counter and accepted-event persistence;
+- durable replay-counter and accepted-event persistence (SQLite locally or shared PostgreSQL via DATABASE_URL);
 - a read-only HTTP status surface and a small LWeb landing page.
 
 The namespace is **\`lweb://mesh\`**. The human-facing entry page is served at the daemon's HTTP root. \`lweb://join\` is reserved for a future enrollment flow; no public invite or active enrollment token is generated in this release.
@@ -39,8 +39,8 @@ No RP-13 13-byte base frame or RP13E x256 envelope layout is changed. No opcode 
 ## Security boundary
 
 - Pairwise PSKs are provisioned in local JSON configuration. The example key is intentionally fake and must never be reused.
-- The handshake authenticates possession of the configured PSK; the frame envelope authenticates each compact packet.
-- SQLite persists accepted counters and events across daemon restarts.
+- The handshake authenticates possession of the configured PSK and checks the sender node ID against the shared enrollment registry. A missing or revoked identity is rejected before a challenge is issued. The frame envelope authenticates each compact packet.
+- SQLite persists accepted counters and events across daemon restarts in local mode. With DATABASE_URL, the enrollment service and every runtime share PostgreSQL for machine status, revocation, replay counters, and event records.
 - TCP payloads and HTTP status are not encrypted by this daemon. Bind to loopback or a trusted private network; use a VPN or TLS termination before any Internet exposure.
 - The initial example uses one pairwise key for both directions. Production requires directional keys, secure enrollment, rotation/revocation, rate limiting, bounded message sizes, hardened TLS, and operational monitoring.
 - HTTP status is read-only but currently unauthenticated. Do not publish it to an untrusted network.
@@ -48,4 +48,4 @@ No RP-13 13-byte base frame or RP13E x256 envelope layout is changed. No opcode 
 
 ## Status labels
 
-This is an executable development runtime with a real TCP socket path and durable local event storage. A successful localhost/container exchange is a software-network integration test, not proof of two physical devices or an Internet deployment. The public LWeb network and invitation service do not exist yet.
+This is an executable development runtime with a real TCP socket path and durable local event storage. A successful localhost/container exchange is a software-network integration test, not proof of two physical devices or an Internet deployment. The public LWeb network does not exist yet. The invitation API defaults closed (LWEB_ENROLLMENT_ENABLED=false) and must stay closed until shared PostgreSQL, TLS to the database, public HTTPS, rate limiting, and secret management are verified.

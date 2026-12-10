@@ -5,7 +5,7 @@ from unittest.mock import patch
 class EnrollmentTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.tmp=tempfile.TemporaryDirectory(); cls.env=patch.dict(os.environ,{"LWEB_ENROLLMENT_DB":os.path.join(cls.tmp.name,"db.sqlite3"),"LWEB_ADMIN_TOKEN":"a"*48}); cls.env.start()
+  cls.tmp=tempfile.TemporaryDirectory(); cls.env=patch.dict(os.environ,{"LWEB_ENROLLMENT_DB":os.path.join(cls.tmp.name,"db.sqlite3"),"LWEB_ADMIN_TOKEN":"a"*48,"LWEB_ENROLLMENT_ENABLED":"true"}); cls.env.start()
   import lweb_enrollment as m
   cls.m=m; cls.server=ThreadingHTTPServer(("127.0.0.1",0),m.Handler)
   cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True); cls.thread.start()
@@ -19,15 +19,22 @@ class EnrollmentTests(unittest.TestCase):
   try:
    with urllib.request.urlopen(req) as r:return r.status,json.loads(r.read())
   except urllib.error.HTTPError as e:return e.code,json.loads(e.read())
+ def test_enrollment_closed_by_default_gate(self):
+  old=self.m.ENROLLMENT_ENABLED
+  self.m.ENROLLMENT_ENABLED=False
+  try:
+   self.assertEqual(self.req("/api/invitations",{},"Bearer "+"a"*48)[0],503)
+   self.assertEqual(self.req("/api/enroll",{})[0],503)
+  finally: self.m.ENROLLMENT_ENABLED=old
  def test_health(self):
   s,b=self.req("/health"); self.assertEqual(s,200); self.assertTrue(b["ok"])
  def test_admin_and_single_use_invite(self):
   self.assertEqual(self.req("/api/invitations",{})[0],401)
   s,i=self.req("/api/invitations",{"ttl_seconds":3600},"Bearer "+"a"*48); self.assertEqual(s,201)
   key=base64.b64encode(bytes(range(32))).decode()
-  s,r=self.req("/api/enroll",{"invite_token":i["invite_token"],"machine_name":"node-alpha","ed25519_public_key":key})
+  s,r=self.req("/api/enroll",{"invite_token":i["invite_token"],"machine_name":"node-alpha","ed25519_public_key":key,"node_id":1001})
   self.assertEqual(s,201); self.assertTrue(r["enrolled"])
-  s,b=self.req("/api/enroll",{"invite_token":i["invite_token"],"machine_name":"node-beta","ed25519_public_key":base64.b64encode(bytes(range(1,33))).decode()})
+  s,b=self.req("/api/enroll",{"invite_token":i["invite_token"],"machine_name":"node-beta","ed25519_public_key":base64.b64encode(bytes(range(1,33))).decode(),"node_id":1002})
   self.assertEqual(s,401)
  def test_invalid_key(self):
   _,i=self.req("/api/invitations",{},"Bearer "+"a"*48)
@@ -41,7 +48,7 @@ class EnrollmentTests(unittest.TestCase):
   with self.m.connect() as db:
    db.execute("UPDATE invitations SET expires_at=0 WHERE invite_id=?",(inv["invite_id"],))
   pub=base64.b64encode(bytes(range(2,34))).decode()
-  s,b=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"expired-node","ed25519_public_key":pub})
+  s,b=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"expired-node","ed25519_public_key":pub,"node_id":2002})
   self.assertEqual(s,401)
  def test_invitation_secret_is_not_stored(self):
   _,inv=self.req("/api/invitations",{},"Bearer "+"a"*48)
@@ -53,7 +60,7 @@ class EnrollmentTests(unittest.TestCase):
  def _enrolled_machine(self,seed):
   _,inv=self.req("/api/invitations",{}, "Bearer "+"a"*48)
   pub=base64.b64encode(bytes((seed+i)%256 for i in range(32))).decode()
-  status,result=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"revocation-test","ed25519_public_key":pub})
+  status,result=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"revocation-test","ed25519_public_key":pub,"node_id":10000+seed})
   self.assertEqual(status,201)
   return result["enrollment_id"]
  def test_revoke_requires_admin(self):

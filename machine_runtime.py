@@ -15,6 +15,7 @@ import time
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from lweb_db import connect as open_db, init_identity_schema, init_runtime_schema
 
 from rp13e_telemetry import MetricDefinition
 from rp13e_two_machine import (
@@ -64,29 +65,21 @@ class Runtime:
         self.session_epoch_s = int(self.config.get("session_epoch_s", 1800000000))
 
     def _connect_db(self):
-        db = sqlite3.connect(self.db_path, timeout=10)
-        db.execute("PRAGMA journal_mode=WAL")
-        db.execute("PRAGMA synchronous=FULL")
-        return db
+        return open_db(self.db_path)
 
     def _init_db(self):
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect_db() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS peer_state (
-                peer_id INTEGER PRIMARY KEY, last_rx_counter INTEGER NOT NULL)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS event_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, received_at REAL NOT NULL,
-                peer_id INTEGER NOT NULL, counter INTEGER NOT NULL,
-                metric TEXT NOT NULL, value TEXT, unit TEXT NOT NULL,
-                timestamp INTEGER NOT NULL, quality INTEGER NOT NULL,
-                wire_hex TEXT NOT NULL, UNIQUE(peer_id,counter))""")
-            db.execute("""INSERT OR IGNORE INTO peer_state(peer_id,last_rx_counter)
-                VALUES(?,0)""", (self.peer.profile.node_id,))
+            init_identity_schema(db)
+            init_runtime_schema(db)
+            db.execute("""INSERT INTO peer_state(receiver_id,peer_id,last_rx_counter)
+                VALUES(?,?,0) ON CONFLICT(receiver_id,peer_id) DO NOTHING""",
+                (self.profile.node_id, self.peer.profile.node_id))
 
     def _load_counter(self):
         with self._connect_db() as db:
-            row = db.execute("SELECT last_rx_counter FROM peer_state WHERE peer_id=?",
-                             (self.peer.profile.node_id,)).fetchone()
+            row = db.execute("SELECT last_rx_counter FROM peer_state WHERE receiver_id=? AND peer_id=?",
+                             (self.profile.node_id, self.peer.profile.node_id)).fetchone()
             return int(row[0]) if row else 0
 
     def accept_frame(self, manifest, wire_hex):
@@ -98,12 +91,12 @@ class Runtime:
             # Persist the accepted counter and event in one durable transaction.
             with self._connect_db() as db:
                 db.execute("BEGIN IMMEDIATE")
-                db.execute("UPDATE peer_state SET last_rx_counter=? WHERE peer_id=?",
-                           (counter, self.peer.profile.node_id))
+                db.execute("UPDATE peer_state SET last_rx_counter=? WHERE receiver_id=? AND peer_id=?",
+                           (counter, self.profile.node_id, self.peer.profile.node_id))
                 db.execute("""INSERT INTO event_log
-                    (received_at,peer_id,counter,metric,value,unit,timestamp,quality,wire_hex)
-                    VALUES(?,?,?,?,?,?,?,?,?)""",
-                    (time.time(), record["sender_id"], counter, record["metric"],
+                    (receiver_id,received_at,peer_id,counter,metric,value,unit,timestamp,quality,wire_hex)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (self.profile.node_id, time.time(), record["sender_id"], counter, record["metric"],
                      record["value"], record["unit"], record["timestamp"],
                      record["quality"], wire_hex))
                 db.commit()
@@ -114,14 +107,18 @@ class Runtime:
 
     def status(self):
         with self.lock, self._connect_db() as db:
-            count = db.execute("SELECT COUNT(*) FROM event_log").fetchone()[0]
+            count = db.execute("SELECT COUNT(*) FROM event_log WHERE receiver_id=?", (self.profile.node_id,)).fetchone()[0]
+            identity = db.execute("SELECT status FROM machines WHERE node_id=?",
+                                  (self.peer.profile.node_id,)).fetchone()
+            peer_active = bool(identity and identity[0] == "active")
             return {
                 "runtime": "rp13e-machine-runtime/0.1-experimental",
                 "lweb_namespace": "lweb://mesh",
                 "node": self.profile.manifest(),
                 "peer": {"node_id": self.peer.profile.node_id,
                          "name": self.peer.profile.name,
-                         "trusted": True,
+                         "trusted": peer_active,
+                         "identity_status": identity[0] if identity else "not_enrolled",
                          "last_rx_counter": self.peer.replay_state.last_rx_ctr},
                 "uptime_s": round(time.time() - self.started_at, 3),
                 "frames_received": self.frames_received,
@@ -140,6 +137,14 @@ class TCPHandler(socketserver.StreamRequestHandler):
             if hello.get("type") != "hello" or not isinstance(hello.get("manifest"), dict):
                 raise ValueError("expected hello with manifest")
             manifest = hello["manifest"]
+            # Shared identity registry is authoritative for new handshakes.
+            # Revocation therefore blocks reconnects on every runtime using DATABASE_URL.
+            sender_node_id = manifest.get("node_id")
+            with runtime._connect_db() as identity_db:
+                identity = identity_db.execute(
+                    "SELECT status FROM machines WHERE node_id=?", (sender_node_id,)).fetchone()
+            if identity is None or identity[0] != "active":
+                raise ValueError("sender identity is not enrolled and active")
             compatibility = compare_manifests(runtime.peer.profile, manifest)
             if not compatibility["compatible"]:
                 raise ValueError("manifest mismatch: " + ",".join(compatibility["mismatches"]))

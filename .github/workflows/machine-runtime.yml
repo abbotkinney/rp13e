@@ -27,7 +27,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_machine_runtime_socket.py' -v
       - name: Run two independent containers over the Docker bridge network
         run: |
-          docker compose -f docker-compose.machine-runtime.yml up -d --build node-a node-b
+          trap 'docker compose -f docker-compose.machine-runtime.yml logs --no-color || true' ERR
+          docker compose -f docker-compose.machine-runtime.yml up -d --build postgres node-a node-b
           docker compose -f docker-compose.machine-runtime.yml run --rm sender
           python scripts/verify_lweb_status.py http://127.0.0.1:9132/status
       - name: Stop the LWeb test network
