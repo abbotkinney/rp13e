@@ -10,7 +10,7 @@ pub struct NormalizedRx { pub transport:&'static str,pub source_id:String,pub de
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum AdapterSendError { NotReady,TooLarge,InvalidDestination,StackRejected }
 
-pub struct MeshtasticBleAdapter { link:NodeLink,channel_label:String }
+pub struct MeshtasticBleAdapter { link:NodeLink,channel_label:String,interface_id:u32 }
 impl MeshtasticBleAdapter {
  pub fn new(portnum:u32,channel:u32,hop_limit:u8,want_ack:bool,config_id:u32,id_seed:u32,channel_label:String)->Self{
   Self{link:NodeLink::new(Config{portnum,channel,hop_limit,want_ack,config_id},id_seed),channel_label}
@@ -31,7 +31,7 @@ impl MeshtasticBleAdapter {
 fn map_meshtastic_error(e:SendError)->AdapterSendError{match e{SendError::NotReady=>AdapterSendError::NotReady,SendError::TooLong=>AdapterSendError::TooLarge}}
 fn normalize_meshtastic(p:RxPacket,channel:&str,now:u64)->NormalizedRx{NormalizedRx{transport:"meshtastic",source_id:format!("{:08x}",p.from),destination_id:Some(format!("{:08x}",p.to)),channel_id:channel.to_string(),payload:p.payload,rssi_dbm:None,snr_cdb:None,received_at_ms:now}}
 
-pub struct MeshCoreBleAdapter { link:McLink,channel_label:String }
+pub struct MeshCoreBleAdapter { link:McLink,channel_label:String,interface_id:u32 }
 impl MeshCoreBleAdapter {
  pub fn new(app_name:String,channel_index:u8,channel_name:String,channel_secret:Option<[u8;16]>,data_type:u16,channel_label:String)->Result<Self,crate::venice::meshcore::McConfigError>{
   Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label})
@@ -46,4 +46,51 @@ impl MeshCoreBleAdapter {
  /// MeshCore's existing channel-datagram command is flooded. This wrapper does not claim node unicast.
  pub fn send_channel(&mut self,payload:&[u8])->Result<(),AdapterSendError>{self.link.send(payload).map_err(|e|match e{McSendError::NotReady=>AdapterSendError::NotReady,McSendError::TooLong=>AdapterSendError::TooLarge})}
  pub fn take_rx(&mut self,now:u64)->Vec<NormalizedRx>{let mut out=Vec::new();while let Some(e)=self.link.pop_event(){if let McEvent::Rx(rx)=e{out.push(NormalizedRx{transport:"meshcore",source_id:"meshcore-channel".into(),destination_id:None,channel_id:format!("{}:{}",self.channel_label,rx.channel),payload:rx.payload,rssi_dbm:None,snr_cdb:Some((rx.snr_db*100.0) as i16),received_at_ms:now});}}out}
+}
+
+impl PacketBoundary for MeshtasticBleAdapter {
+ fn transport_id(&self)->u16{1}
+ fn interface_id(&self)->u32{self.interface_id}
+ fn max_payload(&self)->usize{crate::venice::node_link::MAX_PAYLOAD}
+ fn channel_access_authority(&self)->&'static str{"meshtastic-firmware"}
+ fn send(&mut self,destination:&str,channel:&str,payload:&[u8])->Result<String,BoundaryError>{
+  if channel!=self.channel_label{return Err(BoundaryError::Unsupported)}
+  let id=if destination=="@channel"||destination=="broadcast"{self.send_broadcast(payload)}else{
+   let raw=destination.strip_prefix("0x").unwrap_or(destination);
+   let node=u32::from_str_radix(raw,16).or_else(|_|destination.parse::<u32>()).map_err(|_|BoundaryError::Unauthorized)?;
+   self.send_node(node,payload)
+  }.map_err(|e|match e{AdapterSendError::NotReady=>BoundaryError::NotReady,AdapterSendError::TooLarge=>BoundaryError::TooLarge,AdapterSendError::InvalidDestination=>BoundaryError::Unauthorized,AdapterSendError::Unsupported=>BoundaryError::Unsupported})?;
+  Ok(format!("meshtastic-packet-{id}"))
+ }
+}
+impl MeshtasticBleAdapter {
+ pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:1,interface_id:self.interface_id,channel_access_authority:"meshtastic-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::node_link::MAX_PAYLOAD,provides_link_ack:true,provides_link_retry:true,provides_duplicate_filter:true,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:false}}
+}
+impl PacketBoundary for MeshCoreBleAdapter {
+ fn transport_id(&self)->u16{10}
+ fn interface_id(&self)->u32{self.interface_id}
+ fn max_payload(&self)->usize{crate::venice::meshcore::MAX_DATAGRAM}
+ fn channel_access_authority(&self)->&'static str{"meshcore-firmware"}
+ fn send(&mut self,destination:&str,channel:&str,payload:&[u8])->Result<String,BoundaryError>{
+  if channel!=self.channel_label{return Err(BoundaryError::Unsupported)}
+  if destination!="@channel"&&destination!="broadcast"{return Err(BoundaryError::Unsupported)}
+  self.send_channel(payload).map_err(|e|match e{AdapterSendError::NotReady=>BoundaryError::NotReady,AdapterSendError::TooLarge=>BoundaryError::TooLarge,AdapterSendError::InvalidDestination=>BoundaryError::Unauthorized,AdapterSendError::Unsupported=>BoundaryError::Unsupported})?;
+  Ok("meshcore-channel-datagram-queued".into())
+ }
+}
+impl MeshCoreBleAdapter {
+ pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:10,interface_id:self.interface_id,channel_access_authority:"meshcore-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::meshcore::MAX_DATAGRAM,provides_link_ack:false,provides_link_retry:false,provides_duplicate_filter:false,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:true}}
+}
+#[cfg(test)]mod boundary_tests{
+ use super::*;
+ #[test]fn meshtastic_implements_common_boundary_and_firmware_mac_owner(){
+  let mut a=MeshtasticBleAdapter::new(4,300,0,3,false,77,1000,"primary".into());
+  a.connected();let _=a.next_action();a.mtu_set();let _=a.next_action();let _=a.next_action();a.from_radio(&[0x38,77]);
+  assert_eq!(a.send("@channel","primary",b"hello").unwrap(),"meshtastic-packet-1000");
+  assert_eq!(a.capabilities().channel_access_authority,"meshtastic-firmware");
+ }
+ #[test]fn meshcore_common_boundary_rejects_fake_node_unicast(){
+  let a=MeshCoreBleAdapter::new(5,"rlink".into(),0,"community".into(),None,0xff42,"community".into()).unwrap();
+  assert_eq!(a.send("peer-1","community",b"hi"),Err(BoundaryError::Unsupported));
+ }
 }
