@@ -1,6 +1,10 @@
 #include "srr1_udp_transport.h"
 #include <string.h>
 #include <sys/select.h>
+#ifndef ESP_PLATFORM
+#include <netinet/in.h>
+#include <sys/types.h>
+#endif
 static int same_peer(const struct sockaddr_storage*a,const struct sockaddr*b,socklen_t n){
  if(!a||!b||a->ss_family!=b->sa_family)return 0;
  if(b->sa_family==AF_INET){const struct sockaddr_in*x=(const struct sockaddr_in*)a,*y=(const struct sockaddr_in*)b;(void)n;return x->sin_port==y->sin_port&&x->sin_addr.s_addr==y->sin_addr.s_addr;}
