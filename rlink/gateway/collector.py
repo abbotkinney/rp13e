@@ -86,6 +86,9 @@ class Handler(BaseHTTPRequestHandler):
             return {"messages":row["n"],"bytes":row["b"]}
         channels={}
         presets={}
+        for row in c.execute("SELECT data FROM channels"):
+            ch=json.loads(row["data"]);key=(ch.get("transport","unknown"),str(ch["channel_id"]),ch.get("preset",""))
+            channels.setdefault(key,{"transport":key[0],"channel_id":key[1],"channel_label":ch.get("channel_label",key[1]),"preset":key[2],"messages_1m":0,"bytes_1m":0,"gateway_id":ch.get("gateway_id"),"send_enabled":bool(ch.get("send_enabled",False))})
         for r in c.execute("SELECT data,observed FROM events WHERE observed>=?",(now-60,)):
             e=json.loads(r["data"]);key=(e["transport"],e["channel_id"],e.get("preset",""))
             a=channels.setdefault(key,{"transport":key[0],"channel_id":key[1],"channel_label":e.get("channel_label",key[1]),"preset":key[2],"messages_1m":0,"bytes_1m":0})
@@ -159,10 +162,17 @@ class Handler(BaseHTTPRequestHandler):
         if not all([gid,dest,channel,payload]) or len(payload.encode())>180:return self.send_json(400,{"error":"gateway, destination, channel and <=180-byte payload required"})
         c=db();g=c.execute("SELECT data FROM gateways WHERE gateway_id=?",(gid,)).fetchone()
         n=c.execute("SELECT data FROM nodes WHERE gateway_id=? AND node_id=?",(gid,dest)).fetchone()
-        if not g or not n:return self.send_json(404,{"error":"authorized gateway or node not found"})
-        gateway=json.loads(g["data"]);node=json.loads(n["data"])
-        if not gateway.get("authorized") or not gateway.get("send_enabled") or not node.get("send_enabled"):return self.send_json(403,{"error":"gateway/node is receive-only or not authorized"})
-        if not c.execute("SELECT 1 FROM channels WHERE gateway_id=? AND channel_id=?",(gid,channel)).fetchone():return self.send_json(404,{"error":"channel not advertised by gateway"})
+        gateway_row=c.execute("SELECT data FROM gateways WHERE gateway_id=?",(gid,)).fetchone()
+        chrow=c.execute("SELECT data FROM channels WHERE gateway_id=? AND channel_id=?",(gid,channel)).fetchone()
+        if not gateway_row or not chrow:return self.send_json(404,{"error":"authorized gateway or channel not found"})
+        gateway=json.loads(gateway_row["data"]);channel_data=json.loads(chrow["data"])
+        if not gateway.get("authorized") or not gateway.get("send_enabled") or not channel_data.get("send_enabled"):return self.send_json(403,{"error":"gateway/channel is receive-only or not authorized"})
+        if dest=="@channel":
+            if gateway.get("transport") not in ("meshtastic","meshcore"):return self.send_json(403,{"error":"channel broadcast is unsupported on this transport"})
+        else:
+            if not n:return self.send_json(404,{"error":"authorized destination node not found"})
+            node=json.loads(n["data"])
+            if not node.get("send_enabled"):return self.send_json(403,{"error":"destination node is receive-only"})
         nonce=str(d.get("client_nonce",""));mid="rlm-"+hashlib.sha256((gid+dest+channel+nonce+str(time.time_ns())).encode()).hexdigest()[:24]
         expires=min(float(d.get("expires_at_epoch",time.time()+120)),time.time()+300)
         try:c.execute("INSERT INTO outbox VALUES(?,?,?,?,?,?,?,?,?,NULL)",(mid,nonce or None,gid,dest,channel,payload,"queued",time.time(),expires));c.commit()
