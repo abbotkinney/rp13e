@@ -31,20 +31,61 @@ def db():
     CREATE TABLE IF NOT EXISTS spectrum_observations(id INTEGER PRIMARY KEY AUTOINCREMENT,gateway_id TEXT NOT NULL,data TEXT NOT NULL,observed REAL NOT NULL);
     """)
     return c
+def _string(value,name,limit,required=False):
+    if not isinstance(value,str) or (required and not value) or len(value)>limit:
+        raise ValueError("%s must be a non-empty string of at most %d characters"%(name,limit))
+
+def _number(value,name,minimum=None,maximum=None,integer=False,nullable=True):
+    if value is None and nullable:return None
+    if isinstance(value,bool) or not isinstance(value,(int,float)) or (integer and not isinstance(value,int)):
+        raise ValueError("%s has invalid numeric type"%name)
+    if (minimum is not None and value<minimum) or (maximum is not None and value>maximum):
+        raise ValueError("%s out of range"%name)
+    return value
+
+def _timestamp(value,name):
+    _string(value,name,40,True)
+    try:time.strptime(value[:19],"%Y-%m-%dT%H:%M:%S")
+    except ValueError:raise ValueError("%s must be an ISO timestamp"%name)
+
 def clean_event(e,gid):
-    allowed={"event_id","transport","gateway_id","node_id","destination_id","channel_id","channel_label","preset","direction","observed_at","payload_bytes","delivery_state","rssi_dbm","snr_db","hop_count","message_kind","privacy_class","payload_preview"}
-    x={k:v for k,v in e.items() if k in allowed}
+    if not isinstance(e,dict):raise ValueError("event must be an object")
+    required=("event_id","transport","node_id","channel_id","direction","observed_at","payload_bytes","delivery_state")
+    if any(k not in e for k in required):raise ValueError("event missing required fields")
+    x={k:v for k,v in e.items() if k in {"event_id","transport","node_id","destination_id","channel_id","channel_label","preset","direction","observed_at","payload_bytes","delivery_state","rssi_dbm","snr_db","hop_count","message_kind","privacy_class","payload_preview"}}
+    for k,limit in (("event_id",96),("node_id",96),("channel_id",96)):_string(x.get(k),k,limit,True)
+    for k,limit in (("destination_id",96),("channel_label",64),("preset",64),("message_kind",32)):
+        if x.get(k) is not None:_string(x[k],k,limit)
+    if x.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss","wireguard-gateway"):raise ValueError("unsupported transport")
+    if x.get("direction") not in ("rx","tx","forward","receipt"):raise ValueError("invalid direction")
+    if x.get("delivery_state") not in ("observed","queued","custody","delivered","failed","expired","rejected"):raise ValueError("invalid delivery_state")
+    _timestamp(x.get("observed_at"),"observed_at")
+    _number(x.get("payload_bytes"),"payload_bytes",0,65535,True,False)
+    _number(x.get("rssi_dbm"),"rssi_dbm",-200,50,True)
+    _number(x.get("snr_db"),"snr_db",-100,100)
+    _number(x.get("hop_count"),"hop_count",0,255,True)
     x["gateway_id"]=gid
     x["privacy_class"]=x.get("privacy_class","redacted")
     if x["privacy_class"] not in ("public","community","private","redacted"):raise ValueError("invalid privacy_class")
     if x["privacy_class"] in ("private","redacted"):x["payload_preview"]=None
-    if x.get("payload_preview") is not None and len(str(x["payload_preview"]))>180:raise ValueError("payload_preview exceeds 180 characters")
-    x.setdefault("payload_bytes",0);x.setdefault("delivery_state","observed")
-    x["payload_bytes"]=int(x["payload_bytes"])
-    if x["payload_bytes"]<0 or x["payload_bytes"]>65535:raise ValueError("payload_bytes out of range")
-    if not x.get("event_id"):raise ValueError("event_id required")
-    if not x.get("node_id") or not x.get("channel_id") or not x.get("transport"):raise ValueError("transport, node_id and channel_id required")
+    if x.get("payload_preview") is not None:_string(x["payload_preview"],"payload_preview",180)
     return x
+
+def clean_observation(raw,gid):
+    if not isinstance(raw,dict):raise ValueError("observation must be an object")
+    if raw.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss"):raise ValueError("unsupported observation transport")
+    _string(raw.get("channel_id"),"channel_id",96,True)
+    _string(raw.get("source"),"source",96,True)
+    _timestamp(raw.get("observed_at"),"observed_at")
+    o={k:raw.get(k) for k in ("transport","channel_id","channel_label","preset","observed_at","source")}
+    if o.get("channel_label") is not None:_string(o["channel_label"],"channel_label",64)
+    if o.get("preset") is not None:_string(o["preset"],"preset",64)
+    o["rssi_dbm"]=_number(raw.get("rssi_dbm"),"rssi_dbm",-200,50,True)
+    o["snr_db"]=_number(raw.get("snr_db"),"snr_db",-100,100)
+    o["airtime_us"]=_number(raw.get("airtime_us"),"airtime_us",0,2**53-1,True,False)
+    o["confidence_permille"]=_number(raw.get("confidence_permille"),"confidence_permille",0,1000,True,False)
+    o["gateway_id"]=gid
+    return o
 class Handler(BaseHTTPRequestHandler):
     server_version="RLinkCollector/1"
     def log_message(self,fmt,*args):print("%s - %s"%(self.address_string(),fmt%args),flush=True)
