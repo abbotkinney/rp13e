@@ -29,7 +29,7 @@ class PostgreSQLRuntimeRevocationTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         from machine_runtime import Runtime, ThreadedTCPServer, TCPHandler, load_config, send_frame
         cls.Runtime, cls.ThreadedTCPServer, cls.TCPHandler = Runtime, ThreadedTCPServer, TCPHandler
-        cls.load_config, cls.send_frame = load_config, send_frame
+        cls.load_config, cls.send_frame = load_config, staticmethod(send_frame)
         cls.runtime = Runtime(str(cls.root / "config" / "machine-b.example.json"),
                               str(Path(cls.tmp.name) / "ignored.sqlite3"))
         cls.tcp = ThreadedTCPServer(("127.0.0.1", 0), TCPHandler)
