@@ -26,3 +26,17 @@ The room token is entered into the page and held in memory only. POST /api/v1/me
 - Ham/KISS: callsign-gated plaintext path only; identification timing requires local operator/rule validation. Ham and private encrypted domains are never bridged.
 - WireGuard: authorized gateway-to-gateway overlay and locality metadata; it is not a radio interface.
 - Spectrum Intelligence only aggregates actual gateway observations. RSSI/SNR do not certify an idle channel or authorize transmit.
+
+## Remaining deployment adapter step (not RF testing)
+
+The collector, static UI, normalized event contract, Rust state-machine wrappers and Chirp blob client are committed. A gateway host still needs its local native adapter process to:
+- drive the ordered BLE actions returned by the Meshtastic NodeLink or MeshCore McLink wrapper;
+- connect a ReticulumClient implementation to that host's already-running Reticulum shared instance;
+- expose its configured KISS/TNC to the optional ham adapter;
+- poll the collector outbox, re-authorize every command, submit through the native stack, and return delivery receipts.
+
+This is a software-host integration step, not a request for you to perform hardware signal tests. It cannot be truthfully marked live until a gateway process is configured with its own local device/stack endpoint. The collector intentionally has no generic direct-radio send path.
+
+## Chirp Bridge blob connector
+
+The Python ChirpBridgeClient calls the existing Chirp daemon's authenticated GET/PUT blob endpoints and posts normalized events to R-LINK. Configure CHIRP_BLOB_API, CHIRP_DEVICE_TOKEN, RLINK_COLLECTOR_URL, RLINK_GATEWAY_ID, RLINK_GATEWAY_TOKEN and RLINK_GATEWAY_META. The metadata must explicitly declare the native transport and any send permissions. Blob IDs must be the existing daemon's 16-character hexadecimal IDs; no new blob hash format is invented here.
