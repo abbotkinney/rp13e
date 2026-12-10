@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64, hashlib, hmac, json, os, secrets, sqlite3, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from lweb_db import connect as open_db, init_identity_schema
 from urllib.parse import urlparse
 
 DB_PATH=os.environ.get("LWEB_ENROLLMENT_DB","/var/data/lweb-enrollment.sqlite3")
@@ -12,33 +13,11 @@ MAX_TTL=86400
 DEFAULT_TTL=3600
 
 def connect():
-    Path(DB_PATH).parent.mkdir(parents=True,exist_ok=True)
-    db=sqlite3.connect(DB_PATH,timeout=10)
-    db.execute("PRAGMA journal_mode=WAL")
-    db.execute("PRAGMA synchronous=FULL")
-    db.execute("PRAGMA foreign_keys=ON")
-    return db
+    return open_db(DB_PATH)
 
 def init_db():
     with connect() as db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS invitations(
-          invite_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
-          created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
-          redeemed_at INTEGER, enrollment_id TEXT);
-        CREATE TABLE IF NOT EXISTS machines(
-          enrollment_id TEXT PRIMARY KEY, machine_name TEXT NOT NULL,
-          public_key_b64 TEXT NOT NULL UNIQUE, key_fingerprint TEXT NOT NULL UNIQUE,
-          enrolled_at INTEGER NOT NULL, invite_id TEXT NOT NULL UNIQUE,
-          status TEXT NOT NULL CHECK(status IN ('active','revoked')),
-          FOREIGN KEY(invite_id) REFERENCES invitations(invite_id));
-        CREATE INDEX IF NOT EXISTS invitations_expiry ON invitations(expires_at);
-        CREATE TABLE IF NOT EXISTS revocation_events(
-          event_id TEXT PRIMARY KEY, enrollment_id TEXT NOT NULL,
-          action TEXT NOT NULL CHECK(action='revoked'),
-          occurred_at INTEGER NOT NULL, reason TEXT NOT NULL,
-          FOREIGN KEY(enrollment_id) REFERENCES machines(enrollment_id));
-        """)
+        init_identity_schema(db)
 init_db()
 
 class Handler(BaseHTTPRequestHandler):
@@ -98,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
                     (invite_id,hashlib.sha256(token.encode()).hexdigest(),now,now+ttl))
             self.send_json(201,{"invite_id":invite_id,"invite_token":token,"expires_at":now+ttl,"redeem_endpoint":"/api/enroll"})
         elif path=="/api/enroll":
-            token=data.get("invite_token"); name=data.get("machine_name"); pub=data.get("ed25519_public_key")
+            token=data.get("invite_token"); name=data.get("machine_name"); pub=data.get("ed25519_public_key"); node_id=data.get("node_id")
             if not isinstance(token,str) or not 20<=len(token)<=200:
                 self.send_json(400,{"error":"invalid_invitation"}); return
             if not isinstance(name,str) or not 1<=len(name.strip())<=80 or any(ord(c)<32 for c in name):
@@ -110,6 +89,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400,{"error":"invalid_public_key"}); return
             if len(raw)!=32:
                 self.send_json(400,{"error":"ed25519_public_key_must_be_32_bytes"}); return
+            if type(node_id) is not int or not 1 <= node_id <= 4294967295:
+                self.send_json(400,{"error":"node_id must be an integer from 1 to 4294967295"}); return
             fingerprint=hashlib.sha256(raw).hexdigest()
             token_hash=hashlib.sha256(token.encode()).hexdigest()
             now=int(time.time()); enrollment_id=secrets.token_urlsafe(18)
@@ -120,14 +101,16 @@ class Handler(BaseHTTPRequestHandler):
                     if not row or row[1]<=now or row[2] is not None:
                         db.rollback(); self.send_json(401,{"error":"invalid_or_expired_invitation"}); return
                     db.execute("""INSERT INTO machines
-                      (enrollment_id,machine_name,public_key_b64,key_fingerprint,enrolled_at,invite_id,status)
-                      VALUES(?,?,?,?,?,?, 'active')""",(enrollment_id,name.strip(),pub,fingerprint,now,row[0]))
+                      (enrollment_id,machine_name,public_key_b64,key_fingerprint,enrolled_at,invite_id,status,node_id)
+                      VALUES(?,?,?,?,?,?, 'active',?)""",(enrollment_id,name.strip(),pub,fingerprint,now,row[0],node_id))
                     db.execute("UPDATE invitations SET redeemed_at=?,enrollment_id=? WHERE invite_id=?",(now,enrollment_id,row[0]))
                     db.commit()
-            except sqlite3.IntegrityError:
-                self.send_json(409,{"error":"machine_key_already_enrolled"}); return
+            except Exception as exc:
+                if isinstance(exc,sqlite3.IntegrityError) or exc.__class__.__name__ in ("UniqueViolation","ForeignKeyViolation"):
+                    self.send_json(409,{"error":"machine_key_or_node_id_already_enrolled"}); return
+                raise
             self.send_json(201,{"enrolled":True,"enrollment_id":enrollment_id,"machine_name":name.strip(),
-                "key_fingerprint_sha256":fingerprint,"status":"active","next_step":"retain enrollment_id; private key remains on the machine"})
+                "key_fingerprint_sha256":fingerprint,"node_id":node_id,"status":"active","next_step":"retain enrollment_id; private key remains on the machine"})
         elif path.startswith("/api/machines/") and path.endswith("/revoke"):
             if not self.authorized():
                 self.send_json(401,{"error":"unauthorized"}); return
