@@ -1,5 +1,5 @@
 import unittest
-from anycast_kernel_adapter import (
+from integrations.anycast_kernel_adapter import (
     ActionSchema, ParsedAction, Profile, Route, parse_action_args, route_anycast
 )
 
