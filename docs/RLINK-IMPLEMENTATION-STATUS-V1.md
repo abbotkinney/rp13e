@@ -7,7 +7,7 @@
 
 - Deterministic logical-envelope ownership and CBOR/fixed-format division.
 - Explicit 13-byte RP13 and 19-byte experimental RP13E x256 compatibility boundaries.
-- Evidence-based capability interview and weighted qualification model.
+- Evidence-based capability interview contract and weighted qualification model. The earlier MCP interview/semantic-registry implementation remains on experiment/machine-semantic-registry-v0.1 and is not yet merged or ported into this branch.
 - L0-L5 admission tiers and independent capability grants.
 - Semi-public enrollment lifecycle and G0-G8 security gates.
 - LWeb API boundary and optional e-ink / LED matrix peripheral contract.
@@ -28,7 +28,7 @@
 
 1. Select and review the production authenticated-encryption profile and nonce/counter lifecycle.
 2. Implement the canonical logical-envelope reference codec and exact test vectors.
-3. Extend the existing MCP Machine Capability Interview to emit signed evidence and qualification reports.
+3. Port the MCP Machine Capability Interview and semantic-registry prototype from experiment/machine-semantic-registry-v0.1, then extend it to emit signed evidence and qualification reports.
 4. Connect qualification to RPRL/RPFS through reviewed, explicitly approved mappings; preserve dry-run default.
 5. Add persistent replay protection, key rotation/revocation and downgrade tests.
 6. Add host software mocks for e-ink/LED event mapping; physical testing remains a separate owner-run step.
