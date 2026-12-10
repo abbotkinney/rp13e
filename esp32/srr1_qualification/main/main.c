@@ -46,6 +46,7 @@ void app_main(void) {
         0xb4u,0x10u,0xffu,0x61u,0xf2u,0x00u,0x15u,0xadu
     };
     uint8_t digest[32];
+    uint8_t invalid_signature[64];
     const uint32_t iterations = 100000u;
     uint32_t i;
     int64_t start, end;
@@ -80,6 +81,12 @@ void app_main(void) {
         abort();
     }
     ESP_LOGI(TAG, "libsodium Ed25519 RFC 8032 known-answer test PASS");
+    memcpy(invalid_signature, ed25519_signature, sizeof(invalid_signature));
+    invalid_signature[0] ^= 0x01u;
+    if (srr1_espidf_ed25519_verify(&empty_message, 0u, invalid_signature, &crypto_context) != 0) {
+        ESP_LOGE(TAG, "Ed25519 verifier accepted a modified signature");
+        abort();
+    }
     srr1_espidf_clear_trusted_public_key(&crypto_context);
     if (srr1_espidf_ed25519_verify(&empty_message, 0u, ed25519_signature, &crypto_context) != 0) {
         ESP_LOGE(TAG, "Ed25519 verifier accepted a signature without a trusted key");
