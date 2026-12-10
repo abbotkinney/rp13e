@@ -26,7 +26,8 @@ class SemanticRegistryTests(unittest.TestCase):
     def test_verified_requires_evidence(self):
         with self.assertRaises(ValueError): CapabilityEvidence("m","c","verified")
     def test_netdata_interview_verifies_only_end_to_end_capability(self):
-        payload={"tools":[{"name":"list_nodes"},{"name":"query_metrics"},{"name":"execute_function"}],
+        payload={"tools":[{"name":"list_nodes"},{"name":"list_metrics"},{"name":"get_metrics_details"},
+          {"name":"query_metrics"},{"name":"execute_function"}],
           "node_discovery":{"nodes":["node"]},"metric_tool":"query_metrics",
           "tool_invocations":[{"name":"list_metrics","status":"invoked"},
             {"name":"get_metrics_details","status":"invoked"}],
@@ -36,7 +37,7 @@ class SemanticRegistryTests(unittest.TestCase):
         self.assertEqual(counts["advertised"],1)
         self.assertEqual(counts["invoked"],3)
         self.assertEqual(counts["verified"],1)
-        self.assertEqual(len(report["reverse_lookup_examples"]["tools_for_service"]),3)
+        self.assertEqual(len(report["reverse_lookup_examples"]["tools_for_service"]),5)
         self.assertEqual(report["reverse_lookup_examples"]["providers_for_metric"],
           ["urn:rp13e:machine:netdata-local-agent"])
     def test_failed_read_only_interview_is_not_counted_as_invoked(self):
