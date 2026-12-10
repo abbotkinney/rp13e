@@ -3,7 +3,7 @@ on:
   push:
     branches: ["research/x64-x256-density", "experiment/netdata-mcp-transport-lab", "experiment/machine-semantic-registry-v0.1"]
   pull_request:
-    branches: ["research/x64-x256-density"]
+    branches: ["research/x64-x256-density", "experiment/netdata-mcp-transport-lab"]
   workflow_dispatch:
 permissions:
   contents: read
