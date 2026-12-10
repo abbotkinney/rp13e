@@ -11,8 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c tests-c/test_srr1.c -o /tmp/test_srr1
+      - run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_node.c tests-c/test_srr1.c -o /tmp/test_srr1
       - run: /tmp/test_srr1
+      - name: SRR-1 node negotiation tests
+        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_node.c tests-c/test_srr1_node.c -o /tmp/test_srr1_node && /tmp/test_srr1_node
   javascript:
     runs-on: ubuntu-latest
     steps:
