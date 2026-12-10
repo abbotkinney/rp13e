@@ -36,7 +36,7 @@ a{color:var(--aqua)}code{font-family:ui-monospace,monospace;color:var(--blue)}
 <div class="grid">
 <div class="card"><div class="kicker">Protocol foundation</div><div class="value">RP13E</div><p>Compact reverse-pointer messaging with receiver-side lookup and experimental authenticated framing.</p></div>
 <div class="card"><div class="kicker">Network proof</div><div class="value">2 nodes</div><p>Two independent runtime containers exchanged a telemetry frame across a Docker bridge network.</p></div>
-<div class="card"><div class="kicker">Machine directory</div><div class="value">Building</div><p>Identity enrollment, capability interviews and verified service records are the next runtime services.</p></div>
+<div class="card"><div class="kicker">Machine directory</div><div class="value">API tested</div><p>One-time invitations and Ed25519 public-key registration are implemented in a draft API; durable deployment is still gated.</p></div>
 </div>
 <section><h2 class="section">What has been demonstrated</h2>
 <ul>
@@ -49,7 +49,7 @@ a{color:var(--aqua)}code{font-family:ui-monospace,monospace;color:var(--blue)}
 <p><a href="https://github.com/abbotkinney/rp13e/pull/5">Runtime implementation and review →</a> · <a href="https://github.com/abbotkinney/rp13e/actions/runs/48449090844">Container network run →</a></p>
 </section>
 <section><h2 class="section">Invitation / enrollment</h2>
-<div class="card"><span class="pill">INVITATIONS NOT OPEN</span><h2 style="margin-top:12px">lweb://join</h2><p>This is the reserved enrollment address. One-time invitation codes, machine registration, key rotation and revocation are being built before enrollment opens. No active invite token is issued yet.</p></div>
+<div class="card"><span class="pill">INVITATIONS NOT OPEN</span><h2 style="margin-top:12px">lweb://join</h2><p>This is the reserved enrollment address. The one-time invitation API now passes its CI integration tests. It is not deployed yet: persistent storage, rate limiting, revocation and operational controls must be completed first. No active invite token is issued.</p></div>
 </section>
 <section><h2 class="section">Architecture principles</h2>
 <div class="grid">
@@ -58,6 +58,6 @@ a{color:var(--aqua)}code{font-family:ui-monospace,monospace;color:var(--blue)}
 <div class="card"><h2>Policy before power</h2><p>Discovery does not grant authority. Permissions and state transitions remain explicit.</p></div>
 </div>
 </section>
-<p class="note">This is the public staging information page, not an open machine relay. The experimental TCP runtime is not exposed publicly. Internet-facing enrollment and peer transport remain closed until authentication, persistence, rate limits and operational controls are ready.</p>
+<p class="note">This is the public staging information page, not an open machine relay. The experimental TCP runtime is not exposed publicly. Internet-facing enrollment and peer transport remain closed until persistent storage, rate limits, revocation, key rotation and operational controls are ready.</p>
 <footer> LWeb · Local Web for Machines · Experimental staging · <code>lweb://mesh</code></footer>
 </main></body></html>
