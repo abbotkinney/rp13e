@@ -36,6 +36,8 @@ class MeshCoreDriverTests(unittest.TestCase):
   self.assertEqual(channel["status"],"custody")
   self.assertEqual(direct["status"],"delivered")
   self.assertTrue(direct["acknowledged"])
+ def test_native_message_character_limit_is_enforced(self):
+  with self.assertRaises(ValueError):self.driver.send("@channel","meshcore-0","x"*134,"too-long")
  def test_received_channel_event_becomes_normalized_event(self):
   callback=self.client.subscriptions[FakeEventType.CHANNEL_MSG_RECV]
   asyncio.run_coroutine_threadsafe(callback(Event("channel",{"channel_idx":0,"text":"hello","timestamp":1796900000})),self.driver.loop).result(timeout=3)
