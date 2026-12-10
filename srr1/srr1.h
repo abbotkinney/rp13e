@@ -20,7 +20,7 @@ int srr1_compare(int32_t,uint8_t,int16_t);
 int srr1_authorized_dispatch(const srr1_instruction_t*,srr1_authorize_fn,void*);
 uint32_t srr1_crc32(const uint8_t*,size_t);
 int srr1_install_manifest(const srr1_storage_t*,uint32_t,const uint8_t*,size_t,const uint8_t[32],const uint8_t[64],const srr1_hash_provider_t*,srr1_verify_fn,void*,unsigned*);
-int srr1_stream_install_begin(srr1_stream_install_t *,const srr1_storage_t *,uint32_t,const uint8_t[32],const uint8_t[64],const srr1_hash_provider_t *,srr1_verify_fn,void *);
+int srr1_stream_install_begin(srr1_stream_install_t *,const srr1_storage_t *,uint32_t,uint32_t,const uint8_t[32],const uint8_t[64],const srr1_hash_provider_t *,srr1_verify_fn,void *);
 int srr1_stream_install_write(srr1_stream_install_t *,uint32_t,const uint8_t *,size_t);
 int srr1_stream_install_finish(srr1_stream_install_t *);
 void srr1_stream_install_abort(srr1_stream_install_t *);
