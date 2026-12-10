@@ -31,9 +31,12 @@ static int sodium_verify(uint32_t id,const uint8_t *m,size_t n,const uint8_t sig
 }
 static int sodium_derive(const uint8_t shared[32],const uint8_t *transcript,size_t n,
     uint8_t i2r[32],uint8_t r2i[32],void *ctx) {
-    uint8_t material[64];(void)ctx;
-    if(!transcript || n==0 || n>512)return -1;
-    if(crypto_generichash(material,sizeof(material),transcript,(unsigned long long)n,shared,32)!=0)return -1;
+    static const uint8_t domain[]="SRR1/RLINK/SESSION/v1";
+    uint8_t material[64],input[544];(void)ctx;
+    if(!transcript || n==0 || n>sizeof(input)-(sizeof(domain)-1u))return -1;
+    memcpy(input,domain,sizeof(domain)-1u);memcpy(input+sizeof(domain)-1u,transcript,n);
+    if(crypto_generichash(material,sizeof(material),input,(unsigned long long)(sizeof(domain)-1u+n),shared,32)!=0) {sodium_memzero(input,sizeof(input));return -1;}
+    sodium_memzero(input,sizeof(input));
     memcpy(i2r,material,32);memcpy(r2i,material+32,32);sodium_memzero(material,sizeof(material));return 0;
 }
 static int sodium_seal(const uint8_t key[32],const uint8_t nonce[24],const uint8_t *aad,size_t aad_n,
