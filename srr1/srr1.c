@@ -61,14 +61,14 @@ int srr1_install_manifest(const srr1_storage_t*s,uint32_t seq,const uint8_t*p,si
  *a=target;return 1;
 }
 
-int srr1_stream_install_begin(srr1_stream_install_t *st,const srr1_storage_t *s,uint32_t seq,
+int srr1_stream_install_begin(srr1_stream_install_t *st,const srr1_storage_t *s,uint32_t seq,uint32_t total_length,
  const uint8_t digest[32],const uint8_t sig[64],const srr1_hash_provider_t *hash,srr1_verify_fn verify,void *ctx) {
  srr1_manifest_info_t old;unsigned active=0;int have;uint8_t head[SRR1_SLOT_HEADER_SIZE],msg[40];
- if(!st||!s||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!seq||!digest||!sig||!hash||!verify||s->slot_capacity<SRR1_SLOT_HEADER_SIZE+4)return -1;
+ if(!st||!s||!total_length||total_length>s->slot_capacity-SRR1_SLOT_HEADER_SIZE-3u||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!seq||!digest||!sig||!hash||!verify||s->slot_capacity<SRR1_SLOT_HEADER_SIZE+4)return -1;
  have=srr1_load_manifest(s,hash,verify,ctx,&active,&old);if(have<0)return -2;if(have&&seq<=old.sequence)return -3;
  signed_message(seq,0,digest,msg);
  /* Signature covers the real payload length, so final verification is deferred. */
- memset(st,0,sizeof(*st));st->storage=s;st->hash=hash;st->verify=verify;st->crypto_ctx=ctx;st->sequence=seq;memcpy(st->digest,digest,32);memcpy(st->signature,sig,64);st->target_slot=have?(active^1u):0u;
+ memset(st,0,sizeof(*st));st->storage=s;st->hash=hash;st->verify=verify;st->crypto_ctx=ctx;st->sequence=seq;st->total_length=total_length;memcpy(st->digest,digest,32);memcpy(st->signature,sig,64);st->target_slot=have?(active^1u):0u;
  st->crc_state=0xffffffffu;st->total_length=0;
  if(hash->init(ctx))return -4;
  memset(head,0xff,sizeof(head));wr32(head+OFF_MAGIC,SRR1_SLOT_MAGIC);wr32(head+OFF_SEQUENCE,seq);
@@ -78,7 +78,7 @@ int srr1_stream_install_begin(srr1_stream_install_t *st,const srr1_storage_t *s,
 }
 int srr1_stream_install_write(srr1_stream_install_t *st,uint32_t offset,const uint8_t *data,size_t length) {
  uint8_t temp[SRR1_STORAGE_CHUNK_SIZE+4];size_t total,aligned,old_tail;
- if(!st||!st->active||(!data&&length)||length==0||length>SRR1_STORAGE_CHUNK_SIZE||offset!=st->expected_offset||length>UINT32_MAX-st->expected_offset)return -1;
+ if(!st||!st->active||(!data&&length)||length==0||length>SRR1_STORAGE_CHUNK_SIZE||offset!=st->expected_offset||length>UINT32_MAX-st->expected_offset||length>st->total_length-st->expected_offset)return -1;
  if(st->hash->update(data,length,st->crypto_ctx))return -2;
  st->crc_state=crc_update(st->crc_state,data,length);old_tail=st->tail_length;memcpy(temp,st->tail,old_tail);memcpy(temp+old_tail,data,length);total=old_tail+length;aligned=total&~(size_t)3u;
  if(aligned&&st->storage->write_slot(st->target_slot,SRR1_SLOT_HEADER_SIZE+st->expected_offset-old_tail,temp,aligned,st->storage->ctx))return -3;
@@ -87,7 +87,7 @@ int srr1_stream_install_write(srr1_stream_install_t *st,uint32_t offset,const ui
 }
 int srr1_stream_install_finish(srr1_stream_install_t *st) {
  uint8_t digest[32],pad[4],crc[4],marker[4];srr1_manifest_info_t check;uint8_t msg[40];int r;
- if(!st||!st->active||!st->expected_offset)return -1;
+ if(!st||!st->active||!st->expected_offset||st->expected_offset!=st->total_length)return -1;
  memset(pad,0xff,sizeof(pad));
  if(st->tail_length&&st->storage->write_slot(st->target_slot,SRR1_SLOT_HEADER_SIZE+st->expected_offset-st->tail_length,pad,4,st->storage->ctx))return -2;
  if(st->hash->final(digest,st->crypto_ctx)||memcmp(digest,st->digest,32))return -3;
