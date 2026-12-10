@@ -13,8 +13,6 @@ pub mod reticulum;
 pub mod ham_adapter;
 pub mod spectrum;
 pub mod spectrum_intelligence;
-pub mod venice;
-pub mod venice_adapter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RouteMetrics {
