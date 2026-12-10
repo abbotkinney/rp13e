@@ -260,8 +260,16 @@ class Handler(BaseHTTPRequestHandler):
             if not n:return self.send_json(404,{"error":"authorized destination node not found"})
             node=json.loads(n["data"])
             if not node.get("send_enabled"):return self.send_json(403,{"error":"destination node is receive-only"})
-        nonce=str(d.get("client_nonce",""));mid="rlm-"+hashlib.sha256((gid+dest+channel+nonce+str(time.time_ns())).encode()).hexdigest()[:24]
-        expires=min(float(d.get("expires_at_epoch",time.time()+120)),time.time()+300)
+        nonce=str(d.get("client_nonce",""))
+        if not nonce or len(nonce)>96:return self.send_json(400,{"error":"client_nonce required (1..96 characters)"})
+        existing=c.execute("SELECT message_id,status,payload,gateway_id,destination_id,channel_id FROM outbox WHERE client_nonce=?",(nonce,)).fetchone()
+        if existing:
+            if (existing["payload"],existing["gateway_id"],existing["destination_id"],existing["channel_id"])!=(payload,gid,dest,channel):return self.send_json(409,{"error":"client_nonce already used for a different request"})
+            return self.send_json(202,{"message_id":existing["message_id"],"state":existing["status"],"idempotent_replay":True})
+        mid="rlm-"+hashlib.sha256((gid+dest+channel+nonce).encode()).hexdigest()[:24]
+        try:expires=min(float(d.get("expires_at_epoch",time.time()+120)),time.time()+300)
+        except (TypeError,ValueError):return self.send_json(400,{"error":"invalid expires_at_epoch"})
+        if expires<=time.time():return self.send_json(410,{"error":"message already expired"})
         try:c.execute("INSERT INTO outbox VALUES(?,?,?,?,?,?,?,?,?,NULL)",(mid,nonce or None,gid,dest,channel,payload,"queued",time.time(),expires));c.commit()
         except sqlite3.IntegrityError:
             row=c.execute("SELECT message_id,status FROM outbox WHERE client_nonce=?",(nonce,)).fetchone();return self.send_json(202,{"message_id":row["message_id"],"state":row["status"]})
@@ -271,6 +279,10 @@ class Handler(BaseHTTPRequestHandler):
         if status not in ("custody","delivered","failed","expired","rejected"):return self.send_json(400,{"error":"invalid receipt status"})
         row=c.execute("SELECT message_id FROM outbox WHERE message_id=? AND gateway_id=?",(mid,gid)).fetchone()
         if not row:return self.send_json(404,{"error":"message not found"})
+        current=c.execute("SELECT status FROM outbox WHERE message_id=?",(mid,)).fetchone()["status"]
+        if current in ("delivered","failed","expired","rejected") and status!=current:
+            return self.send_json(409,{"error":"terminal delivery state cannot be changed","current":current})
+        if current=="delivered" and status!="delivered":return self.send_json(409,{"error":"delivered state is final"})
         c.execute("UPDATE outbox SET status=?,receipt=? WHERE message_id=?",(status,json.dumps(d),mid))
         ro=d.get("route_observation")
         if ro and status in ("delivered","failed"):
