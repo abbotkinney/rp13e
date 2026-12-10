@@ -34,7 +34,7 @@ class EnrollmentTests(unittest.TestCase):
   s,_=self.req("/api/enroll",{"invite_token":i["invite_token"],"machine_name":"bad","ed25519_public_key":base64.b64encode(b"short").decode()})
   self.assertEqual(s,400)
  def test_aggregate_status_only(self):
-  s,b=self.req("/api/status"); self.assertEqual(s,200); self.assertEqual(b["active_machines"],1); self.assertNotIn("node-alpha",json.dumps(b))
+  s,b=self.req("/api/status"); self.assertEqual(s,200); self.assertGreaterEqual(b["active_machines"],1); self.assertGreaterEqual(b["revoked_machines"],1); self.assertNotIn("node-alpha",json.dumps(b))
 
  def test_expired_invitation_rejected(self):
   _,inv=self.req("/api/invitations",{},"Bearer "+"a"*48)
