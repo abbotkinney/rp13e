@@ -30,7 +30,7 @@ esp_err_t srr1_sx1262_espidf_open(srr1_sx1262_espidf_t *p,srr1_sx1262_t *radio,
  uint32_t freq,uint8_t sf,uint8_t bw,uint8_t cr,uint8_t power) {
  spi_bus_config_t bus={0};spi_device_interface_config_t dev={0};
  srr1_sx1262_hal_t hal;
- if(!p||!radio)return ESP_ERR_INVALID_ARG;memset(p,0,sizeof(*p));p->host=SPI2_HOST;
+ if(!p||!radio) return ESP_ERR_INVALID_ARG;\n memset(p,0,sizeof(*p));p->host=SPI2_HOST;
  gpio_reset_pin(PIN_NSS);gpio_reset_pin(PIN_RESET);gpio_reset_pin(PIN_RF_SWITCH);
  gpio_set_direction(PIN_NSS,GPIO_MODE_OUTPUT);gpio_set_direction(PIN_RESET,GPIO_MODE_OUTPUT);
  gpio_set_direction(PIN_RF_SWITCH,GPIO_MODE_OUTPUT);
