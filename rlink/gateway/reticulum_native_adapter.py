@@ -20,18 +20,20 @@ class ReticulumAdapter:
     def _open_link(self,destination_hash):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
         raw=bytes.fromhex(destination_hash)
-        identity=self.RNS.Identity.recall(raw)
-        if identity is None:
+        if not self.RNS.Transport.has_path(raw):
             self.RNS.Transport.request_path(raw)
             deadline=time.monotonic()+self.link_timeout
-            while identity is None and time.monotonic()<deadline:
-                time.sleep(0.25);identity=self.RNS.Identity.recall(raw)
-        if identity is None:raise TimeoutError("Reticulum identity/path was not discovered")
+            while not self.RNS.Transport.has_path(raw) and time.monotonic()<deadline:time.sleep(0.25)
+        if not self.RNS.Transport.has_path(raw):raise TimeoutError("Reticulum path was not discovered")
+        identity=self.RNS.Identity.recall(raw)
+        if identity is None:raise TimeoutError("Reticulum identity was not available after path discovery")
         destination=self.RNS.Destination(identity,self.RNS.Destination.OUT,self.RNS.Destination.SINGLE,self.app_name,*self.aspects)
         established=threading.Event();closed=threading.Event()
         def on_established(link):
             def received(data,packet):
-                with self.lock:self.inbound.append({"source_id":destination_hash,"payload":bytes(data),"received_at":time.time()})
+                rssi=packet.get_rssi() if hasattr(packet,"get_rssi") else None
+                snr=packet.get_snr() if hasattr(packet,"get_snr") else None
+                with self.lock:self.inbound.append({"source_id":destination_hash,"payload":bytes(data),"received_at":time.time(),"rssi_dbm":rssi,"snr_db":snr})
             link.set_packet_callback(received)
             established.set()
         def on_closed(link):closed.set()
