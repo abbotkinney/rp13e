@@ -20,7 +20,7 @@ python3 tools/show_tables.py
 This generates demo fixtures in `generated/`:
 - `anchors.bin` — packed WGS84 E7 anchor coordinates.
 - `atoms.bin` and `atoms.index.json` — UTF-8 atom payload and index.
-- `tables.bin` — provisional JSON-encoded expansion-rule fixture.
+- `tables.bin` — provisional JSON-encoded expansion-rule fixture.\n- `manifest.json` — row metadata and SHA-256 digests for generated demo files.
 
 See [docs/TABLE-DEMO-FIXTURE-V1.md](docs/TABLE-DEMO-FIXTURE-V1.md) for
 byte layouts, corrected hex, CRC, and limitations.
