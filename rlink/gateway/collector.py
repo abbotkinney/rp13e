@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Dependency-free R-LINK gateway collector. No radio drivers; gateways own all transports."""
+import hashlib, hmac, json, os, sqlite3, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs, unquote
+from pathlib import Path
+
+DB=os.environ.get("RLINK_DB_PATH","/data/rlink.sqlite3")
+BIND=os.environ.get("RLINK_BIND","127.0.0.1")
+PORT=int(os.environ.get("RLINK_PORT","8787"))
+MAX_BODY=256*1024
+def token_map():
+    try:return json.loads(os.environ.get("RLINK_GATEWAY_TOKEN_SHA256","{}"))
+    except json.JSONDecodeError:return {}
+def digest(value):return hashlib.sha256(value.encode()).hexdigest()
+def auth(handler,expected):
+    supplied=handler.headers.get("Authorization","")
+    token=supplied[7:] if supplied.startswith("Bearer ") else ""
+    return bool(token and expected and hmac.compare_digest(digest(token),expected))
+def db():
+    Path(DB).parent.mkdir(parents=True,exist_ok=True)
+    c=sqlite3.connect(DB,timeout=10);c.row_factory=sqlite3.Row
+    c.executescript("""
+    PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS gateways(gateway_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS nodes(node_id TEXT NOT NULL,gateway_id TEXT NOT NULL,data TEXT NOT NULL,updated REAL NOT NULL,PRIMARY KEY(node_id,gateway_id));
+    CREATE TABLE IF NOT EXISTS channels(channel_id TEXT NOT NULL,gateway_id TEXT NOT NULL,data TEXT NOT NULL,updated REAL NOT NULL,PRIMARY KEY(channel_id,gateway_id));
+    CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE NOT NULL,gateway_id TEXT NOT NULL,data TEXT NOT NULL,observed REAL NOT NULL);
+    CREATE INDEX IF NOT EXISTS events_observed ON events(observed);
+    CREATE TABLE IF NOT EXISTS outbox(message_id TEXT PRIMARY KEY,client_nonce TEXT UNIQUE,gateway_id TEXT NOT NULL,destination_id TEXT NOT NULL,channel_id TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL,created REAL NOT NULL,expires REAL NOT NULL,receipt TEXT);
+    """)
+    return c
+def clean_event(e,gid):
+    allowed={"event_id","transport","gateway_id","node_id","destination_id","channel_id","channel_label","preset","direction","observed_at","payload_bytes","delivery_state","rssi_dbm","snr_db","hop_count","message_kind","privacy_class","payload_preview"}
+    x={k:v for k,v in e.items() if k in allowed}
+    x["gateway_id"]=gid
+    x["privacy_class"]=x.get("privacy_class","redacted")
+    if x["privacy_class"] in ("private","redacted"):x["payload_preview"]=None
+    x.setdefault("payload_bytes",0);x.setdefault("delivery_state","observed")
+    if not x.get("event_id"):raise ValueError("event_id required")
+    if not x.get("node_id") or not x.get("channel_id") or not x.get("transport"):raise ValueError("transport, node_id and channel_id required")
+    return x
+class Handler(BaseHTTPRequestHandler):
+    server_version="RLinkCollector/1"
+    def log_message(self,fmt,*args):print("%s - %s"%(self.address_string(),fmt%args),flush=True)
+    def send_json(self,code,obj):
+        b=json.dumps(obj,separators=(",",":")).encode();self.send_response(code);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(b)));self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(b)
+    def body(self):
+        n=int(self.headers.get("Content-Length","0"))
+        if n<0 or n>MAX_BODY:raise ValueError("body limit exceeded")
+        return json.loads(self.rfile.read(n) or b"{}")
+    def gateway_auth(self,gid):return auth(self,token_map().get(gid,""))
+    def do_GET(self):
+        p=urlparse(self.path);path=p.path
+        if path=="/health":return self.send_json(200,{"ok":True,"service":"rlink-collector"})
+        if path=="/api/v1/snapshot":return self.snapshot()
+        if path=="/api/v1/events":return self.sse()
+        if path=="/api/v1/gateways":return self.list_table("gateways")
+        if path=="/api/v1/nodes":return self.list_table("nodes")
+        if path=="/api/v1/channels":return self.list_table("channels")
+        parts=path.strip("/").split("/")
+        if len(parts)==5 and parts[:3]==["api","v1","gateways"] and parts[4]=="outbox":
+            gid=unquote(parts[3])
+            if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
+            c=db();rows=c.execute("SELECT * FROM outbox WHERE gateway_id=? AND status='queued' AND expires>? ORDER BY created LIMIT 64",(gid,time.time())).fetchall()
+            return self.send_json(200,{"messages":[dict(message_id=r["message_id"],destination_id=r["destination_id"],channel_id=r["channel_id"],payload=r["payload"],expires_at=r["expires"]) for r in rows]})
+        return self.send_json(404,{"error":"not found"})
+    def list_table(self,table):
+        c=db()
+        if table=="gateways":rows=c.execute("SELECT data FROM gateways").fetchall()
+        elif table=="nodes":rows=c.execute("SELECT data FROM nodes").fetchall()
+        else:rows=c.execute("SELECT data FROM channels").fetchall()
+        return self.send_json(200,{"items":[json.loads(r["data"]) for r in rows]})
+    def snapshot(self):
+        now=time.time();c=db()
+        gateways=[json.loads(r["data"]) for r in c.execute("SELECT data FROM gateways")]
+        nodes=[json.loads(r["data"]) for r in c.execute("SELECT data FROM nodes")]
+        events=[json.loads(r["data"]) for r in c.execute("SELECT data FROM events ORDER BY observed DESC LIMIT 100")]
+        def totals(window):
+            row=c.execute("SELECT COUNT(*) n,COALESCE(SUM(json_extract(data,'$.payload_bytes')),0) b FROM events WHERE observed>=?",(now-window,)).fetchone()
+            return {"messages":row["n"],"bytes":row["b"]}
+        channels={}
+        presets={}
+        for r in c.execute("SELECT data,observed FROM events WHERE observed>=?",(now-60,)):
+            e=json.loads(r["data"]);key=(e["transport"],e["channel_id"],e.get("preset",""))
+            a=channels.setdefault(key,{"transport":key[0],"channel_id":key[1],"channel_label":e.get("channel_label",key[1]),"preset":key[2],"messages_1m":0,"bytes_1m":0})
+            a["messages_1m"]+=1;a["bytes_1m"]+=int(e.get("payload_bytes",0))
+            pk=(key[0],key[2]);q=presets.setdefault(pk,{"transport":pk[0],"preset":pk[1],"messages_1m":0,"bytes_1m":0});q["messages_1m"]+=1;q["bytes_1m"]+=int(e.get("payload_bytes",0))
+        routes=[]
+        for g in gateways:
+            g["online"]=now-float(g.get("updated_epoch",now))<90
+        for ch in channels.values():pass
+        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes})
+    def sse(self):
+        self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
+        last=int(parse_qs(urlparse(self.path).query).get("after",["0"])[0])
+        try:
+            deadline=time.time()+25
+            while time.time()<deadline:
+                c=db();rows=c.execute("SELECT id,data FROM events WHERE id>? ORDER BY id LIMIT 100",(last,)).fetchall()
+                for r in rows:
+                    last=r["id"];payload=json.dumps({"type":"traffic","event":json.loads(r["data"])},separators=(",",":"))
+                    self.wfile.write(("id: %d\ndata: %s\n\n"%(last,payload)).encode());self.wfile.flush()
+                if not rows:self.wfile.write(b": keepalive\n\n");self.wfile.flush()
+                time.sleep(1)
+        except (BrokenPipeError,ConnectionResetError):pass
+    def do_POST(self):
+        p=urlparse(self.path);parts=p.path.strip("/").split("/")
+        try:data=self.body()
+        except Exception as e:return self.send_json(400,{"error":str(e)})
+        if p.path=="/api/v1/messages":return self.submit_message(data)
+        if len(parts)==5 and parts[:3]==["api","v1","gateways"] and parts[4]=="events":
+            gid=unquote(parts[3])
+            if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
+            return self.ingest(gid,data)
+        if len(parts)==5 and parts[:3]==["api","v1","gateways"] and parts[4]=="receipts":
+            gid=unquote(parts[3])
+            if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
+            return self.receipts(gid,data)
+        if len(parts)==5 and parts[:3]==["api","v1","channels"] and parts[4]=="join":
+            return self.send_json(202,{"joined":True,"channel_id":unquote(parts[3]),"note":"Subscription is local to this dashboard session; no RF transmission."})
+        return self.send_json(404,{"error":"not found"})
+    def ingest(self,gid,data):
+        c=db();now=time.time();gateway=data.get("gateway",{"gateway_id":gid,"authorized":True})
+        if gateway.get("gateway_id")!=gid:return self.send_json(400,{"error":"gateway_id mismatch"})
+        gateway["gateway_id"]=gid;gateway["authorized"]=True;gateway["updated_epoch"]=now
+        c.execute("INSERT OR REPLACE INTO gateways VALUES(?,?,?)",(gid,json.dumps(gateway),now))
+        for n in data.get("nodes",[]):
+            n["gateway_id"]=gid;n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","")
+            c.execute("INSERT OR REPLACE INTO nodes VALUES(?,?,?,?)",(str(n["node_id"]),gid,json.dumps(n),now))
+        for ch in data.get("channels",[]):
+            ch["gateway_id"]=gid;ch["transport"]=gateway.get("transport",ch.get("transport","unknown"))
+            c.execute("INSERT OR REPLACE INTO channels VALUES(?,?,?,?)",(str(ch["channel_id"]),gid,json.dumps(ch),now))
+        inserted=0
+        try:
+            for raw in data.get("events",[]):
+                e=clean_event(raw,gid);c.execute("INSERT OR IGNORE INTO events(event_id,gateway_id,data,observed) VALUES(?,?,?,?)",(e["event_id"],gid,json.dumps(e),now));inserted+=c.execute("SELECT changes()").fetchone()[0]
+        except Exception as e:c.rollback();return self.send_json(400,{"error":str(e)})
+        c.commit();return self.send_json(202,{"accepted":inserted,"gateway_id":gid})
+    def submit_message(self,d):
+        expected=os.environ.get("RLINK_ROOM_TOKEN_SHA256","")
+        if not auth(self,expected):return self.send_json(401,{"error":"room session authentication required"})
+        gid=str(d.get("gateway_id",""));dest=str(d.get("destination_id",""));channel=str(d.get("channel_id",""));payload=str(d.get("payload",""))
+        if not all([gid,dest,channel,payload]) or len(payload.encode())>180:return self.send_json(400,{"error":"gateway, destination, channel and <=180-byte payload required"})
+        c=db();g=c.execute("SELECT data FROM gateways WHERE gateway_id=?",(gid,)).fetchone()
+        n=c.execute("SELECT data FROM nodes WHERE gateway_id=? AND node_id=?",(gid,dest)).fetchone()
+        if not g or not n:return self.send_json(404,{"error":"authorized gateway or node not found"})
+        gateway=json.loads(g["data"]);node=json.loads(n["data"])
+        if not gateway.get("authorized") or not gateway.get("send_enabled") or not node.get("send_enabled"):return self.send_json(403,{"error":"gateway/node is receive-only or not authorized"})
+        if not c.execute("SELECT 1 FROM channels WHERE gateway_id=? AND channel_id=?",(gid,channel)).fetchone():return self.send_json(404,{"error":"channel not advertised by gateway"})
+        nonce=str(d.get("client_nonce",""));mid="rlm-"+hashlib.sha256((gid+dest+channel+nonce+str(time.time_ns())).encode()).hexdigest()[:24]
+        expires=min(float(d.get("expires_at_epoch",time.time()+120)),time.time()+300)
+        try:c.execute("INSERT INTO outbox VALUES(?,?,?,?,?,?,?,?,?,NULL)",(mid,nonce or None,gid,dest,channel,payload,"queued",time.time(),expires));c.commit()
+        except sqlite3.IntegrityError:
+            row=c.execute("SELECT message_id,status FROM outbox WHERE client_nonce=?",(nonce,)).fetchone();return self.send_json(202,{"message_id":row["message_id"],"state":row["status"]})
+        return self.send_json(202,{"message_id":mid,"state":"queued","note":"Gateway must re-authorize and submit through its native stack."})
+    def receipts(self,gid,d):
+        c=db();mid=str(d.get("message_id",""));status=str(d.get("status",""))
+        if status not in ("custody","delivered","failed","expired","rejected"):return self.send_json(400,{"error":"invalid receipt status"})
+        row=c.execute("SELECT message_id FROM outbox WHERE message_id=? AND gateway_id=?",(mid,gid)).fetchone()
+        if not row:return self.send_json(404,{"error":"message not found"})
+        c.execute("UPDATE outbox SET status=?,receipt=? WHERE message_id=?",(status,json.dumps(d),mid));c.commit()
+        return self.send_json(202,{"message_id":mid,"state":status})
+if __name__=="__main__":
+    print("R-LINK collector listening on %s:%d"%(BIND,PORT),flush=True)
+    ThreadingHTTPServer((BIND,PORT),Handler).serve_forever()
