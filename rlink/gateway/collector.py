@@ -131,6 +131,9 @@ class Handler(BaseHTTPRequestHandler):
         c=db();now=time.time();gateway=data.get("gateway",{"gateway_id":gid,"authorized":True})
         if gateway.get("gateway_id")!=gid:return self.send_json(400,{"error":"gateway_id mismatch"})
         gateway["gateway_id"]=gid;gateway["authorized"]=True;gateway["updated_epoch"]=now
+        gateway.setdefault("endpoint_id",gid);gateway.setdefault("last_seen",time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)))
+        gateway.setdefault("overlay","local");gateway.setdefault("receive_enabled",True);gateway.setdefault("send_enabled",False);gateway.setdefault("capabilities",["receive"])
+        if gateway.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss"):return self.send_json(400,{"error":"gateway transport must be explicitly declared"})
         c.execute("INSERT OR REPLACE INTO gateways VALUES(?,?,?)",(gid,json.dumps(gateway),now))
         for n in data.get("nodes",[]):
             n["gateway_id"]=gid;n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","")
