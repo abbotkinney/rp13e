@@ -1,6 +1,6 @@
 # R-LINK Stabilization v0.2
 
-**Status:** implementation branch; CI verification pending. This milestone does not enable radio hardware, public transmission, or a public deployment.
+**Status:** implementation branch; CI run #305 passed on commit `5d3c5d3735b66898316f9570d7124e05f53736bf`. This milestone does not enable radio hardware, public transmission, or a public deployment.
 
 ## Product boundary
 
@@ -33,4 +33,4 @@ R-LINK does not implement a second radio MAC. The firmware or native stack attac
 
 ## Acceptance evidence
 
-CI must pass on this branch for Rust tests, Clippy, table validation, Python compile/tests, C99 header checks, Docker image build, container health/page/API smoke tests and Docker Compose configuration validation. Until that run is green, v0.2 is not complete.
+CI run #305 passed: Rust tests, Clippy, table validation, Python compilation/tests, C99 header checks, Docker Compose configuration validation, Docker image build and container health/page/public-snapshot smoke tests. The follow-up documentation-only commit should retain this result; rerun CI after subsequent code changes.
