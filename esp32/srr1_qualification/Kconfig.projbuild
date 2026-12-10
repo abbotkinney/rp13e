@@ -1,0 +1,13 @@
+menu "SRR-1 experimental qualification"
+
+config SRR1_ENABLE_MANIFEST_STORAGE
+    bool "Enable experimental SRR-1 manifest flash adapter"
+    default n
+    help
+        Enables access to the reserved srr_a and srr_b data partitions.
+        Keep disabled unless flash layout, power-failure behavior, signer
+        verification, rollback protection and hardware qualification have
+        all been reviewed. This option does not enable manifest installation
+        by itself; an independently reviewed Ed25519 verifier is still needed.
+
+endmenu

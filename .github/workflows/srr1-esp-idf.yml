@@ -1,0 +1,28 @@
+name: SRR-1 ESP-IDF compile qualification
+on:
+  push:
+    branches: [experiment/srr-1-memory-runtime]
+    paths: ['esp32/**','srr1/**','.github/workflows/srr1-esp-idf.yml']
+  pull_request:
+    paths: ['esp32/**','srr1/**','.github/workflows/srr1-esp-idf.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: srr1-esp-idf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-esp32s3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ESP-IDF v5.3.6
+        uses: espressif/install-esp-idf-action@v1
+        with:
+          version: "v5.3.6"
+      - name: Compile Seeed XIAO ESP32-S3 qualification firmware
+        shell: bash
+        run: |
+          cd esp32/srr1_qualification
+          idf.py set-target esp32s3
+          idf.py build
