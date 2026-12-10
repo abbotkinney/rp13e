@@ -109,15 +109,20 @@ participants have consented to display message text in the room.
 
 ## MeshCore host process
 
-Run the MeshCore Companion/native stack on the gateway host and expose its
-local authenticated bridge contract: `GET /api/v1/state` returns contacts,
-channels, optional normalized events and observations; `POST
-/api/v1/channel/send` accepts channel_id, text, message_id and idempotency_key.
-Set `RLINK_NATIVE_DRIVER=meshcore`, `RLINK_TRANSPORT=meshcore`,
-`RLINK_MESHCORE_BRIDGE_URL`, `RLINK_MESHCORE_BRIDGE_TOKEN`, and the local
-adapter token, then run the same host service. This path is channel-datagram
-only; it does not claim per-peer unicast. The Companion bridge must call the
-native MeshCore stack and must not implement a second MAC.
+Install the official native client with `python -m pip install meshcore`.
+Set `RLINK_NATIVE_DRIVER=meshcore`, `RLINK_TRANSPORT=meshcore`, a
+`RLINK_MESHCORE_PORT` (serial), `RLINK_MESHCORE_HOST` plus
+`RLINK_MESHCORE_TCP_PORT`, or `RLINK_MESHCORE_BLE_ADDRESS` (optionally
+`RLINK_MESHCORE_BLE_PIN`). The host service uses the official `meshcore_py`
+client for contacts, channel inventory, channel messages, direct contact
+messages, incoming events and ACK observation. It advertises unicast only
+through contact public keys; channel broadcasts use the native channel index.
+Direct messages are marked private and never exposed in the room chat stream.
+Channel message previews are redacted unless
+`RLINK_MESHCORE_PRIVACY_CLASS=community` is deliberately set. The Companion
+bridge implementation remains an optional fallback when no native connection
+setting is supplied. The native stack owns BLE/serial framing, path behavior,
+flood policy and radio scheduling.
 
 ## KISS/AX.25
 
