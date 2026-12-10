@@ -24,7 +24,7 @@ class ChirpBridgeClient:
         return value.lower()
     def put_blob(self,content_hash,content):
         h=self._hash(content_hash)
-        if len(content)>1024*1024:raise ValueError("blob exceeds Chirp Bridge daemon's 1 MiB limit")
+        if len(content)>20*1024*1024:raise ValueError("blob exceeds Chirp Bridge daemon's 20 MiB limit")
         status,_=self._request(self.blob_base+"/api/blobs/"+h,"PUT",content,token=self.device_token)
         return status
     def get_blob(self,content_hash):
