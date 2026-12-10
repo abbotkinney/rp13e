@@ -21,3 +21,8 @@ jobs:
           else
             echo "Two-machine test is not part of this pull request; skipping."
           fi
+          if [ -f tests/test_machine_runtime_socket.py ]; then
+            python -m unittest discover -s tests -p "test_machine_runtime_socket.py" -v
+          else
+            echo "Machine runtime socket test is not part of this pull request; skipping."
+          fi
