@@ -72,7 +72,9 @@ class MeshCorePyDriver:
         self.thread=threading.Thread(target=self.loop.run_forever,daemon=True);self.thread.start()
         self.client=client;self.EventType=event_type
         if self.client is None:self._run(self._connect())
-        else:\n            self._register_subscriptions()\n            self._run(self.client.start_auto_message_fetching())
+        else:
+            self._register_subscriptions()
+            self._run(self.client.start_auto_message_fetching())
     def _run(self,coro,timeout=20):
         return self._asyncio.run_coroutine_threadsafe(coro,self.loop).result(timeout=timeout)
     async def _connect(self):
