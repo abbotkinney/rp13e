@@ -77,7 +77,9 @@ class MeshCorePyDriver:
         self._asyncio=asyncio;self._lock=threading.Lock();self.events=[]
         self.loop=asyncio.new_event_loop()
         self.thread=threading.Thread(target=self.loop.run_forever,daemon=True);self.thread.start()
-        self.client=client;self.EventType=event_type\n        self.allowed_contacts=set()\n        self.allowed_channels=set()
+        self.client=client;self.EventType=event_type
+        self.allowed_contacts=set()
+        self.allowed_channels=set()
         if self.client is None:self._run(self._connect())
         else:
             self._register_subscriptions()
@@ -116,15 +118,20 @@ class MeshCorePyDriver:
         contacts_result=await self.client.commands.get_contacts()
         contacts={} if contacts_result.type==self.EventType.ERROR else (contacts_result.payload or {})
         nodes=[]
-        self.allowed_contacts=set()\n        for key,contact in contacts.items():
-            public_key=str(contact.get("public_key") or key)\n            self.allowed_contacts.add(public_key)
+        self.allowed_contacts=set()
+        for key,contact in contacts.items():
+            public_key=str(contact.get("public_key") or key)
+            self.allowed_contacts.add(public_key)
             nodes.append({"node_id":public_key,"label":contact.get("adv_name") or public_key[:12],"callsign":contact.get("adv_name") or "","receive_enabled":True,"send_enabled":bool(public_key)})
         channels=[]
         for idx in range(8):
             result=await self.client.commands.get_channel(idx)
             if result.type==self.EventType.ERROR:continue
             info=result.payload or {};name=str(info.get("name") or info.get("channel_name") or "")
-            if name:\n                self.allowed_channels.add(idx)\n                channels.append({"channel_id":"meshcore-"+str(idx),"channel_label":name,"channel_index":idx,"send_enabled":True})\n        channels.append({"channel_id":"meshcore-dm","channel_label":"Direct messages","send_enabled":True})
+            if name:
+                self.allowed_channels.add(idx)
+                channels.append({"channel_id":"meshcore-"+str(idx),"channel_label":name,"channel_index":idx,"send_enabled":True})
+        channels.append({"channel_id":"meshcore-dm","channel_label":"Direct messages","send_enabled":True})
         with self._lock:events,self.events=self.events,[]
         return {"nodes":nodes,"channels":channels,"events":events}
     def snapshot(self):return self._run(self._snapshot())
@@ -132,10 +139,14 @@ class MeshCorePyDriver:
         if len(payload)>133:raise ValueError("MeshCore message exceeds 133-character native limit")
         if destination=="@channel":
             if not channel.startswith("meshcore-") or channel=="meshcore-dm":raise PermissionError("select a MeshCore channel")
-            idx=int(channel.split("-",1)[1])\n            if idx not in self.allowed_channels:raise PermissionError("MeshCore channel is not in the native channel inventory")\n            result=await self.client.commands.send_chan_msg(idx,payload)
+            idx=int(channel.split("-",1)[1])
+            if idx not in self.allowed_channels:raise PermissionError("MeshCore channel is not in the native channel inventory")
+            result=await self.client.commands.send_chan_msg(idx,payload)
             if result.type==self.EventType.ERROR:raise DriverError(str(result.payload))
             return {"status":"custody","native_stack":"meshcore_py","message_id":message_id,"channel_index":idx}
-        if channel!="meshcore-dm":raise PermissionError("MeshCore direct contacts require the Direct messages logical channel")\n        if destination not in self.allowed_contacts:raise PermissionError("MeshCore destination is not in the native contact inventory")\n        result=await self.client.commands.send_msg(destination,payload)
+        if channel!="meshcore-dm":raise PermissionError("MeshCore direct contacts require the Direct messages logical channel")
+        if destination not in self.allowed_contacts:raise PermissionError("MeshCore destination is not in the native contact inventory")
+        result=await self.client.commands.send_msg(destination,payload)
         if result.type==self.EventType.ERROR:raise DriverError(str(result.payload))
         expected=(result.payload or {}).get("expected_ack")
         if expected:
