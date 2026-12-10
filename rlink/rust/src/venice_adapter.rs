@@ -35,10 +35,10 @@ impl MeshtasticBleAdapter {
 fn map_meshtastic_error(e:SendError)->AdapterSendError{match e{SendError::NotReady=>AdapterSendError::NotReady,SendError::TooLong=>AdapterSendError::TooLarge}}
 fn normalize_meshtastic(p:RxPacket,channel:&str,now:u64)->NormalizedRx{NormalizedRx{transport:"meshtastic",source_id:format!("{:08x}",p.from),destination_id:Some(format!("{:08x}",p.to)),channel_id:channel.to_string(),payload:p.payload,rssi_dbm:None,snr_cdb:None,received_at_ms:now}}
 
-pub struct MeshCoreBleAdapter { link:McLink,channel_label:String,interface_id:u32,preset:String }
+pub struct MeshCoreBleAdapter { link:McLink,channel_label:String,channel_id:String,interface_id:u32,preset:String }
 impl MeshCoreBleAdapter {
  pub fn new(interface_id:u32,app_name:String,channel_index:u8,channel_name:String,channel_secret:Option<[u8;16]>,data_type:u16,channel_label:String,preset:String)->Result<Self,crate::venice::meshcore::McConfigError>{
-  Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label,interface_id,preset})
+  let channel_id=format!("{}:{}",channel_label,channel_index);Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label,channel_id,interface_id,preset})
  }
  pub fn connected(&mut self){self.link.connected()}
  pub fn mtu_set(&mut self){self.link.mtu_set()}
@@ -49,7 +49,7 @@ impl MeshCoreBleAdapter {
  pub fn next_event(&mut self)->Option<McEvent>{self.link.pop_event()}
  /// MeshCore's existing channel-datagram command is flooded. This wrapper does not claim node unicast.
  pub fn send_channel(&mut self,payload:&[u8])->Result<(),AdapterSendError>{self.link.send(payload).map_err(|e|match e{McSendError::NotReady=>AdapterSendError::NotReady,McSendError::TooLong=>AdapterSendError::TooLarge})}
- pub fn take_rx(&mut self,now:u64)->Vec<NormalizedRx>{let mut out=Vec::new();while let Some(e)=self.link.pop_event(){if let McEvent::Rx(rx)=e{out.push(NormalizedRx{transport:"meshcore",source_id:"meshcore-channel".into(),destination_id:None,channel_id:format!("{}:{}",self.channel_label,rx.channel),payload:rx.payload,rssi_dbm:None,snr_cdb:Some((rx.snr_db*100.0) as i16),received_at_ms:now});}}out}
+ pub fn take_rx(&mut self,now:u64)->Vec<NormalizedRx>{let mut out=Vec::new();while let Some(e)=self.link.pop_event(){if let McEvent::Rx(rx)=e{out.push(NormalizedRx{transport:"meshcore",source_id:"meshcore-channel".into(),destination_id:None,channel_id:self.channel_id.clone(),payload:rx.payload,rssi_dbm:None,snr_cdb:Some((rx.snr_db*100.0) as i16),received_at_ms:now});}}out}
 }
 
 impl PacketBoundary for MeshtasticBleAdapter {
