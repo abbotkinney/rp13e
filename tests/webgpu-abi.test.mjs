@@ -11,5 +11,5 @@ test("table bytes must be whole bounded rows",()=>{assert.throws(()=>packFixedTa
 
 test("GPU lookup input rejects non-u32 indices before coercion",()=>{
  const p=packFixedTableCPU(bytes,adapter);
- assert.throws(()=>lookupFixedRowsCPU(p.words,p.rowCount,p.strideWords,[1.5]),/invalid/i);
+ assert.throws(()=>lookupFixedRowsCPU(p.words,p.rowCount,p.strideWords,[1.5]),/u32/i);
 });
