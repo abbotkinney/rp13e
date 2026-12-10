@@ -6,6 +6,9 @@
 
 pub mod adapter;
 pub mod adapters;
+pub mod admission;
+pub mod display;
+pub mod envelope;
 pub mod compression;
 pub mod chirp_gateway;
 pub mod learning;
