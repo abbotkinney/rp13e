@@ -16,7 +16,8 @@
 #define CMD_CLEAR_IRQ 0x02u
 #define CMD_GET_RX_STATUS 0x13u
 #define CMD_GET_PACKET_STATUS 0x14u
-#define CMD_WRITE_BUFFER 0x0Eu\n#define CMD_WRITE_REGISTER 0x0Du
+#define CMD_WRITE_BUFFER 0x0Eu
+#define CMD_WRITE_REGISTER 0x0Du
 #define CMD_READ_BUFFER 0x1Eu
 #define IRQ_TX_DONE 0x0001u
 #define IRQ_RX_DONE 0x0002u
@@ -42,7 +43,8 @@ static int read_cmd(srr1_sx1262_t *d,uint8_t op,const uint8_t *p,size_t pn,uint8
  if(total>sizeof(tx)||(!p&&pn)||(!out&&n)||wait_busy(d,100)!=0)return -1;
  tx[0]=op;if(pn)memcpy(tx+1,p,pn);
  if(d->hal.transfer(d->hal.ctx,tx,rx,total)!=0||wait_busy(d,100)!=0)return -1;
- if(n) memcpy(out,rx+1+pn+1,n);\n return 0;
+ if(n) memcpy(out,rx+1+pn+1,n);
+ return 0;
 }
 static int clear_irq(srr1_sx1262_t *d) {
  const uint8_t b[2]={0xff,0xff};return write_cmd(d,CMD_CLEAR_IRQ,b,2);
@@ -81,7 +83,10 @@ int srr1_sx1262_init(srr1_sx1262_t *d,const srr1_sx1262_hal_t *hal,
  b[0]=power;b[1]=0x04;if(write_cmd(d,CMD_SET_TX_PARAMS,b,2)!=0)return -1;
  b[0]=0x00;b[1]=0x00;if(write_cmd(d,CMD_SET_BUFFER_BASE,b,2)!=0)return -1;
  b[0]=sf;b[1]=bw;b[2]=cr;b[3]=0x00;
- if(write_cmd(d,CMD_SET_MOD_PARAMS,b,4)!=0)return -1;\n /* Raw 16-bit LoRa sync word at SX126x register 0x0740. */\n b[0]=0x07;b[1]=0x40;b[2]=(uint8_t)(sync_word>>8);b[3]=(uint8_t)sync_word;\n if(write_cmd(d,CMD_WRITE_REGISTER,b,4)!=0)return -1;
+ if(write_cmd(d,CMD_SET_MOD_PARAMS,b,4)!=0)return -1;
+ /* Raw 16-bit LoRa sync word at SX126x register 0x0740. */
+ b[0]=0x07;b[1]=0x40;b[2]=(uint8_t)(sync_word>>8);b[3]=(uint8_t)sync_word;
+ if(write_cmd(d,CMD_WRITE_REGISTER,b,4)!=0)return -1;
  b[0]=0x00;b[1]=0x08;b[2]=0x00;b[3]=SRR1_SX1262_MAX_PACKET;
  b[4]=0x01;b[5]=0x00;
  if(write_cmd(d,CMD_SET_PACKET_PARAMS,b,6)!=0)return -1;
