@@ -16,7 +16,8 @@ typedef struct {
 typedef struct {
  srr1_sx1262_hal_t hal;
  uint32_t frequency_hz;
- uint8_t spreading_factor,bandwidth_code,coding_rate,power_dbm;\n uint16_t sync_word;
+ uint8_t spreading_factor,bandwidth_code,coding_rate,power_dbm;
+ uint16_t sync_word;
  uint8_t tx_base,rx_base;
  int16_t last_rssi_dbm;
  int8_t last_snr_db;
