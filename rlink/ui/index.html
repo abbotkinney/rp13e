@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b16">
+<title>R-LINK // CHIRP CONTROL DECK</title>
+<style>
+:root{--bg:#080b16;--panel:#111a2b;--line:#253653;--fg:#e8efff;--muted:#9baac3;--cyan:#58d9ff;--violet:#b58aff;--pink:#ff77cb;--green:#75ffc1;--amber:#ffc978}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% 0%,#14305b 0,transparent 34%),radial-gradient(circle at 90% 85%,#421d56 0,transparent 35%),var(--bg);color:var(--fg);font:14px ui-monospace,SFMono-Regular,Menlo,monospace;min-height:100vh}
+header{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);background:#080b16dd;position:sticky;top:0;backdrop-filter:blur(12px);z-index:2}
+.brand{font-weight:900;letter-spacing:2px}.brand em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));color:transparent;background-clip:text}
+.status{border:1px solid #765f35;color:var(--amber);border-radius:99px;padding:5px 9px;font-size:11px}
+main{max-width:1180px;margin:auto;padding:22px;display:grid;gap:16px}
+.hero{padding:24px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,#102747bb,#27183abb);display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
+h1{font-size:clamp(26px,5vw,48px);letter-spacing:-2px;margin:0 0 8px;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));color:transparent;background-clip:text}
+h2{font-size:15px;letter-spacing:1px;margin:0 0 12px;color:#dce8ff}p{color:var(--muted);line-height:1.6;margin:6px 0}
+.pill{display:inline-block;padding:5px 9px;border:1px solid var(--line);border-radius:99px;color:var(--cyan);font-size:11px;margin:3px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:#101827dd;border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card h2{display:flex;align-items:center;justify-content:space-between}
+.big{font-size:25px;font-weight:800;color:var(--cyan);margin:8px 0}
+.small{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;border-bottom:1px solid #26334a;padding:9px 7px;vertical-align:top}th{color:var(--muted);font-weight:600}
+.code{background:#070c15;border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;word-break:break-word;color:#c8d8f6;min-height:75px}
+input,select,button{font:inherit;background:#0b1424;color:var(--fg);border:1px solid #354968;border-radius:8px;padding:10px}
+input{width:100%}button{cursor:pointer;background:linear-gradient(90deg,#15415b,#38265b)}button:hover{border-color:var(--cyan)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.waterfall{height:115px;border-radius:10px;background:repeating-linear-gradient(0deg,#132039 0 1px,transparent 1px 14px),linear-gradient(110deg,#0b1629,#111c31);position:relative;overflow:hidden}
+.waterfall:after{content:"NO LIVE SPECTRUM DATA";position:absolute;inset:0;display:grid;place-items:center;color:#8797b3;font-size:11px;letter-spacing:2px;background:#07101a88}
+a{color:var(--cyan)}footer{text-align:center;color:#687995;font-size:11px;padding:20px}
+@media(max-width:800px){.grid{grid-template-columns:1fr 1fr}}@media(max-width:540px){header{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:1fr}main{padding:12px}}
+</style>
+</head>
+<body>
+<header><div class="brand">CHIRP <em>BRIDGE</em> / R-LINK</div><div class="status">● CONFIGURATION SNAPSHOT · NO RADIO ATTACHED</div></header>
+<main>
+<section class="hero">
+ <div><h1>Make a little signal travel.</h1><p>Chirp is the message. R-LINK finds the trail. A perch can hold it. A chirpback tells you what happened.</p><span class="pill">OFFLINE-FIRST</span><span class="pill">TRANSPORT-INDEPENDENT</span><span class="pill">RP13E-COMPATIBLE</span></div>
+ <div><div class="small">NETWORK VOCABULARY</div><div class="big">CHIRP → TRAIL → PERCH → ECHO</div><div class="small">A draft signal is not a delivered message.</div></div>
+</section>
+<section class="grid">
+ <article class="card"><h2>Transport adapters <span class="small" id="transport-count">…</span></h2><div id="transports" class="small">Loading registry…</div></article>
+ <article class="card"><h2>Gateway services <span class="small" id="service-count">…</span></h2><div id="services" class="small">Loading registry…</div></article>
+ <article class="card"><h2>Spectrum intelligence <span class="small">READ-ONLY CONTRACT</span></h2><div class="waterfall"></div><p>Radio capability, permitted profile and measured channel observations must come from a real adapter. Unknown policy remains receive-only.</p></article>
+</section>
+<section class="grid">
+ <article class="card"><h2>Route intelligence</h2><div class="big">TRAILS</div><p>Routes are scored by airtime, latency, loss, hops, energy and congestion. Expired, revoked, untrusted or dictionary-incompatible paths are excluded.</p><div class="code">No live route table connected.</div></article>
+ <article class="card"><h2>Compression intelligence</h2><div class="big">SONGBOOK</div><p>Shared dictionaries and reverse pointers shorten repeated information. CPU encoding remains authoritative; WebGPU is optional analysis.</p><div class="code">RP13 atoms / RPEX · delta state · raw fallback</div></article>
+ <article class="card"><h2>Chirp composer</h2><p>Draft a local example event. This preview does not transmit or publish anything.</p><input id="chirp-text" maxlength="180" placeholder="What's your chirp?"><div class="row" style="margin-top:8px"><select id="chirp-kind"><option value="status">Status chirplet</option><option value="bulletin">Community bulletin</option><option value="request">Service request</option><option value="pointer">Backpointer reference</option></select><button id="preview">Preview</button></div><div id="preview-output" class="code" style="margin-top:10px">Draft only. No transport connected.</div></article>
+</section>
+<section class="card"><h2>System boundaries</h2><table><thead><tr><th>System</th><th>Responsibility</th><th>Current status</th></tr></thead><tbody>
+<tr><td>Venice Bridge spectrum</td><td>Radio capability, policy, observations, airtime accounting</td><td>Schema + Venice airtime-gate reference</td></tr>
+<tr><td>Chirp Bridge</td><td>Transceiver-facing network core, local UI/daemon, content services</td><td>Source snapshot imported; adapter pending</td></tr>
+<tr><td>R-LINK</td><td>Route learning, transport choice, link intelligence, compression policy</td><td>Foundation contracts + route selector</td></tr>
+<tr><td>RP13E</td><td>Identity, admission, compact application frames, dictionaries</td><td>Existing protocol work; R-LINK branch</td></tr>
+</tbody></table></section>
+</main>
+<footer>CHIRP / R-LINK · A signal is an event, not necessarily a public post. Configuration snapshot only.</footer>
+<script>
+const base="../tables/";
+async function load(name){const r=await fetch(base+name);if(!r.ok)throw new Error(name+" unavailable");return r.json()}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+(async()=>{
+ try{
+  const t=await load("transport_registry.json");document.getElementById("transport-count").textContent=t.transports.length+" registered";
+  document.getElementById("transports").innerHTML=t.transports.map(x=>'<p><b>'+esc(x.name)+'</b><br><span class="small">'+esc(x.status)+'</span></p>').join("");
+  const s=await load("gateway_services.json");document.getElementById("service-count").textContent=s.services.length+" registered";
+  document.getElementById("services").innerHTML=s.services.map(x=>'<p><b>'+esc(x.name)+'</b><br><span class="small">'+esc(x.operations.join(" · "))+'</span></p>').join("");
+ }catch(e){document.getElementById("transports").textContent="Registry files unavailable in this preview.";document.getElementById("services").textContent="Registry files unavailable in this preview."}
+})();
+document.getElementById("preview").addEventListener("click",()=>{
+ const text=document.getElementById("chirp-text").value;
+ const kind=document.getElementById("chirp-kind").value;
+ const payload={kind,body:text,created_at:new Date().toISOString(),delivery_state:"draft_only",transmit:false};
+ document.getElementById("preview-output").textContent=JSON.stringify(payload,null,2);
+});
+</script>
+</body></html>
