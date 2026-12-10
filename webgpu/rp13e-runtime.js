@@ -58,6 +58,8 @@ export class RP13EWebGPU{
   const adapter=await navigator.gpu.requestAdapter();if(!adapter)throw new Error("No WebGPU adapter.");
   this.device=await adapter.requestDevice();this.device.lost.then(i=>this.onStatus("RP-13E GPU device lost: "+i.message));
   const module=this.device.createShaderModule({code:WGSL});
+  const compilation=await module.getCompilationInfo(),errors=compilation.messages.filter(m=>m.type==="error");
+  if(errors.length)throw new Error("RP-13E WGSL compile failed: "+errors.map(e=>e.message).join("; "));
   this.lookupPipeline=this.device.createComputePipeline({layout:"auto",compute:{module,entryPoint:"lookup"}});
   this.rangePipeline=this.device.createComputePipeline({layout:"auto",compute:{module,entryPoint:"range_mask"}});
   this.onStatus("RP-13E WebGPU runtime initialized.");return this;
