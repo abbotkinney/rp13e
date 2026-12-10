@@ -1,0 +1,21 @@
+name: RP13E SRR-1 conformance
+on:
+  pull_request:
+    branches: ["experiment/machine-semantic-registry-v0.1"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  srr1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: SRR-1 tests
+        run: python -m unittest discover -s tests -p "test_srr1.py" -v
+      - name: Existing semantic registry regression tests
+        run: python -m unittest discover -s tests -p "test_semantic_registry.py" -v
+      - name: Semantic policy adapter regression tests
+        run: python -m unittest discover -s tests -p "test_semantic_policy_adapter.py" -v
