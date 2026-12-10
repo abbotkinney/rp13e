@@ -51,5 +51,9 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:18787/health
-          curl -fsS http://127.0.0.1:18787/ -o /dev/null
-          curl -fsS http://127.0.0.1:18787/api/v1/snapshot | grep -q 'messages_1m'
+          echo "Checking dashboard asset"
+          curl -fsS http://127.0.0.1:18787/ -o "$RUNNER_TEMP/rlink-index.html" || { docker logs rlink-ci; exit 1; }
+          test -s "$RUNNER_TEMP/rlink-index.html" || { docker logs rlink-ci; exit 1; }
+          echo "Checking public aggregate snapshot"
+          curl -fsS http://127.0.0.1:18787/api/v1/snapshot -o "$RUNNER_TEMP/rlink-snapshot.json" || { docker logs rlink-ci; exit 1; }
+          grep -q 'messages_1m' "$RUNNER_TEMP/rlink-snapshot.json" || { cat "$RUNNER_TEMP/rlink-snapshot.json"; docker logs rlink-ci; exit 1; }
