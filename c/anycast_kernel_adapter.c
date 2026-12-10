@@ -9,7 +9,7 @@ rp13e_error_t rp13e_parse_action(
     size_t i;
     uint8_t profile = 0u;
     if (sender_id < 0x0001u || sender_id > 0xFEFFu) return RP13E_DROP_BAD_ID;
-    if (arg_bytes == NULL || out == NULL || arg_len != 8u) return RP13E_INVALID_ACTION;
+    if (arg_bytes == NULL || out == NULL || arg_len != 8u || (schema_count > 0u && schemas == NULL)) return RP13E_INVALID_ACTION;
     for (i = 0; i < schema_count; ++i) {
         if (schemas[i].tpl_id == tpl_id && schemas[i].btn_id == btn_id) {
             profile = schemas[i].profile;
@@ -41,7 +41,7 @@ rp13e_route_t rp13e_route_anycast(
     const uint16_t *registered_handlers, size_t handler_count,
     int relay_eligible) {
     size_t i;
-    if (action == NULL || action->profile != RP13E_PROFILE_ANYCAST_ACTION_V1)
+    if (action == NULL || action->profile != RP13E_PROFILE_ANYCAST_ACTION_V1 || (handler_count > 0u && registered_handlers == NULL))
         return RP13E_ROUTE_INVALID;
     for (i = 0; i < handler_count; ++i) {
         if (registered_handlers != NULL && registered_handlers[i] == action->anycast_dst_id)
