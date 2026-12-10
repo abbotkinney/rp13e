@@ -19,15 +19,12 @@ portable C99 codec and bounded streaming dual-slot manifest persistence.
 C99 tests model durable flash, aligned writes, corruption, anti-replay and
 reboots across storage-operation failure points. The ESP32-S3 qualification
 firmware targets the documented Seeed XIAO ESP32-S3 B2B + Wio-SX1262 kit,
-but only exercises the codec; it does not touch the radio or GPIO38.
+it exercises the codec, ESP-IDF mbedTLS SHA-256 and a pinned libsodium Ed25519 verifier; it does not touch the radio or GPIO38. The partition-backed flash adapter is compiled but disabled by default, and the firmware asserts that it remains disabled.
 
 See [SRR-1 bounded persistence](docs/SRR-1-BOUNDED-STREAMING-PERSISTENCE.md),
 [hardware qualification plan](docs/SRR-1-HARDWARE-QUALIFICATION-PLAN.md) and
 [signed dictionary update](docs/SRR-1-SIGNED-DICTIONARY-UPDATE.md).
-Host conformance tests are passing. ESP-IDF compilation has passed once after
-the application source-list correction; the latest flash-aligned revision is
-being requalified. No physical board test, production cryptographic provider,
-flash adapter, key provisioning, OTA or actuator authority is claimed.
+Host C99, Python, JavaScript and two-machine conformance tests are passing. The ESP-IDF project now uses the official installer action with ESP-IDF v5.3.6, tests SHA-256 and Ed25519 against known-answer vectors, and compiles the gated partition adapter; the final build is pending. No physical board test, production trust-anchor provisioning, manifest installation, OTA or actuator authority is claimed.
 
 #
 
@@ -74,7 +71,7 @@ The following remain pending until their source and tests are committed:
 - Normative Python/JavaScript/C99/ESP32 protocol runtimes beyond the experimental SRR-1 subset.
 - Registry binding generator and normative bundle packer.
 - Full-protocol cross-runtime golden vectors and automated conformance beyond SRR-1.
-- Board-specific ESP-IDF storage/crypto adapters, physical qualification, and verified production flashing.
+- Production trust-anchor provisioning/rotation, physical flash and power-failure qualification, and verified production flashing.
 
 Do not interpret planned paths or target configurations as implemented code.
 See [docs/INTEROPERABILITY.md](docs/INTEROPERABILITY.md) for current status.
