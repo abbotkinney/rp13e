@@ -28,15 +28,26 @@ class SemanticRegistryTests(unittest.TestCase):
     def test_netdata_interview_verifies_only_end_to_end_capability(self):
         payload={"tools":[{"name":"list_nodes"},{"name":"query_metrics"},{"name":"execute_function"}],
           "node_discovery":{"nodes":["node"]},"metric_tool":"query_metrics",
+          "tool_invocations":[{"name":"list_metrics","status":"invoked"},
+            {"name":"get_metrics_details","status":"invoked"}],
           "observations":[{"metric":"system.cpu.user","value":"1.25"}]}
         report=interview_report(payload,{"round_trip_exact":True})
         counts=report["capability_status_counts"]
         self.assertEqual(counts["advertised"],1)
-        self.assertEqual(counts["invoked"],1)
+        self.assertEqual(counts["invoked"],3)
         self.assertEqual(counts["verified"],1)
         self.assertEqual(len(report["reverse_lookup_examples"]["tools_for_service"]),3)
         self.assertEqual(report["reverse_lookup_examples"]["providers_for_metric"],
           ["urn:rp13e:machine:netdata-local-agent"])
+    def test_failed_read_only_interview_is_not_counted_as_invoked(self):
+        payload={"tools":[{"name":"list_metrics"},{"name":"query_metrics"}],
+          "tool_invocations":[{"name":"list_metrics","status":"failed"}],
+          "observations":[{"metric":"system.cpu.user"}],"metric_tool":"query_metrics"}
+        report=interview_report(payload,{"round_trip_exact":False})
+        self.assertEqual(report["capability_status_counts"]["failed"],1)
+        self.assertEqual(report["capability_status_counts"]["invoked"],1)
+        self.assertEqual(report["capability_status_counts"]["advertised"],0)
+
     def test_no_verification_without_receiver_evidence(self):
         payload={"tools":[{"name":"query_metrics"}],"observations":[{"metric":"system.cpu.user"}],
           "metric_tool":"query_metrics"}
