@@ -16,9 +16,16 @@ class _PostgresCompat:
     def rollback(self): return self._conn.rollback()
     def close(self): return self._conn.close()
     def __enter__(self):
-        self._conn.__enter__()
+        # Do not enter psycopg's implicit transaction context: callers may issue
+        # explicit BEGIN IMMEDIATE (translated to BEGIN) for atomic API writes.
         return self
-    def __exit__(self, typ, value, tb): return self._conn.__exit__(typ, value, tb)
+    def __exit__(self, typ, value, tb):
+        try:
+            if typ is None: self._conn.commit()
+            else: self._conn.rollback()
+        finally:
+            self._conn.close()
+        return False
     def __getattr__(self, name): return getattr(self._conn, name)
 
 def connect(sqlite_path=None):
