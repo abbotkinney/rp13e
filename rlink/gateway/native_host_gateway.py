@@ -156,7 +156,17 @@ class MeshCorePyDriver:
             ack=await self.client.wait_for_event(self.EventType.ACK,attribute_filters={"code":expected.hex()},timeout=float(os.environ.get("RLINK_MESHCORE_ACK_TIMEOUT","8")))
             if ack:return {"status":"delivered","native_stack":"meshcore_py","message_id":message_id,"acknowledged":True}
         return {"status":"custody","native_stack":"meshcore_py","message_id":message_id,"acknowledged":False}
-    def send(self,destination,channel,payload,message_id):return self._run(self._send(destination,channel,payload,message_id),timeout=30)
+    def authorize(self,destination,channel,payload):
+        if len(payload)>133:raise ValueError("MeshCore message exceeds 133-character native limit")
+        if destination=="@channel":
+            if not channel.startswith("meshcore-") or channel=="meshcore-dm":raise PermissionError("select a MeshCore channel")
+            if int(channel.split("-",1)[1]) not in self.allowed_channels:raise PermissionError("MeshCore channel is not in the native channel inventory")
+        else:
+            if channel!="meshcore-dm":raise PermissionError("MeshCore direct contacts require the Direct messages logical channel")
+            if destination not in self.allowed_contacts:raise PermissionError("MeshCore destination is not in the native contact inventory")
+    def send(self,destination,channel,payload,message_id):
+        self.authorize(destination,channel,payload)
+        return self._run(self._send(destination,channel,payload,message_id),timeout=30)
     def close(self):
         if self.client:
             try:self._run(self.client.disconnect(),timeout=5)
