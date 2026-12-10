@@ -98,6 +98,7 @@ impl MeshCoreBleAdapter {
  #[test]fn meshcore_common_boundary_rejects_fake_node_unicast(){
   let mut a=MeshCoreBleAdapter::new(MeshCoreAdapterConfig{interface_id:5,app_name:"rlink".into(),channel_index:0,channel_name:"community".into(),channel_secret:None,data_type:0xff42,channel_label:"community".into(),preset:"MESHCORE_CHANNEL".into()}).unwrap();
   assert_eq!(PacketBoundary::send(&mut a,"peer-1","community:0",b"hi"),Err(BoundaryError::Unsupported));
+  assert_eq!(PacketBoundary::send(&mut a,"@channel","community:0",b"hi"),Err(BoundaryError::NotReady));
  }
  #[test]fn gateway_boundary_rejects_expired_or_unidentified_send(){
   let mut a=MeshtasticBleAdapter::new(4,Config{portnum:300,channel:0,hop_limit:3,want_ack:false,config_id:77},1000,"primary".into(),"LONG_FAST".into());
