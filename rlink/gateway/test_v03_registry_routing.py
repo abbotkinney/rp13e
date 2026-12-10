@@ -1,0 +1,44 @@
+import hashlib,json,os,tempfile,threading,time,unittest,urllib.request,urllib.error
+from http.server import ThreadingHTTPServer
+import collector_v03 as v03
+import collector
+class V03Tests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.tmp=tempfile.TemporaryDirectory();os.environ["RLINK_DB_PATH"]=str(cls.tmp.name+"/v03.sqlite");collector.DB=os.environ["RLINK_DB_PATH"]
+  os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"ga").hexdigest(),"gw-b":hashlib.sha256(b"gb").hexdigest()})
+  os.environ["RLINK_ROOM_TOKEN_SHA256"]=hashlib.sha256(b"room").hexdigest()
+  cls.server=ThreadingHTTPServer(("127.0.0.1",0),collector.Handler);threading.Thread(target=cls.server.serve_forever,daemon=True).start();cls.base="http://127.0.0.1:%d"%cls.server.server_address[1]
+ @classmethod
+ def tearDownClass(cls):cls.server.shutdown();cls.server.server_close();cls.tmp.cleanup()
+ def req(self,path,method="GET",body=None,token="room"):
+  data=json.dumps(body).encode() if body is not None else None;h={"Authorization":"Bearer "+token}
+  if data is not None:h["Content-Type"]="application/json"
+  q=urllib.request.Request(self.base+path,data=data,headers=h,method=method)
+  with urllib.request.urlopen(q,timeout=3) as r:return r.status,json.loads(r.read() or b"{}")
+ def manifest(self,aid,gid):
+  return {"adapter_id":aid,"gateway_id":gid,"name":aid,"version":"0.3.0","transport":"meshtastic","native_stack":"meshtastic-python","capabilities":["receive","send","unicast","broadcast","delivery_receipts","node_inventory"],"max_payload_bytes":180,"mac_owned_by_gateway":True,"native_reliability_owned_by_gateway":True}
+ def test_register_list_revoke_and_enforce_on_ingest(self):
+  m=self.manifest("meshtastic-venice-a","gw-a")
+  status,out=self.req("/api/v1/adapters/register","POST",{"manifest":m});self.assertEqual(status,201);self.assertTrue(out["registered"])
+  _,listed=self.req("/api/v1/adapters");self.assertEqual(listed["items"][0]["manifest"]["adapter_id"],m["adapter_id"])
+  with self.assertRaises(urllib.error.HTTPError) as e:self.req("/api/v1/adapters/register","POST",{"manifest":m},"bad")
+  self.assertEqual(e.exception.code,401)
+  self.req("/api/v1/gateways/gw-a/events","POST",{"gateway":{"gateway_id":"gw-a","adapter_id":m["adapter_id"],"transport":"meshtastic","send_enabled":True},"nodes":[],"channels":[],"events":[]},"ga")
+  self.req("/api/v1/adapters/"+m["adapter_id"]+"/revoke","POST",{},"room")
+  with self.assertRaises(urllib.error.HTTPError) as e:self.req("/api/v1/gateways/gw-a/events","POST",{"gateway":{"gateway_id":"gw-a","adapter_id":m["adapter_id"],"transport":"meshtastic"},"nodes":[],"channels":[],"events":[]},"ga")
+  self.assertEqual(e.exception.code,403)
+ def test_cross_gateway_selects_authorized_destination_gateway(self):
+  for gid,token,node in [("gw-a","ga","source-node"),("gw-b","gb","target-node")]:
+   body={"gateway":{"gateway_id":gid,"transport":"meshtastic","authorized":True,"send_enabled":True},"nodes":[{"node_id":node,"send_enabled":True}],"channels":[{"channel_id":"primary","send_enabled":True}],"events":[]}
+   self.req("/api/v1/gateways/"+gid+"/events","POST",body,token)
+  _,queued=self.req("/api/v1/messages","POST",{"gateway_id":"gw-a","destination_id":"target-node","channel_id":"primary","payload":"cross-gateway hello","client_nonce":"cross-1"})
+  self.assertEqual(queued["state"],"queued")
+  _,out=self.req("/api/v1/gateways/gw-b/outbox",token="gb")
+  self.assertEqual(out["messages"][0]["destination_id"],"target-node")
+  _,decisions=self.req("/api/v1/routes/decisions")
+  self.assertEqual(decisions["items"][0]["selected_gateway"],"gw-b")
+ def test_traffic_intelligence_is_observation_only(self):
+  _,data=self.req("/api/v1/traffic/intelligence")
+  self.assertIn("policy_note",data);self.assertIn("route_candidates",data)
+if __name__=="__main__":unittest.main()
