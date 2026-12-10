@@ -126,7 +126,7 @@ int srr1_sx1262_receive(srr1_sx1262_t *d,uint8_t *out,size_t cap,size_t *out_n,u
  if(irq&IRQ_TIMEOUT)return -2;
  if(!(irq&IRQ_RX_DONE)||(irq&IRQ_CRC_ERROR))return -1;
  if(read_cmd(d,CMD_GET_RX_STATUS,NULL,0,status,2)!=0)return -1;
- if(status[0]==0||status[0]>SRR1_SX1262_MAX_PACKET)return -1;
+ if(status[0]==0)return -1;
  if(cap<status[0])return -3;
  offset=status[1];b[0]=offset;
  if(read_cmd(d,CMD_READ_BUFFER,b,1,out,status[0])!=0)return -1;
