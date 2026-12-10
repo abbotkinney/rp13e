@@ -11,6 +11,8 @@ class ChirpBridgeClient:
         self.gateway_id=gateway_id or os.environ["RLINK_GATEWAY_ID"]
         self.gateway_token=gateway_token or os.environ["RLINK_GATEWAY_TOKEN"]
         self.gateway_meta=gateway_meta or json.loads(os.environ.get("RLINK_GATEWAY_META","{}"))
+        if self.gateway_meta.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss"):
+            raise ValueError("RLINK_GATEWAY_META must declare a supported native transport")
     def _request(self,url,method="GET",body=None,content_type="application/octet-stream",token=None):
         data=body if isinstance(body,bytes) else (json.dumps(body).encode() if body is not None else None)
         headers={"Authorization":"Bearer "+(token or self.device_token),"Content-Type":content_type}
@@ -32,7 +34,7 @@ class ChirpBridgeClient:
     def publish_event(self,event_kind,payload):
         now=time.time()
         event={"event_id":hashlib.sha256(event_kind.encode()+payload+str(now).encode()).hexdigest()[:32],
-          "transport":self.gateway_meta.get("transport","wireguard-gateway"),
+          "transport":self.gateway_meta["transport"],
           "node_id":"chirp-local-daemon","channel_id":"chirp-local","channel_label":"Chirp local",
           "preset":"local-ipc","direction":"forward","observed_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),
           "payload_bytes":len(payload),"delivery_state":"observed","message_kind":event_kind,
