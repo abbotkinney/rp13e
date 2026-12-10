@@ -38,6 +38,8 @@ class FakeRNS:
         CULLED=3
     class Transport:
         @staticmethod
+        def has_path(raw): return True
+        @staticmethod
         def request_path(raw): return True
     @staticmethod
     def Reticulum(**kwargs): return object()
