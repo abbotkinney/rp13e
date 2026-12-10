@@ -36,6 +36,12 @@ The sender emits authenticated frames and a test-only wire bundle; a separate Py
 
 The test exercises forward lookup (tools advertised by a service), reverse lookup (providers of a metric), and all eight triple patterns. Only query_metrics is eligible for verified status in this profile, and only when actual observations and an exact independent receiver round trip are both present; other successful read-only calls remain invoked. The registry is a local semantic representation; it is not itself transmitted as a full graph in the 19-byte envelope.
 
+## RPRL/RPFS adapter boundary
+
+The experimental semantic adapter consumes interview evidence and produces dry-run policy/state candidates only. A capability must be verified, have an explicit mapping, and have `approved: true` in that mapping before candidate tables are compiled. The RPRL candidate is checked against the supplied peer capability mask and authentication state. The RPFS candidate must use a trusted-local event ID (0x80..0xFF) and locally installed variants/primitives.
+
+Even when candidate binaries compile, the adapter returns `authority_granted: false` and `state_transition_executed: false`. It does not persist, deploy, install, or apply either table. No default mapping exists for Netdata's query_metrics capability.
+
 ## Compatibility boundaries
 
 - No changes to RP13's 13-byte frame or RP13E x256's 19-byte envelope.
@@ -48,6 +54,7 @@ The test exercises forward lookup (tools advertised by a service), reverse looku
 
     python -m unittest discover -s tests -p 'test_semantic_registry.py' -v
     python -m unittest discover -s tests -p 'test_independent_receiver.py' -v
+    python -m unittest discover -s tests -p 'test_semantic_policy_adapter.py' -v
     python scripts/netdata_live_mcp_lab.py --replay /tmp/netdata-mcp-observations.json --output /tmp/rp13e-live-report.json --bundle-output /tmp/rp13e-wire-bundle.json
     python scripts/rp13e_independent_receiver.py --bundle /tmp/rp13e-wire-bundle.json --output /tmp/rp13e-independent-receiver.json
     python scripts/netdata_semantic_qualification.py --input /tmp/netdata-mcp-observations.json --receiver-report /tmp/rp13e-independent-receiver.json --output /tmp/netdata-semantic-interview.json
