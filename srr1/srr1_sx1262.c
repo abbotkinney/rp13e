@@ -46,7 +46,10 @@ static int read_cmd(srr1_sx1262_t *d,uint8_t op,const uint8_t *p,size_t pn,uint8
  if(n) memcpy(out,rx+1+pn+1,n);
  return 0;
 }
-static int set_standby(srr1_sx1262_t *d) {\n const uint8_t mode=0x00;return write_cmd(d,CMD_SET_STANDBY,&mode,1);\n}\nstatic int clear_irq(srr1_sx1262_t *d) {
+static int set_standby(srr1_sx1262_t *d) {
+ const uint8_t mode=0x00;return write_cmd(d,CMD_SET_STANDBY,&mode,1);
+}
+static int clear_irq(srr1_sx1262_t *d) {
  const uint8_t b[2]={0xff,0xff};return write_cmd(d,CMD_CLEAR_IRQ,b,2);
 }
 static int irq_status(srr1_sx1262_t *d,uint16_t *v) {
