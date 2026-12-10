@@ -1,5 +1,6 @@
 """Deterministic, observation-only R-LINK traffic intelligence."""
 import math, time
+from datetime import datetime
 
 def route_score(successes, failures, latency_ms=0, hops=0, age_seconds=0):
     total=max(0,int(successes))+max(0,int(failures))
@@ -22,7 +23,11 @@ def summarize(events, observations, routes, now=None):
         if e.get("preset"):
             p=(transport,e["preset"]);presets[p]=presets.get(p,0)+1
     for o in observations:
-        age=max(0,now-float(o.get("observed_epoch",now)))
+        stamp=o.get("observed_epoch")
+        if stamp is None:
+            try: stamp=datetime.fromisoformat(str(o.get("observed_at","")).replace("Z","+00:00")).timestamp()
+            except ValueError: stamp=now
+        age=max(0,now-float(stamp))
         samples.append({"transport":o.get("transport"),"channel_id":o.get("channel_id"),"rssi_dbm":o.get("rssi_dbm"),"snr_db":o.get("snr_db"),"airtime_us":o.get("airtime_us"),"age_seconds":round(age,1),"fresh":age<300})
     ranked=[]
     for r in routes:
