@@ -35,3 +35,7 @@ The test bundle passes a test key out-of-band to the receiver. This is intention
 
     python -m unittest discover -s tests -p 'test_two_machine_conformance.py' -v
     python scripts/rp13e_two_machine_receiver.py --bundle /tmp/two-machine-bundle.json --output /tmp/two-machine-report.json
+
+## CI evidence
+
+The dedicated GitHub Actions workflow is triggered by pull requests targeting `experiment/machine-semantic-registry-v0.1`. A passing run is required before this experiment is considered qualified.
