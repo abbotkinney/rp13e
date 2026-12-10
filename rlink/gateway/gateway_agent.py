@@ -29,7 +29,7 @@ class GatewayAgent:
         """Publish a complete native inventory/event snapshot to the collector."""
         state=self.request_json(self.native+"/api/v1/state",token=self.native_token)
         meta=json.loads(os.environ.get("RLINK_GATEWAY_META","{}"))
-        meta.update({"gateway_id":self.gateway_id})
+        meta.update({"gateway_id":self.gateway_id})\n        digest=os.environ.get("RLINK_ADAPTER_MANIFEST_SHA256")\n        if meta.get("adapter_id") and digest:meta["adapter_manifest_sha256"]=digest
         if not meta.get("transport"): raise ValueError("RLINK_GATEWAY_META must declare transport")
         events=[{**e,"transport":e.get("transport",meta["transport"])} for e in state.get("events",[])]
         body={"gateway":meta,"nodes":state.get("nodes",[]),"channels":state.get("channels",[]),"events":events,"observations":state.get("observations",[])}
