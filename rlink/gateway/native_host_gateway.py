@@ -81,7 +81,7 @@ class MeshCoreCompanionDriver:
         with urllib.request.urlopen(req,timeout=8) as r:return json.loads(r.read() or b"{}")
     def snapshot(self):
         state=self._request("/api/v1/state")
-        return {"nodes":[{**n,"send_enabled":False} for n in state.get("contacts",[])],"channels":[{**c,"send_enabled":True} for c in state.get("channels",[])]}
+        return {"nodes":[{**n,"send_enabled":False} for n in state.get("contacts",[])],"channels":[{**c,"send_enabled":True} for c in state.get("channels",[])],"events":state.get("events",[]),"observations":state.get("observations",[])}
     def send(self,destination,channel,payload,message_id):
         if destination!="@channel": raise PermissionError("MeshCore adapter supports channel datagrams only; per-node unicast is not advertised")
         result=self._request("/api/v1/channel/send",{"channel_id":channel,"text":payload,"message_id":message_id,"idempotency_key":message_id})
