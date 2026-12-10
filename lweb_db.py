@@ -87,10 +87,13 @@ def init_identity_schema(db):
           "CREATE TABLE IF NOT EXISTS revocation_events(event_id TEXT PRIMARY KEY, enrollment_id TEXT NOT NULL, action TEXT NOT NULL CHECK(action='revoked'), occurred_at INTEGER NOT NULL, reason TEXT NOT NULL, FOREIGN KEY(enrollment_id) REFERENCES machines(enrollment_id))",
           "CREATE INDEX IF NOT EXISTS invitations_expiry ON invitations(expires_at)",
         ]
+        _execute_many(db, statements[:2])
         columns = {row[1] for row in db.execute("PRAGMA table_info(machines)").fetchall()}
         if "node_id" not in columns:
             db.execute("ALTER TABLE machines ADD COLUMN node_id INTEGER")
+        _execute_many(db, statements[2:])
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS machines_node_id ON machines(node_id)")
+        return
     _execute_many(db, statements)
 
 def init_runtime_schema(db):
