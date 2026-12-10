@@ -19,7 +19,7 @@ portable C99 codec and bounded streaming dual-slot manifest persistence.
 C99 tests model durable flash, aligned writes, corruption, anti-replay and
 reboots across storage-operation failure points. The ESP32-S3 qualification
 firmware targets the documented Seeed XIAO ESP32-S3 B2B + Wio-SX1262 kit,
-it exercises the codec, ESP-IDF mbedTLS SHA-256 and a pinned libsodium Ed25519 verifier; it does not touch the radio or GPIO38. The partition-backed flash adapter is compiled but disabled by default, and the firmware asserts that it remains disabled.
+it exercises the codec, ESP-IDF mbedTLS SHA-256 and a pinned MIT-licensed ESPHome port of libsodium for Ed25519 verification; it does not touch the radio or GPIO38. The partition-backed flash adapter is compiled but disabled by default, and the firmware asserts that it remains disabled.
 
 See [SRR-1 bounded persistence](docs/SRR-1-BOUNDED-STREAMING-PERSISTENCE.md),
 [hardware qualification plan](docs/SRR-1-HARDWARE-QUALIFICATION-PLAN.md) and
