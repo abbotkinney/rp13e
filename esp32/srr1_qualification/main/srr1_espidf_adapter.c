@@ -2,6 +2,7 @@
 
 #include <string.h>
 #include "esp_partition.h"
+#include "sodium.h"
 
 #define SRR1_FLASH_ERASE_SIZE 4096u
 #include "esp_log.h"
@@ -61,6 +62,7 @@ esp_err_t srr1_espidf_context_init(srr1_espidf_context_t *ctx)
 {
     if (ctx == NULL) return ESP_ERR_INVALID_ARG;
     memset(ctx, 0, sizeof(*ctx));
+    if (sodium_init() < 0) return ESP_FAIL;
     return ESP_OK;
 }
 
@@ -69,11 +71,39 @@ void srr1_espidf_context_deinit(srr1_espidf_context_t *ctx)
     if (ctx == NULL) return;
     if (ctx->sha256_ready) mbedtls_sha256_free(&ctx->sha256);
     ctx->sha256_ready = 0;
+    srr1_espidf_clear_trusted_public_key(ctx);
 }
 
 const srr1_hash_provider_t *srr1_espidf_sha256_provider(void)
 {
     return &SHA256_PROVIDER;
+}
+
+esp_err_t srr1_espidf_set_trusted_public_key(srr1_espidf_context_t *ctx,
+                                              const uint8_t public_key[32])
+{
+    if (ctx == NULL || public_key == NULL) return ESP_ERR_INVALID_ARG;
+    memcpy(ctx->trusted_ed25519_public_key, public_key, 32);
+    ctx->trusted_ed25519_public_key_set = 1;
+    return ESP_OK;
+}
+
+void srr1_espidf_clear_trusted_public_key(srr1_espidf_context_t *ctx)
+{
+    if (ctx == NULL) return;
+    memset(ctx->trusted_ed25519_public_key, 0, sizeof(ctx->trusted_ed25519_public_key));
+    ctx->trusted_ed25519_public_key_set = 0;
+}
+
+int srr1_espidf_ed25519_verify(const uint8_t *message, size_t message_length,
+                               const uint8_t signature[64], void *opaque)
+{
+    const srr1_espidf_context_t *ctx = (const srr1_espidf_context_t *)opaque;
+    if (ctx == NULL || !ctx->trusted_ed25519_public_key_set ||
+        message == NULL || signature == NULL || message_length > UINT32_MAX) return 0;
+    return crypto_sign_ed25519_verify_detached(signature, message,
+                                                (unsigned long long)message_length,
+                                                ctx->trusted_ed25519_public_key) == 0;
 }
 
 #if CONFIG_SRR1_ENABLE_MANIFEST_STORAGE
