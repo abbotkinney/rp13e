@@ -5,7 +5,7 @@ These are source snapshots copied from repositories owned by the same project ow
 ## Chirp Bridge
 Source: https://github.com/abbotkinney/chirp-bridge (main, inspected 2026-12-10)
 
-Copied: root README, root PWA index, Cargo workspace manifest, cb-router manifest and source files, daemon integration note, and V1 foundation specification.
+Copied: root README, root PWA index/manifest/service worker, Cargo workspace manifest, cb-router manifest and source files, cb-daemon manifest and source modules (Axum entry point, blob API, ESC/POS and MBTiles), daemon integration note, and V1 foundation specification.
 
 The Chirp Bridge index is retained as a reference UI. Its band selector and waterfall are UI concepts; they do not prove that multi-band RF switching, spectrum sensing, or a multi-band transceiver is implemented. The Rust router has a 13-byte header-size constant, message-kind registry, COBS framing and subject hash. Its payload helper is currently a placeholder and its radio band table contains labels only.
 
