@@ -31,7 +31,8 @@ class GatewayAgent:
         meta=json.loads(os.environ.get("RLINK_GATEWAY_META","{}"))
         meta.update({"gateway_id":self.gateway_id})
         if not meta.get("transport"): raise ValueError("RLINK_GATEWAY_META must declare transport")
-        events=[{**e,"transport":e.get("transport",meta["transport"])} for e in state.get("events",[])]\n        body={"gateway":meta,"nodes":state.get("nodes",[]),"channels":state.get("channels",[]),"events":events,"observations":state.get("observations",[])}
+        events=[{**e,"transport":e.get("transport",meta["transport"])} for e in state.get("events",[])]
+        body={"gateway":meta,"nodes":state.get("nodes",[]),"channels":state.get("channels",[]),"events":events,"observations":state.get("observations",[])}
         return self.request_json(self.collector+"/api/v1/gateways/"+self.gateway_id+"/events","POST",body,self.gateway_token)
     def poll_once(self):
         out=self.request_json(self.collector+"/api/v1/gateways/"+self.gateway_id+"/outbox",token=self.gateway_token)
