@@ -69,7 +69,8 @@ static int derive_session(srr1_peer_session_t *s,const uint8_t peer_ephemeral[32
     uint8_t shared[32],i2r[32],r2i[32];
     int rc=s->crypto->dh(s->ephemeral_secret,peer_ephemeral,shared,s->crypto->ctx);
     if(rc==0) rc=s->crypto->derive(shared,s->transcript,s->transcript_n,i2r,r2i,s->crypto->ctx);
-    memset(shared,0,sizeof(shared));\n    memset(s->ephemeral_secret,0,sizeof(s->ephemeral_secret));
+    memset(shared,0,sizeof(shared));
+    memset(s->ephemeral_secret,0,sizeof(s->ephemeral_secret));
     if(rc!=0) {memset(i2r,0,sizeof(i2r));memset(r2i,0,sizeof(r2i));return SRR1_PEER_ERR_CRYPTO;}
     if(s->initiator) {memcpy(s->tx_key,i2r,32);memcpy(s->rx_key,r2i,32);}
     else {memcpy(s->tx_key,r2i,32);memcpy(s->rx_key,i2r,32);}
