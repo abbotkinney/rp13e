@@ -36,3 +36,8 @@ The following remain pending until their source and tests are committed:
 
 Do not interpret planned paths or target configurations as implemented code.
 See [docs/INTEROPERABILITY.md](docs/INTEROPERABILITY.md) for current status.
+
+
+## Optional browser acceleration
+
+See [`docs/WEBGPU-CONFORMANCE.md`](docs/WEBGPU-CONFORMANCE.md) for the optional WebGPU table/runtime adapter contract, CPU-oracle requirements, and trust boundaries. WebGPU is not required by embedded runtimes and does not change registry or wire formats.
