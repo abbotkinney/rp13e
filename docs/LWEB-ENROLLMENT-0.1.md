@@ -6,7 +6,7 @@ Endpoints:
 - GET /health: liveness.
 - GET /api/status: aggregate counts only.
 - POST /api/invitations: admin-only invitation creation. JSON: {"ttl_seconds":3600}. Requires Authorization: Bearer with LWEB_ADMIN_TOKEN.
-- POST /api/enroll: consumes one invitation and registers an Ed25519 public key plus a unique RP13E node ID. JSON fields: invite_token, machine_name, ed25519_public_key (base64 32-byte key), node_id (uint32).
+- POST /api/enroll: consumes one invitation and registers an Ed25519 public key plus a unique RP13E node ID. JSON fields: invite_token, machine_name, ed25519_public_key (base64 32-byte key), node_id (RP13E unicast 1..0xFEFF).
 - POST /api/machines/{enrollment_id}/revoke: admin-only, permanently marks an enrolled identity revoked and appends an audit event. Optional JSON: {"reason":"lost_device"}. Repeated revocation is idempotent.
 
 Invitation values are cryptographically random, returned once, and stored only as SHA-256 hashes. Redemption is expiry-checked and transactional, so each token can be used once. Duplicate public keys are rejected. Private keys are generated and retained by the enrolling machine; the server never creates or returns them. Responses use Cache-Control: no-store.
