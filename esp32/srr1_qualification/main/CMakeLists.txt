@@ -1,1 +1,1 @@
-idf_component_register(SRCS "main.c" "srr1_espidf_adapter.c" "${CMAKE_CURRENT_LIST_DIR}/../../../srr1/srr1.c" INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../../srr1" REQUIRES esp_timer heap spi_flash mbedtls)
+idf_component_register(SRCS "main.c" "srr1_espidf_adapter.c" "${CMAKE_CURRENT_LIST_DIR}/../../../srr1/srr1.c" INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../../srr1" REQUIRES esp_timer heap spi_flash mbedtls libsodium)
