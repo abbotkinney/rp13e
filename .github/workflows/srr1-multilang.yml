@@ -4,7 +4,7 @@ on:
     branches: [experiment/srr-1-memory-runtime]
     paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-c/test_srr1_stream_install.c','tests-c/test_srr1_udp_transport.c','tests-c/test_srr1_semantic_node.c','tests-c/test_srr1_peer_session.c','tests-c/test_srr1_chirp.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json','.github/workflows/srr1-multilang.yml']
   pull_request:
-    paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-c/test_srr1_stream_install.c','tests-c/test_srr1_udp_transport.c','tests-c/test_srr1_semantic_node.c','tests-c/test_srr1_peer_session.c','tests-c/test_srr1_chirp.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json']
+    paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-c/test_srr1_stream_install.c','tests-c/test_srr1_udp_transport.c','tests-c/test_srr1_semantic_node.c','tests-c/test_srr1_peer_session.c','tests-c/test_srr1_chirp.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json','.github/workflows/srr1-multilang.yml']
   workflow_dispatch:
 jobs:
   c99:
