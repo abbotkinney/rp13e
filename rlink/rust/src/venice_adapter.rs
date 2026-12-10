@@ -81,7 +81,7 @@ impl PacketBoundary for MeshCoreBleAdapter {
  }
 }
 impl MeshCoreBleAdapter {
- pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:10,interface_id:self.interface_id,channel_access_authority:"meshcore-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::meshcore::MAX_DATAGRAM as u32,provides_link_ack:false,provides_link_retry:false,provides_duplicate_filter:false,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:true}}
+ pub fn capabilities(&self)->AdapterCapabilities{AdapterCapabilities{transport_id:10,interface_id:self.interface_id,channel_access_authority:"meshcore-firmware".into(),adapter_is_channel_access_owner:false,max_payload_bytes:crate::venice::meshcore::MAX_DATAGRAM as u32,provides_link_ack:false,provides_link_retry:false,provides_duplicate_filter:false,provides_fragmentation:false,provides_route_selection:false,provides_rssi_snr:false}}
 }
 #[cfg(test)]mod boundary_tests{
  use super::*;
