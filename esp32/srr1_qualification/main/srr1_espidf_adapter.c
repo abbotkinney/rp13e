@@ -181,7 +181,7 @@ esp_err_t srr1_espidf_storage_init(srr1_espidf_context_t *ctx,
     storage->flush_slot = slot_flush;
     storage->ctx = ctx;
     storage->slot_capacity = a->size;
-    ESP_LOGW(TAG, "manifest flash adapter enabled; installation still requires a reviewed signature verifier");
+    ESP_LOGW(TAG, "manifest flash adapter enabled; production trust-anchor provisioning and hardware qualification are still required");
     return ESP_OK;
 #endif
 }
