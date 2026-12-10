@@ -184,11 +184,38 @@ def fetch_live(endpoint,token=None):
     # Discovery is the first interview step; only read-only tools are called.
     node_tool=pick_tool(tools,("list_nodes","get_nodes"))
     node_result=None; node_id=None
+    tool_invocations=[]
     if node_tool:
         args,missing,_=args_for(node_tool)
         if not missing:
             node_result=client.call_tool(node_tool["name"],args)
             node_id=find_node(unwrap(node_result))
+            tool_invocations.append({"name":node_tool["name"],"status":"invoked","arguments":args})
+    # Interview only explicitly allowlisted, read-only discovery/detail tools.
+    # Arguments are bounded and derived from the exact advertised schemas.
+    for safe_name in ("list_metrics","get_metrics_details"):
+        safe_tool=next((t for t in tools if t.get("name")==safe_name),None)
+        if not safe_tool: continue
+        props=(safe_tool.get("inputSchema") or {}).get("properties") or {}
+        safe_args={}
+        if safe_name=="list_metrics" and "metrics" in props: safe_args["metrics"]="system.cpu"
+        if safe_name=="get_metrics_details" and "metrics" in props: safe_args["metrics"]=["system.cpu"]
+        if "nodes" in props and node_id: safe_args["nodes"]=[node_id]
+        if "after" in props: safe_args["after"]=-10
+        if "before" in props: safe_args["before"]=0
+        if "cardinality_limit" in props: safe_args["cardinality_limit"]=10
+        required=(safe_tool.get("inputSchema") or {}).get("required",[])
+        if any(key not in safe_args for key in required):
+            tool_invocations.append({"name":safe_name,"status":"blocked",
+                "detail":"Required arguments could not be safely derived from the advertised schema."})
+            continue
+        try:
+            result=client.call_tool(safe_name,safe_args)
+            tool_invocations.append({"name":safe_name,"status":"invoked","arguments":safe_args,
+                "result_present":result is not None})
+        except Exception as exc:
+            tool_invocations.append({"name":safe_name,"status":"failed","arguments":safe_args,
+                "detail":str(exc)[:500]})
     metric_tool=pick_tool(tools,("query_metrics","get_metrics","metrics_query"))
     if not metric_tool: raise RuntimeError("Netdata MCP did not advertise a recognized read-only metric query tool")
     args,missing,schema=args_for(metric_tool,node_id)
@@ -206,10 +233,13 @@ def fetch_live(endpoint,token=None):
             preview=json.dumps(parse_mcp_payload(candidate),default=str,sort_keys=True)[:5000]
             raise RuntimeError("Netdata query_metrics did not return a time-series payload after 4 read-only attempts; response preview="+preview)
     observations=normalize_query_result(metric_result,node_id)
+    tool_invocations.append({"name":metric_tool["name"],"status":"invoked","arguments":args,
+        "result_present":metric_result is not None})
     return {"source":"Netdata Agent MCP","source_mode":"live-netdata-mcp","initialize":init,
         "tools":[{"name":t.get("name"),"description":t.get("description"),"inputSchema":t.get("inputSchema")} for t in tools],
-        "node_discovery":node_result,"metric_tool":metric_tool["name"],
-        "metric_arguments":args,"metric_result":metric_result,"observations":observations}
+        "node_discovery":node_result,"tool_invocations":tool_invocations,
+        "metric_tool":metric_tool["name"],"metric_arguments":args,
+        "metric_result":metric_result,"observations":observations}
 
 def transport(observations):
     if not observations: raise ValueError("no observations")
