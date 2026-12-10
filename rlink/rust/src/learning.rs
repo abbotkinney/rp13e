@@ -22,6 +22,27 @@ impl RouteLearner{
  pub fn revoke_next_hop(&mut self,n:&str){for e in self.entries.values_mut().filter(|e|e.next_hop_id==n){e.revoked=true;}}
  pub fn prune(&mut self,now:u64){self.entries.retain(|_,e|e.expires_at_ms>now&&!e.revoked);}
 }
-#[cfg(test)]mod tests{use super::*;fn obs(ok:bool)->DeliveryObservation{DeliveryObservation{destination_id:"dest".into(),next_hop_id:"gw-a".into(),transport_id:1,interface_id:7,observed_at_ms:1000,delivered:ok,latency_ms:120,airtime_us:40000,energy_mj:2,hops:2,rssi_dbm:Some(-91),snr_cdb:Some(700),trusted_gateway:true,revoked:false}}
+
+/// Convert learned delivery evidence into the existing deterministic multi-transport
+/// selector. MTUs are supplied by live adapter capability declarations, never guessed.
+pub fn select_learned_route(
+ learner:&RouteLearner,destination:&str,now_ms:u64,required_payload_bytes:u32,
+ required_dictionary_id:Option<u32>,policy:crate::RoutePolicy,mtu_by_transport:&[(u16,u32)]
+)->Option<crate::RouteCandidate>{
+ let mut candidates=Vec::new();
+ for b in learner.candidates(now_ms,policy.max_age_ms).into_iter().filter(|b|b.destination_id==destination){
+  let Some((_,mtu))=mtu_by_transport.iter().find(|(id,_)|*id==b.transport_id) else{continue};
+  candidates.push(crate::RouteCandidate{
+   destination_id:b.destination_id.clone(),next_hop_id:b.next_hop_id.clone(),transport_id:b.transport_id,
+   interface_id:b.interface_id,observed_at_ms:b.last_observed_at_ms,expires_at_ms:b.expires_at_ms,
+   mtu_bytes:*mtu,dictionary_id:required_dictionary_id,trusted:b.trusted,revoked:b.revoked,
+   metrics:crate::RouteMetrics{airtime_us:b.airtime_ewma_us,latency_ms:b.latency_ewma_ms,loss_ppm:b.loss_ppm(),hops:b.hops,energy_mj:b.energy_ewma_mj,congestion_ppm:0}
+  });
+ }
+ crate::select_route(&candidates,now_ms,required_payload_bytes,required_dictionary_id,policy).cloned()
+}
+\n#[cfg(test)]mod tests{use super::*;fn obs(ok:bool)->DeliveryObservation{DeliveryObservation{destination_id:"dest".into(),next_hop_id:"gw-a".into(),transport_id:1,interface_id:7,observed_at_ms:1000,delivered:ok,latency_ms:120,airtime_us:40000,energy_mj:2,hops:2,rssi_dbm:Some(-91),snr_cdb:Some(700),trusted_gateway:true,revoked:false}}
 #[test]fn learns_delivery_and_failure_observations(){let mut l=RouteLearner::new(60000);let mut bad=obs(true);bad.trusted_gateway=false;assert_eq!(l.observe(bad).unwrap_err(),LearningError::UntrustedObservation);l.observe(obs(true)).unwrap();l.observe(obs(false)).unwrap();let b=l.get("dest","gw-a",1).unwrap();assert_eq!(b.successes,1);assert_eq!(b.failures,1);assert_eq!(b.loss_ppm(),500000);assert!(b.is_eligible(1001,60000));}
-#[test]fn revoked_hop_is_not_eligible(){let mut l=RouteLearner::new(100);l.observe(obs(true)).unwrap();l.revoke_next_hop("gw-a");assert!(l.candidates(1001,100).is_empty());}}
+#[test]fn revoked_hop_is_not_eligible(){let mut l=RouteLearner::new(100);l.observe(obs(true)).unwrap();l.revoke_next_hop("gw-a");assert!(l.candidates(1001,100).is_empty());}
+#[test]fn first_multi_transport_choice_uses_real_delivery_metrics(){let mut l=RouteLearner::new(60000);let mut slow=obs(true);slow.transport_id=1;slow.interface_id=10;slow.next_hop_id="meshtastic-gw".into();slow.latency_ms=900;slow.airtime_us=160000;l.observe(slow).unwrap();let mut fast=obs(true);fast.transport_id=2;fast.interface_id=20;fast.next_hop_id="reticulum-gw".into();fast.latency_ms=120;fast.airtime_us=40000;l.observe(fast).unwrap();let chosen=select_learned_route(&l,"dest",1100,32,None,crate::RoutePolicy::default(),&[(1,200),(2,200)]).unwrap();assert_eq!(chosen.transport_id,2);assert_eq!(chosen.interface_id,20);}
+}
