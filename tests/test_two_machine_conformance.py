@@ -53,6 +53,23 @@ class TwoMachineConformanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ConformanceError,"manifest mismatch"):
             receive_metric(B,self.trusted_a,other.manifest(),wire,session_epoch_s=1800000000)
 
+    def test_receiver_local_dictionary_mismatch_rejected(self):
+        changed_receiver=MachineProfile(202,"machine-b",0x10203040,1,3,
+            (MetricDefinition(1,"system.memory.used","MiB",2),))
+        wire=encode_metric(A,KEY_AB,metric_id=1,value="12.34",
+            timestamp_offset_s=7,counter=1)
+        with self.assertRaisesRegex(ConformanceError,"receiver local dictionary mismatch"):
+            receive_metric(changed_receiver,self.trusted_a,A.manifest(),wire,
+                session_epoch_s=1800000000)
+
+    def test_receiver_local_table_hash_mismatch_rejected(self):
+        changed_receiver=MachineProfile(202,"machine-b",0x99999999,1,3,DEFS)
+        wire=encode_metric(A,KEY_AB,metric_id=1,value="12.34",
+            timestamp_offset_s=7,counter=1)
+        with self.assertRaisesRegex(ConformanceError,"receiver table hash mismatch"):
+            receive_metric(changed_receiver,self.trusted_a,A.manifest(),wire,
+                session_epoch_s=1800000000)
+
     def test_table_hash_and_context_mismatch_rejected(self):
         changed=MachineProfile(101,"machine-a",0x99999999,1,3,DEFS)
         self.assertIn("table_hash",compare_manifests(A,changed.manifest())["mismatches"])
