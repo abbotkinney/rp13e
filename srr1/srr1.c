@@ -1,36 +1,50 @@
 #include "srr1.h"
 #include <string.h>
-#define HB ((size_t)sizeof(srr1_slot_header_t))
-static uint16_t rd16(const uint8_t*p){return (uint16_t)(((uint16_t)p[0]<<8)|p[1]);}
+#define OFF_MAGIC 0u
+#define OFF_SEQUENCE 4u
+#define OFF_LENGTH 8u
+#define OFF_DIGEST 12u
+#define OFF_SIGNATURE 44u
+#define OFF_CRC 108u
+#define OFF_COMMIT 112u
+#define COMMIT_MARKER 0xa5u
+#define UNCOMMITTED_MARKER 0xffu
+static uint16_t rd16(const uint8_t*p){return(uint16_t)(((uint16_t)p[0]<<8)|p[1]);}
 static void wr16(uint8_t*p,uint16_t v){p[0]=(uint8_t)(v>>8);p[1]=(uint8_t)v;}
-int srr1_encode(const srr1_instruction_t*x,uint8_t o[8]){if(!x||!o||x->opcode>63||!x->sensor_id||!x->action_id||x->op>5)return -1;o[0]=x->opcode;wr16(o+1,x->sensor_id);o[3]=x->op;wr16(o+4,(uint16_t)x->threshold);wr16(o+6,x->action_id);return 0;}
-int srr1_decode(const uint8_t i[8],srr1_instruction_t*x){if(!i||!x)return -1;x->opcode=i[0];x->sensor_id=rd16(i+1);x->op=i[3];x->threshold=(int16_t)rd16(i+4);x->action_id=rd16(i+6);return (x->opcode<=63&&x->sensor_id&&x->action_id&&x->op<=5)?0:-1;}
-int srr1_compare(int32_t v,uint8_t o,int16_t t){switch(o){case 0:return v==t;case 1:return v!=t;case 2:return v<t;case 3:return v<=t;case 4:return v>t;case 5:return v>=t;default:return -1;}}
-int srr1_authorized_dispatch(const srr1_instruction_t*x,srr1_authorize_fn f,void*c){if(!x||!f||x->opcode>63||!x->sensor_id||!x->action_id||x->op>5)return -1;return f(x->opcode,x->action_id,c)?1:0;}
-uint32_t srr1_crc32(const uint8_t*p,size_t n){uint32_t c=0xffffffffu;size_t i;unsigned k;for(i=0;i<n;i++){c^=p[i];for(k=0;k<8;k++)c=(c>>1)^((c&1u)?0xedb88320u:0u);}return c^0xffffffffu;}
-static int valid(const srr1_storage_t*s,unsigned slot,srr1_slot_header_t*h,srr1_hash_fn hash,srr1_verify_fn verify,void*ctx){
- uint8_t buf[256],actual[32],msg[40];size_t off=0;uint32_t crc=0xffffffffu;uint8_t *all;size_t i;unsigned k;
- if(s->read_slot(slot,0,h,HB,s->ctx)||h->magic!=SRR1_SLOT_MAGIC||h->committed!=0xa5||!h->payload_len||h->payload_len>s->slot_capacity-HB)return 0;
- /* Bounded streaming CRC; digest callback is applied to a bounded full manifest buffer by caller size policy. */
- if(h->payload_len>65536u)return 0;
- all=(uint8_t*)0;
- {static uint8_t payload[65536];while(off<h->payload_len){size_t n=h->payload_len-off;if(n>sizeof(buf))n=sizeof(buf);if(s->read_slot(slot,HB+off,buf,n,s->ctx))return 0;memcpy(payload+off,buf,n);for(i=0;i<n;i++){crc^=buf[i];for(k=0;k<8;k++)crc=(crc>>1)^((crc&1u)?0xedb88320u:0u);}off+=n;}if((crc^0xffffffffu)!=h->crc32)return 0;if(hash(payload,h->payload_len,actual,ctx)||memcmp(actual,h->digest,32))return 0;}
- msg[0]=h->sequence>>24;msg[1]=h->sequence>>16;msg[2]=h->sequence>>8;msg[3]=h->sequence;msg[4]=h->payload_len>>24;msg[5]=h->payload_len>>16;msg[6]=h->payload_len>>8;msg[7]=h->payload_len;memcpy(msg+8,h->digest,32);(void)all;return verify(msg,40,h->signature,ctx)!=0;
+static uint32_t rd32(const uint8_t*p){return((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];}
+static void wr32(uint8_t*p,uint32_t v){p[0]=(uint8_t)(v>>24);p[1]=(uint8_t)(v>>16);p[2]=(uint8_t)(v>>8);p[3]=(uint8_t)v;}
+int srr1_encode(const srr1_instruction_t*x,uint8_t o[8]){if(!x||!o||x->opcode>63||!x->sensor_id||!x->action_id||x->op>5)return-1;o[0]=x->opcode;wr16(o+1,x->sensor_id);o[3]=x->op;wr16(o+4,(uint16_t)x->threshold);wr16(o+6,x->action_id);return 0;}
+int srr1_decode(const uint8_t i[8],srr1_instruction_t*x){if(!i||!x)return-1;x->opcode=i[0];x->sensor_id=rd16(i+1);x->op=i[3];x->threshold=(int16_t)rd16(i+4);x->action_id=rd16(i+6);return(x->opcode<=63&&x->sensor_id&&x->action_id&&x->op<=5)?0:-1;}
+int srr1_compare(int32_t v,uint8_t o,int16_t t){switch(o){case 0:return v==t;case 1:return v!=t;case 2:return v<t;case 3:return v<=t;case 4:return v>t;case 5:return v>=t;default:return-1;}}
+int srr1_authorized_dispatch(const srr1_instruction_t*x,srr1_authorize_fn f,void*c){if(!x||!f||x->opcode>63||!x->sensor_id||!x->action_id||x->op>5)return-1;return f(x->opcode,x->action_id,c)?1:0;}
+static uint32_t crc_update(uint32_t c,const uint8_t*p,size_t n){size_t i;unsigned k;for(i=0;i<n;i++){c^=p[i];for(k=0;k<8;k++)c=(c>>1)^((c&1u)?0xedb88320u:0u);}return c;}
+uint32_t srr1_crc32(const uint8_t*p,size_t n){return crc_update(0xffffffffu,p,n)^0xffffffffu;}
+static int hash_buffer(const srr1_hash_provider_t*h,const uint8_t*p,size_t n,uint8_t out[32],void*c){if(!h||!h->init||!h->update||!h->final||h->init(c)||h->update(p,n,c)||h->final(out,c))return-1;return 0;}
+static void signed_message(uint32_t seq,uint32_t len,const uint8_t d[32],uint8_t m[40]){wr32(m,seq);wr32(m+4,len);memcpy(m+8,d,32);}
+static int valid(const srr1_storage_t*s,unsigned slot,srr1_manifest_info_t*out,const srr1_hash_provider_t*hash,srr1_verify_fn verify,void*ctx){
+ uint8_t h[SRR1_SLOT_HEADER_SIZE],buf[SRR1_STORAGE_CHUNK_SIZE],actual[32],msg[40];uint32_t len,crc=0xffffffffu;size_t off=0;
+ if(s->read_slot(slot,0,h,sizeof(h),s->ctx)||rd32(h+OFF_MAGIC)!=SRR1_SLOT_MAGIC||h[OFF_COMMIT]!=COMMIT_MARKER)return 0;
+ len=rd32(h+OFF_LENGTH);if(!len||s->slot_capacity<sizeof(h)||len>s->slot_capacity-sizeof(h))return 0;
+ if(!hash||!hash->init||!hash->update||!hash->final||hash->init(ctx))return 0;
+ while(off<len){size_t n=(size_t)(len-off);if(n>sizeof(buf))n=sizeof(buf);if(s->read_slot(slot,sizeof(h)+off,buf,n,s->ctx)||hash->update(buf,n,ctx))return 0;crc=crc_update(crc,buf,n);off+=n;}
+ if((crc^0xffffffffu)!=rd32(h+OFF_CRC)||hash->final(actual,ctx)||memcmp(actual,h+OFF_DIGEST,32))return 0;
+ signed_message(rd32(h+OFF_SEQUENCE),len,h+OFF_DIGEST,msg);if(!verify||!verify(msg,sizeof(msg),h+OFF_SIGNATURE,ctx))return 0;
+ if(out){out->sequence=rd32(h+OFF_SEQUENCE);out->payload_len=len;memcpy(out->digest,h+OFF_DIGEST,32);memcpy(out->signature,h+OFF_SIGNATURE,64);out->payload_crc32=rd32(h+OFF_CRC);}return 1;
 }
-int srr1_load_manifest(const srr1_storage_t*s,srr1_hash_fn hash,srr1_verify_fn verify,void*c,unsigned*a,srr1_slot_header_t*out){srr1_slot_header_t x,y;int vx,vy;unsigned n;if(!s||!hash||!verify||!a||!out)return -1;vx=valid(s,0,&x,hash,verify,c);vy=valid(s,1,&y,hash,verify,c);if(!vx&&!vy)return 0;n=(!vy||(vx&&x.sequence>=y.sequence))?0:1;*a=n;*out=n?y:x;return 1;}
-int srr1_install_manifest(const srr1_storage_t*s,uint32_t seq,const uint8_t*p,size_t n,const uint8_t d[32],const uint8_t sig[64],srr1_hash_fn hash,srr1_verify_fn verify,void*c,unsigned*a){
- srr1_slot_header_t old,h,check;unsigned active=0,target;int have;uint8_t actual[32],msg[40],commit=0xa5;
- if(!s||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!p||!n||n>65536u||!d||!sig||!hash||!verify||!a||n>s->slot_capacity-HB)return -1;
- if(hash(p,n,actual,c)||memcmp(actual,d,32))return -2;
- have=srr1_load_manifest(s,hash,verify,c,&active,&old);
- if(have<0)return -3;
- if(have&&seq<=old.sequence)return -4;
- target=have?(active^1u):0u;
- msg[0]=seq>>24;msg[1]=seq>>16;msg[2]=seq>>8;msg[3]=seq;msg[4]=n>>24;msg[5]=n>>16;msg[6]=n>>8;msg[7]=n;memcpy(msg+8,d,32);if(!verify(msg,40,sig,c))return -5;
- memset(&h,0,sizeof(h));h.magic=SRR1_SLOT_MAGIC;h.sequence=seq;h.payload_len=(uint32_t)n;memcpy(h.digest,d,32);memcpy(h.signature,sig,64);h.crc32=srr1_crc32(p,n);
- if(s->erase_slot(target,s->ctx)||s->write_slot(target,0,&h,HB,s->ctx)||s->write_slot(target,HB,p,n,s->ctx)||s->flush_slot(target,s->ctx))return -6;
- if(s->read_slot(target,0,&check,HB,s->ctx)||check.sequence!=seq||check.crc32!=h.crc32)return -7;
- if(s->write_slot(target,offsetof(srr1_slot_header_t,committed),&commit,1,s->ctx)||s->flush_slot(target,s->ctx)||!valid(s,target,&check,hash,verify,c))return -8;
- *a=target;
- return 1;
+int srr1_load_manifest(const srr1_storage_t*s,const srr1_hash_provider_t*h,srr1_verify_fn v,void*c,unsigned*a,srr1_manifest_info_t*out){
+ srr1_manifest_info_t x,y;int vx,vy;unsigned n;if(!s||!s->read_slot||!h||!v||!a||!out)return-1;
+ vx=valid(s,0,&x,h,v,c);vy=valid(s,1,&y,h,v,c);if(!vx&&!vy)return 0;n=(!vy||(vx&&x.sequence>=y.sequence))?0u:1u;*a=n;*out=n?y:x;return 1;
+}
+int srr1_install_manifest(const srr1_storage_t*s,uint32_t seq,const uint8_t*p,size_t n,const uint8_t d[32],const uint8_t sig[64],const srr1_hash_provider_t*h,srr1_verify_fn v,void*c,unsigned*a){
+ srr1_manifest_info_t old,check;unsigned active=0,target;int have;uint8_t actual[32],msg[40],head[SRR1_SLOT_HEADER_SIZE],buf[SRR1_STORAGE_CHUNK_SIZE];size_t off;
+ if(!s||!s->read_slot||!s->erase_slot||!s->write_slot||!s->flush_slot||!p||!n||n>UINT32_MAX||s->slot_capacity<sizeof(head)||n>s->slot_capacity-sizeof(head)||!d||!sig||!h||!v||!a)return-1;
+ if(hash_buffer(h,p,n,actual,c)||memcmp(actual,d,32))return-2;
+ have=srr1_load_manifest(s,h,v,c,&active,&old);if(have<0)return-3;if(have&&seq<=old.sequence)return-4;target=have?(active^1u):0u;
+ signed_message(seq,(uint32_t)n,d,msg);if(!v(msg,sizeof(msg),sig,c))return-5;
+ memset(head,0xff,sizeof(head));wr32(head+OFF_MAGIC,SRR1_SLOT_MAGIC);wr32(head+OFF_SEQUENCE,seq);wr32(head+OFF_LENGTH,(uint32_t)n);memcpy(head+OFF_DIGEST,d,32);memcpy(head+OFF_SIGNATURE,sig,64);wr32(head+OFF_CRC,srr1_crc32(p,n));head[OFF_COMMIT]=UNCOMMITTED_MARKER;
+ if(s->erase_slot(target,s->ctx)||s->write_slot(target,0,head,sizeof(head),s->ctx))return-6;
+ off=0;while(off<n){size_t z=n-off;if(z>sizeof(buf))z=sizeof(buf);memcpy(buf,p+off,z);if(s->write_slot(target,sizeof(head)+off,buf,z,s->ctx))return-6;off+=z;}
+ if(s->flush_slot(target,s->ctx)||!valid(s,target,&check,h,v,c))return-7;
+ {uint8_t marker=COMMIT_MARKER;if(s->write_slot(target,OFF_COMMIT,&marker,1,s->ctx)||s->flush_slot(target,s->ctx))return-8;}
+ if(!valid(s,target,&check,h,v,c))return-9;*a=target;return 1;
 }
