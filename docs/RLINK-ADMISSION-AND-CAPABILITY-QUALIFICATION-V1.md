@@ -41,6 +41,11 @@ The prior MCP Machine Capability Interview prototype is present on the separate 
 
 State-changing and unknown operations are inventoried but never invoked unattended. Tests run against a disposable fixture or owner-authorized test node, not an arbitrary production node. A software loopback proves codec behavior only; it does not prove RF delivery or physical hardware behavior.
 
+
+## 3.1 Existing Netdata interview prototype
+
+The earlier prototype is on branch experiment/machine-semantic-registry-v0.1, not yet ported into this R-LINK branch. Its read-only allowlist included list_nodes, list_metrics, get_metrics_details and query_metrics. The recorded experiment snapshot reported 13 advertised tools, 8 observations, 77 semantic triples and 50 dictionary terms; query_metrics was the one verified capability after exact independent receiver reconstruction, while list_nodes was invoked. The reported capability counts were 9 advertised, 3 invoked, 1 verified, 0 blocked and 0 failed. These are historical experiment results, not a fresh run of this PR, and they granted no authority.
+
 ## 4. Score model (0–100)
 
 Score only evidence-backed categories. Unrun tests score zero for qualification purposes; a blocked test is not treated as a pass.
