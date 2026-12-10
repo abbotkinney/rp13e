@@ -1,0 +1,29 @@
+name: SRR-1 multi-language conformance
+on:
+  push:
+    branches: [experiment/srr-1-memory-runtime]
+    paths: ['srr1/**','tests-c/test_srr1.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json','.github/workflows/srr1-multilang.yml']
+  pull_request:
+    paths: ['srr1/**','tests-c/test_srr1.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json']
+  workflow_dispatch:
+jobs:
+  c99:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c tests-c/test_srr1.c -o /tmp/test_srr1
+      - run: /tmp/test_srr1
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - run: node --test tests-js/srr1.test.mjs
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m unittest discover -s tests -p 'test_srr1.py' -v
