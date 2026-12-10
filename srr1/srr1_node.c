@@ -24,7 +24,7 @@ int srr1_node_parse_hello(const uint8_t w[SRR1_NODE_HELLO_SIZE],srr1_node_hello_
 }
 srr1_peer_decision_t srr1_node_compare_peer(const srr1_node_t *n,const srr1_node_hello_t *r) {
  if(!n||!r||r->protocol_major!=SRR1_NODE_PROTOCOL_MAJOR)return SRR1_PEER_PROTOCOL_MISMATCH;
- if(!n->has_manifest)return r->sequence?SRR1_PEER_REQUEST_MANIFEST:SRR1_PEER_CONFLICT;
+ if(!n->has_manifest)return r->sequence?SRR1_PEER_REQUEST_MANIFEST:(r->payload_len==0?SRR1_PEER_SHARED_DICTIONARY:SRR1_PEER_CONFLICT);
  if(r->sequence==n->manifest.sequence)return (r->payload_len==n->manifest.payload_len&&memcmp(r->digest,n->manifest.digest,32)==0)?SRR1_PEER_SHARED_DICTIONARY:SRR1_PEER_CONFLICT;
  return r->sequence>n->manifest.sequence?SRR1_PEER_REQUEST_MANIFEST:SRR1_PEER_LOCAL_AHEAD;
 }
