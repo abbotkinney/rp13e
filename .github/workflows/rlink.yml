@@ -39,6 +39,7 @@ jobs:
         run: |
           docker build -f rlink/gateway/Dockerfile -t rlink-gateway:ci .
           mkdir -p "$RUNNER_TEMP/rlink-data"
+          sudo chown 10001:10001 "$RUNNER_TEMP/rlink-data"
           docker run -d --name rlink-ci -p 127.0.0.1:18787:8787 -e RLINK_GATEWAY_TOKEN_SHA256='{}' -e RLINK_ROOM_TOKEN_SHA256='ci-placeholder-digest' -v "$RUNNER_TEMP/rlink-data:/data" rlink-gateway:ci
           trap 'docker logs rlink-ci 2>&1 || true; docker rm -f rlink-ci >/dev/null 2>&1 || true' EXIT
           healthy=false
