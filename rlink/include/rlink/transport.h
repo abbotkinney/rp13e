@@ -5,7 +5,9 @@
  * R-LINK transport adapter contract v0.1.
  *
  * This is an interface boundary, not a radio driver or MAC implementation.
- * Exactly one component owns channel access for a physical interface.
+ * Exactly one authority owns channel access for a physical interface. Several
+ * R-LINK adapters may delegate to the same external authority (for example,
+ * Meshtastic firmware or the OS network stack).
  */
 
 #include <stdbool.h>
@@ -47,6 +49,8 @@ typedef struct {
     uint32_t max_payload_bytes;
     uint32_t nominal_rate_bps;
     uint32_t interface_id;
+    /* Stable authority ID shared by every adapter on this physical interface. */
+    uint32_t channel_access_authority_id;
 } rlink_transport_caps_t;
 
 typedef struct {
