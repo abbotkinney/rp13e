@@ -30,7 +30,7 @@ jobs:
       - name: Validate R-LINK tables
         run: python3 rlink/tools/validate_tables.py
       - name: Compile gateway Python
-        run: python3 -m py_compile rlink/gateway/collector.py rlink/gateway/collector_v03.py rlink/gateway/adapter_contract.py rlink/gateway/traffic_intelligence.py rlink/gateway/native_host_gateway.py rlink/gateway/kiss_ax25_gateway.py rlink/gateway/kiss_ax25_host.py rlink/gateway/chirp_bridge_client.py rlink/gateway/gateway_agent.py rlink/gateway/reticulum_native_adapter.py rlink/gateway/test_collector.py rlink/gateway/test_gateway_agent.py rlink/gateway/test_reticulum_adapter.py rlink/gateway/test_native_host_gateway.py rlink/gateway/test_kiss_ax25_gateway.py rlink/gateway/test_adapter_contract.py rlink/gateway/test_v03_registry_routing.py
+        run: python3 -m py_compile rlink/gateway/collector.py rlink/gateway/collector_v03.py rlink/gateway/adapter_contract.py rlink/gateway/traffic_intelligence.py rlink/gateway/native_host_gateway.py rlink/gateway/kiss_ax25_gateway.py rlink/gateway/kiss_ax25_host.py rlink/gateway/register_adapter.py rlink/gateway/chirp_bridge_client.py rlink/gateway/gateway_agent.py rlink/gateway/reticulum_native_adapter.py rlink/gateway/test_collector.py rlink/gateway/test_gateway_agent.py rlink/gateway/test_reticulum_adapter.py rlink/gateway/test_native_host_gateway.py rlink/gateway/test_kiss_ax25_gateway.py rlink/gateway/test_adapter_contract.py rlink/gateway/test_v03_registry_routing.py
       - name: Test gateway collector API
         run: python3 -m unittest discover -s rlink/gateway -p 'test_*.py'
       - name: Check C99 headers
