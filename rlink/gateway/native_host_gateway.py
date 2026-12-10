@@ -170,7 +170,9 @@ class MeshCoreCompanionDriver:
 def load_driver():
     kind=os.environ.get("RLINK_NATIVE_DRIVER","").lower()
     if kind=="meshtastic": return MeshtasticDriver(port=os.environ.get("RLINK_MESHTASTIC_PORT"),host=os.environ.get("RLINK_MESHTASTIC_HOST"))
-    if kind=="meshcore":\n        if any(os.environ.get(k) for k in ("RLINK_MESHCORE_PORT","RLINK_MESHCORE_HOST","RLINK_MESHCORE_BLE_ADDRESS")):return MeshCorePyDriver()\n        return MeshCoreCompanionDriver(os.environ.get("RLINK_MESHCORE_BRIDGE_URL"),os.environ.get("RLINK_MESHCORE_BRIDGE_TOKEN"))
+    if kind=="meshcore":
+        if any(os.environ.get(k) for k in ("RLINK_MESHCORE_PORT","RLINK_MESHCORE_HOST","RLINK_MESHCORE_BLE_ADDRESS")):return MeshCorePyDriver()
+        return MeshCoreCompanionDriver(os.environ.get("RLINK_MESHCORE_BRIDGE_URL"),os.environ.get("RLINK_MESHCORE_BRIDGE_TOKEN"))
     spec=os.environ.get("RLINK_NATIVE_DRIVER_FACTORY","")
     if not spec or ":" not in spec: raise DriverError("set RLINK_NATIVE_DRIVER=meshtastic|meshcore or RLINK_NATIVE_DRIVER_FACTORY=module:factory")
     module,name=spec.split(":",1);return getattr(importlib.import_module(module),name)()
