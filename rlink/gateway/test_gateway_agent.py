@@ -1,4 +1,4 @@
-import unittest
+import unittest, os
 from gateway_agent import GatewayAgent
 
 class FakeAgent(GatewayAgent):
@@ -16,6 +16,14 @@ class GatewayAgentTests(unittest.TestCase):
   self.assertTrue(a.calls[1][0].endswith("/api/v1/send"))
   self.assertEqual(a.calls[1][2]["idempotency_key"],"m-1")
   self.assertEqual(a.calls[2][2]["status"],"custody")
+ def test_report_once_normalizes_inventory_and_event_transport(self):
+  os.environ["RLINK_GATEWAY_META"]='{"transport":"meshtastic","send_enabled":false}'
+  a=FakeAgent([{"nodes":[{"node_id":"n1"}],"channels":[{"channel_id":"c1"}],"events":[{"event_id":"e1","node_id":"n1","channel_id":"c1","direction":"rx","observed_at":"2026-12-10T10:00:00Z","payload_bytes":1,"delivery_state":"observed"}]},{"accepted":1}])
+  a.report_once()
+  body=a.calls[1][2]
+  self.assertEqual(body["gateway"]["gateway_id"],"gw")
+  self.assertEqual(body["events"][0]["transport"],"meshtastic")
+  del os.environ["RLINK_GATEWAY_META"]
  def test_unknown_native_result_is_retried_not_reported_delivered(self):
   message={"message_id":"m-2","destination_id":"n","channel_id":"c","payload":"hello","expires_at":9999999999}
   a=FakeAgent([{"messages":[message]},{"status":"accepted"}])
