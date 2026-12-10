@@ -67,7 +67,7 @@ def main():
         }
     }
     (OUT / "manifest.json").write_text(
-        json.dumps(manifest, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     crc = zlib.crc32(anchors_bin) & 0xffffffff
     print(f"anchors.bin ({len(anchors_bin)} bytes) CRC-32: 0x{crc:08X}")
     print(f"anchors.bin hex: {anchors_bin.hex()}")
