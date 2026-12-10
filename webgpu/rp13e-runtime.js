@@ -83,7 +83,8 @@ export class RP13EWebGPU{
  paramsBuffer(values){const b=this.device.createBuffer({size:48,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.device.queue.writeBuffer(b,0,new Uint32Array(values));return b;}
  async lookupBatch(tableId,indices,{readback=true}={}){
   const t=this.tables.get(tableId);if(!t)throw new Error("Unknown uploaded table: "+tableId);
-  const ids=indices instanceof Uint32Array?indices:new Uint32Array(indices);if(ids.length>MAX_BATCH)throw new RangeError("Lookup batch exceeds "+MAX_BATCH);
+  const rawIndices=Array.from(indices);if(rawIndices.some(v=>!Number.isInteger(v)||v<0||v>4294967295))throw new RangeError("Lookup indices must be u32 integers");
+  const ids=indices instanceof Uint32Array?indices:new Uint32Array(rawIndices);if(ids.length>MAX_BATCH)throw new RangeError("Lookup batch exceeds "+MAX_BATCH);
   if(!ids.length)return{rows:new Uint32Array(0),status:new Int32Array(0)};
   const input=this.device.createBuffer({size:ids.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.device.queue.writeBuffer(input,0,ids);
   const outBytes=ids.length*t.strideWords*4,output=this.device.createBuffer({size:outBytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
