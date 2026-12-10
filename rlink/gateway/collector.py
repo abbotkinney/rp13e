@@ -31,6 +31,13 @@ def db():
     CREATE TABLE IF NOT EXISTS spectrum_observations(id INTEGER PRIMARY KEY AUTOINCREMENT,gateway_id TEXT NOT NULL,data TEXT NOT NULL,observed REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS subscriptions(subscription_id TEXT PRIMARY KEY,client_id TEXT NOT NULL,channel_id TEXT NOT NULL,expires REAL NOT NULL);
     """)
+    ttl=max(60,int(os.environ.get("RLINK_INVENTORY_TTL_SECONDS","300")))
+    now=time.time()
+    c.execute("DELETE FROM nodes WHERE updated<?",(now-ttl,))
+    c.execute("DELETE FROM channels WHERE updated<?",(now-ttl,))
+    c.execute("DELETE FROM subscriptions WHERE expires<?",(now,))
+    c.execute("DELETE FROM spectrum_observations WHERE observed<?",(now-86400,))
+    c.commit()
     return c
 def _string(value,name,limit,required=False):
     if not isinstance(value,str) or (required and not value) or len(value)>limit:
