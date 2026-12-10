@@ -6,6 +6,11 @@ on:
   pull_request:
     paths: ['esp32/**','srr1/**','.github/workflows/srr1-esp-idf.yml']
   workflow_dispatch:
+
+concurrency:
+  group: srr1-esp-idf-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-esp32s3:
     runs-on: ubuntu-latest
