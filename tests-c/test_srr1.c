@@ -2,5 +2,30 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-static void vector(srr1_instruction_t x,const uint8_t expected[8]){uint8_t b[8];srr1_instruction_t y;assert(!srr1_encode(&x,b));assert(!memcmp(b,expected,8));assert(!srr1_decode(b,&y));assert(y.opcode==x.opcode&&y.sensor_id==x.sensor_id&&y.op==x.op&&y.threshold==x.threshold&&y.action_id==x.action_id);}
-int main(void){const uint8_t v1[8]={0x24,0,1,4,0,30,0,2},v2[8]={0,0xff,0xff,2,0x80,0,0,1},v3[8]={0x3f,0x80,0,5,0x7f,0xff,0xff,0xff};srr1_instruction_t x={0x24,1,4,30,2};vector(x,v1);x.opcode=0;x.sensor_id=65535;x.op=2;x.threshold=-32768;x.action_id=1;vector(x,v2);x.opcode=63;x.sensor_id=32768;x.op=5;x.threshold=32767;x.action_id=65535;vector(x,v3);assert(srr1_compare(31,4,30)==1);assert(srr1_compare(20,4,30)==0);x.opcode=64;{uint8_t b[8];assert(srr1_encode(&x,b));}puts("SRR1 C99 golden vectors PASS");return 0;}
+#define SLOT_BYTES 1024u
+typedef struct{uint8_t slots[2][SLOT_BYTES];int fail_at,operations;uint32_t state[8];} fixture_t;
+static int tick(fixture_t*f){f->operations++;return f->fail_at>0&&f->operations==f->fail_at;}
+static int rd(unsigned s,size_t o,void*p,size_t n,void*c){fixture_t*f=c;if(s>1||o+n>SLOT_BYTES||tick(f))return-1;memcpy(p,f->slots[s]+o,n);return 0;}
+static int er(unsigned s,void*c){fixture_t*f=c;if(s>1||tick(f))return-1;memset(f->slots[s],0xff,SLOT_BYTES);return 0;}
+static int wr(unsigned s,size_t o,const void*p,size_t n,void*c){fixture_t*f=c;if(s>1||o+n>SLOT_BYTES||tick(f))return-1;memcpy(f->slots[s]+o,p,n);return 0;}
+static int fl(unsigned s,void*c){fixture_t*f=c;(void)s;return tick(f)?-1:0;}
+static int hi(void*c){fixture_t*f=c;unsigned i;for(i=0;i<8;i++)f->state[i]=2166136261u^(i*0x9e3779b9u);return 0;}
+static int hu(const uint8_t*p,size_t n,void*c){fixture_t*f=c;size_t i;unsigned j;for(i=0;i<n;i++)for(j=0;j<8;j++)f->state[j]=(f->state[j]^((uint32_t)p[i]+j))*16777619u;return 0;}
+static int hf(uint8_t o[32],void*c){fixture_t*f=c;unsigned i;for(i=0;i<8;i++){o[4*i]=(uint8_t)(f->state[i]>>24);o[4*i+1]=(uint8_t)(f->state[i]>>16);o[4*i+2]=(uint8_t)(f->state[i]>>8);o[4*i+3]=(uint8_t)f->state[i];}return 0;}
+static int verify(const uint8_t*m,size_t n,const uint8_t sig[64],void*c){(void)m;(void)c;return n==40&&sig[0]==0x5a;}
+static void make_digest(const uint8_t*p,size_t n,uint8_t o[32],fixture_t*f){hi(f);hu(p,n,f);hf(o,f);}
+static void vector(srr1_instruction_t x,const uint8_t e[8]){uint8_t b[8];srr1_instruction_t y;assert(!srr1_encode(&x,b));assert(!memcmp(b,e,8));assert(!srr1_decode(b,&y));assert(y.opcode==x.opcode&&y.sensor_id==x.sensor_id&&y.op==x.op&&y.threshold==x.threshold&&y.action_id==x.action_id);}
+int main(void){
+ const uint8_t v1[8]={0x24,0,1,4,0,30,0,2},v2[8]={0,0xff,0xff,2,0x80,0,0,1},v3[8]={0x3f,0x80,0,5,0x7f,0xff,0xff,0xff};
+ fixture_t f; srr1_storage_t st; srr1_hash_provider_t hp={hi,hu,hf};uint8_t payload[700],dg[32],sig[64];unsigned active=99;size_t i;srr1_manifest_info_t info;srr1_instruction_t x={0x24,1,4,30,2};
+ memset(&f,0,sizeof(f));memset(f.slots,0xff,sizeof(f.slots));memset(&st,0,sizeof(st));st.read_slot=rd;st.erase_slot=er;st.write_slot=wr;st.flush_slot=fl;st.ctx=&f;st.slot_capacity=SLOT_BYTES;memset(sig,0,sizeof(sig));sig[0]=0x5a;
+ for(i=0;i<sizeof(payload);i++)payload[i]=(uint8_t)(i*17u);
+ vector(x,v1);x.opcode=0;x.sensor_id=65535;x.op=2;x.threshold=-32768;x.action_id=1;vector(x,v2);x.opcode=63;x.sensor_id=32768;x.op=5;x.threshold=32767;x.action_id=65535;vector(x,v3);
+ assert(srr1_compare(31,4,30)==1&&srr1_compare(20,4,30)==0);x.opcode=64;{uint8_t b[8];assert(srr1_encode(&x,b));}
+ make_digest(payload,sizeof(payload),dg,&f);assert(srr1_install_manifest(&st,1,payload,sizeof(payload),dg,sig,&hp,verify,&f,&active)==1&&active==0);
+ assert(srr1_load_manifest(&st,&hp,verify,&f,&active,&info)==1&&active==0&&info.sequence==1&&info.payload_len==sizeof(payload));
+ assert(srr1_install_manifest(&st,1,payload,sizeof(payload),dg,sig,&hp,verify,&f,&active)==-4);
+ payload[0]^=1;assert(srr1_install_manifest(&st,2,payload,sizeof(payload),dg,sig,&hp,verify,&f,&active)==-2);payload[0]^=1;
+ for(i=1;i<=8;i++){fixture_t t=f;srr1_storage_t ts=st;unsigned before=0;ts.ctx=&t;t.fail_at=(int)i;t.operations=0;(void)srr1_install_manifest(&ts,2,payload,sizeof(payload),dg,sig,&hp,verify,&t,&before);t.fail_at=0;assert(srr1_load_manifest(&ts,&hp,verify,&t,&before,&info)==1&&info.sequence==1);}
+ puts("SRR1 C99 codec + bounded streaming dual-slot persistence PASS");return 0;
+}
