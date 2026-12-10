@@ -1,0 +1,122 @@
+"""Host gateway service for Meshtastic and MeshCore native companion stacks.
+
+A driver is loaded on the gateway host via RLINK_NATIVE_DRIVER=module:factory.
+The driver contract is intentionally tiny and testable: snapshot(), send().
+Meshtastic's built-in optional driver uses the official meshtastic Python
+client. MeshCore uses the host's MeshCore Companion bridge plugin so the
+Companion stack, not R-LINK, owns BLE/serial framing and MAC.
+"""
+from __future__ import annotations
+import importlib, json, os, secrets, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+MAX_BODY=32768
+
+class DriverError(RuntimeError): pass
+
+class MeshtasticDriver:
+    def __init__(self, interface=None, port=None, host=None):
+        try:
+            if port:
+                from meshtastic.serial_interface import SerialInterface
+                self.iface=SerialInterface(devPath=port)
+            elif host:
+                from meshtastic.tcp_interface import TCPInterface
+                self.iface=TCPInterface(hostname=host)
+            else: raise DriverError("Meshtastic requires RLINK_MESHTASTIC_PORT or RLINK_MESHTASTIC_HOST")
+        except ImportError as e: raise DriverError("install meshtastic Python client on this gateway host") from e
+        self._lock=threading.Lock()
+    def snapshot(self):
+        nodes=[]
+        for node_id,node in getattr(self.iface,"nodes",{}).items():
+            user=node.get("user",{}) if isinstance(node,dict) else {}
+            nodes.append({"node_id":str(node_id),"label":user.get("longName") or user.get("shortName") or str(node_id),"receive_enabled":True,"send_enabled":True})
+        return {"nodes":nodes,"channels":[{"channel_id":"meshtastic-0","channel_label":"Primary","send_enabled":True,"channel_index":0}]}
+    def send(self, destination, channel, payload, message_id):
+        if not hasattr(self.iface,"sendText"): raise DriverError("Meshtastic client has no sendText API")
+        dest="^all" if destination=="@channel" else str(destination)
+        with self._lock:
+            self.iface.sendText(payload,destinationId=dest,channelIndex=int(channel.rsplit("-",1)[-1]))
+        return {"status":"custody","native_stack":"meshtastic-python","message_id":message_id}
+    def close(self):
+        close=getattr(self.iface,"close",None)
+        if close:close()
+
+class MeshCoreCompanionDriver:
+    """Adapter for an independently running MeshCore Companion host bridge.
+
+    Bridge endpoints: GET /api/v1/state, POST /api/v1/channel/send.
+    The bridge must use the official MeshCore Companion/native library and
+    return custody only after its native queue accepts the datagram.
+    """
+    def __init__(self, base_url, token):
+        if not base_url or not token: raise DriverError("MeshCore Companion bridge URL and token are required")
+        import urllib.request
+        self.base=base_url.rstrip("/");self.token=token
+    def _request(self,path,body=None):
+        import urllib.request
+        data=json.dumps(body).encode() if body is not None else None
+        req=urllib.request.Request(self.base+path,data=data,headers={"Authorization":"Bearer "+self.token,"Content-Type":"application/json"})
+        with urllib.request.urlopen(req,timeout=8) as r:return json.loads(r.read() or b"{}")
+    def snapshot(self):
+        state=self._request("/api/v1/state")
+        return {"nodes":[{**n,"send_enabled":False} for n in state.get("contacts",[])],"channels":[{**c,"send_enabled":True} for c in state.get("channels",[])]}
+    def send(self,destination,channel,payload,message_id):
+        if destination!="@channel": raise PermissionError("MeshCore adapter supports channel datagrams only; per-node unicast is not advertised")
+        result=self._request("/api/v1/channel/send",{"channel_id":channel,"text":payload,"message_id":message_id,"idempotency_key":message_id})
+        if result.get("status") not in ("custody","delivered"): raise DriverError("MeshCore Companion did not accept the datagram")
+        return {"status":result["status"],"native_stack":"meshcore-companion","message_id":message_id}
+
+def load_driver():
+    kind=os.environ.get("RLINK_NATIVE_DRIVER","").lower()
+    if kind=="meshtastic": return MeshtasticDriver(port=os.environ.get("RLINK_MESHTASTIC_PORT"),host=os.environ.get("RLINK_MESHTASTIC_HOST"))
+    if kind=="meshcore": return MeshCoreCompanionDriver(os.environ.get("RLINK_MESHCORE_BRIDGE_URL"),os.environ.get("RLINK_MESHCORE_BRIDGE_TOKEN"))
+    spec=os.environ.get("RLINK_NATIVE_DRIVER_FACTORY","")
+    if not spec or ":" not in spec: raise DriverError("set RLINK_NATIVE_DRIVER=meshtastic|meshcore or RLINK_NATIVE_DRIVER_FACTORY=module:factory")
+    module,name=spec.split(":",1);return getattr(importlib.import_module(module),name)()
+
+class NativeHandler(BaseHTTPRequestHandler):
+    def log_message(self,*args): pass
+    def reply(self,status,obj):
+        b=json.dumps(obj,separators=(",",":")).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Content-Length",str(len(b)));self.end_headers();self.wfile.write(b)
+    def authorized(self):
+        h=self.headers.get("Authorization","")
+        return h.startswith("Bearer ") and secrets.compare_digest(h[7:],self.server.token)
+    def do_GET(self):
+        if not self.authorized():return self.reply(401,{"error":"native adapter token required"})
+        if urlparse(self.path).path=="/health":return self.reply(200,{"ok":True,"transport":self.server.transport})
+        if urlparse(self.path).path=="/api/v1/state":
+            try:return self.reply(200,self.server.driver.snapshot())
+            except Exception as e:return self.reply(503,{"error":str(e)})
+        return self.reply(404,{"error":"not found"})
+    def do_POST(self):
+        if not self.authorized():return self.reply(401,{"error":"native adapter token required"})
+        if urlparse(self.path).path!="/api/v1/send":return self.reply(404,{"error":"not found"})
+        try:
+            n=int(self.headers.get("Content-Length","0"))
+            if n<=0 or n>MAX_BODY:raise ValueError("invalid request size")
+            d=json.loads(self.rfile.read(n))
+            if float(d.get("expires_at",0))<=time.time():return self.reply(410,{"error":"message expired"})
+            mid=str(d.get("message_id",""));payload=d.get("payload","")
+            if not mid or len(mid)>96 or not isinstance(payload,str) or not payload or len(payload.encode())>self.server.max_payload:raise ValueError("invalid message")
+            result=self.server.driver.send(str(d.get("destination_id","")),str(d.get("channel_id","")),payload,mid)
+            return self.reply(202,result)
+        except PermissionError as e:return self.reply(403,{"error":str(e)})
+        except Exception as e:return self.reply(400,{"error":str(e)})
+
+def serve(driver=None):
+    driver=driver or load_driver()
+    transport=os.environ.get("RLINK_TRANSPORT",os.environ.get("RLINK_NATIVE_DRIVER","")).lower()
+    if transport not in ("meshtastic","meshcore"):raise DriverError("RLINK_TRANSPORT must be meshtastic or meshcore")
+    token=os.environ.get("RLINK_NATIVE_ADAPTER_TOKEN","")
+    if len(token)<24:raise DriverError("RLINK_NATIVE_ADAPTER_TOKEN must be at least 24 characters")
+    server=ThreadingHTTPServer((os.environ.get("RLINK_NATIVE_BIND","127.0.0.1"),int(os.environ.get("RLINK_NATIVE_PORT","8790"))),NativeHandler)
+    server.driver=driver;server.transport=transport;server.token=token;server.max_payload=int(os.environ.get("RLINK_MAX_PAYLOAD_BYTES","180"))
+    try:server.serve_forever()
+    finally:
+        server.server_close()
+        close=getattr(driver,"close",None)
+        if close:close()
+
+if __name__=="__main__":serve()
