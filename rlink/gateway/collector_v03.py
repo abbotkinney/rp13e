@@ -27,9 +27,13 @@ def _register(self,data):
     if not _operator(self):return self.send_json(401,{"error":"operator authorization required"})
     try:m=validate_manifest(data.get("manifest"))
     except (ContractError,AttributeError,TypeError) as e:return self.send_json(400,{"error":str(e)})
-    c=db();old=c.execute("SELECT manifest_sha256 FROM adapter_registry WHERE adapter_id=? OR gateway_id=?",(m["adapter_id"],m["gateway_id"])).fetchone()
-    if old:return self.send_json(409,{"error":"adapter_id or gateway_id already registered; revoke the existing registration before rebinding"})
+    c=db();old=c.execute("SELECT adapter_id,gateway_id,manifest_sha256,active FROM adapter_registry WHERE adapter_id=? OR gateway_id=?",(m["adapter_id"],m["gateway_id"])).fetchone()
     now=time.time()
+    if old:
+        if old["adapter_id"]==m["adapter_id"] and old["gateway_id"]==m["gateway_id"] and old["manifest_sha256"]==m["manifest_sha256"]:
+            c.execute("UPDATE adapter_registry SET active=1,last_seen=? WHERE adapter_id=?",(now,m["adapter_id"]));c.commit()
+            return self.send_json(200,{"registered":True,"reactivated":not bool(old["active"]),"adapter_id":m["adapter_id"],"gateway_id":m["gateway_id"],"manifest_sha256":m["manifest_sha256"],"capabilities":m["capabilities"]})
+        return self.send_json(409,{"error":"adapter_id or gateway_id already bound; use a new gateway identity or an audited migration"})
     c.execute("INSERT INTO adapter_registry(adapter_id,gateway_id,manifest,manifest_sha256,registered_at,last_seen,active) VALUES(?,?,?,?,?,?,1) ON CONFLICT(adapter_id) DO UPDATE SET manifest=excluded.manifest,manifest_sha256=excluded.manifest_sha256,last_seen=excluded.last_seen,active=1",(m["adapter_id"],m["gateway_id"],json.dumps(m),m["manifest_sha256"],now,now));c.commit()
     return self.send_json(201,{"registered":True,"adapter_id":m["adapter_id"],"gateway_id":m["gateway_id"],"manifest_sha256":m["manifest_sha256"],"capabilities":m["capabilities"]})
 
@@ -86,7 +90,8 @@ def submit_message(self,d):
         if (prior["payload"],prior["destination_id"],prior["channel_id"])!=(payload,dest,channel):return self.send_json(409,{"error":"client_nonce already used for a different request"})
         return self.send_json(202,{"message_id":prior["message_id"],"state":prior["status"],"idempotent_replay":True})
     source=c.execute("SELECT data FROM gateways WHERE gateway_id=?",(requested,)).fetchone()
-    source_data=json.loads(source["data"]) if source else {}
+    if not source:return _base_submit(self,d)
+    source_data=json.loads(source["data"])
     candidates=[]
     # Direct destination inventory candidates.
     rows=c.execute("""SELECT n.gateway_id,n.data AS node_data,ch.data AS channel_data,g.data AS gateway_data
@@ -116,12 +121,13 @@ def submit_message(self,d):
             if not gw.get("authorized") or not gw.get("send_enabled") or not ch.get("send_enabled"):continue
             if not gw.get("route_forwarding_enabled") and "route_forwarding" not in gw.get("capabilities",[]):continue
             if source_data.get("transport") and transport!=source_data.get("transport") and os.environ.get("RLINK_ALLOW_CROSS_TRANSPORT","0")!="1":continue
-            if transport=="ham-kiss":continue
+            if transport in ("ham-kiss","meshcore"):continue
             age=max(0,time.time()-row["last_observed"]);score=route_score(row["successes"],row["failures"],row["latency_ms"],row["hops"],age)
             candidates.append((score,row["next_hop_id"],transport,"learned-next-hop"))
     if not candidates:return _base_submit(self,d)
     candidates.sort(key=lambda x:(-x[0],x[1]));score,selected,transport,reason=candidates[0]
-    expires=min(float(d.get("expires_at_epoch",time.time()+120)),time.time()+300)
+    try:expires=min(float(d.get("expires_at_epoch",time.time()+120)),time.time()+300)
+    except (TypeError,ValueError):return self.send_json(400,{"error":"invalid expires_at_epoch"})
     if expires<=time.time():return self.send_json(410,{"error":"message already expired"})
     mid="rlm-"+__import__("hashlib").sha256((selected+dest+channel+nonce).encode()).hexdigest()[:24]
     try:
