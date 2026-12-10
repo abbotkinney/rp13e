@@ -94,22 +94,22 @@ int srr1_sx1262_init(srr1_sx1262_t *d,const srr1_sx1262_hal_t *hal,
  b[4]=0x01;b[5]=0x00;
  if(write_cmd(d,CMD_SET_PACKET_PARAMS,b,6)!=0)return -1;
  /* DIO1: TX_DONE, RX_DONE, TIMEOUT, CRC_ERR. */
- b[0]=0x02;b[1]=0x43;b[2]=0x02;b[3]=0x43;b[4]=0x00;b[5]=0x00;
+ b[0]=0x02;b[1]=0x43;b[2]=0x02;b[3]=0x43;b[4]=0x00;b[5]=0x00;b[6]=0x00;b[7]=0x00;
  if(write_cmd(d,CMD_SET_DIO_IRQ,b,8)!=0)return -1;
- if(clear_irq(d)!=0)return -1;
- d->hal.rf_switch(d->hal.ctx,0);d->initialized=1;return 0;
+ if(set_standby(d)!=0||clear_irq(d)!=0)return -1;
+ d->hal.rf_switch(d->hal.ctx,0);d->hal.delay_ms(d->hal.ctx,1);d->initialized=1;return 0;
 }
 int srr1_sx1262_send(srr1_sx1262_t *d,const uint8_t *packet,size_t n,uint32_t timeout_ms) {
  uint8_t b[257];uint16_t irq;uint32_t ticks;
  if(!d||!d->initialized||!packet||n==0||n>SRR1_SX1262_MAX_PACKET)return -1;
  b[0]=d->tx_base;memcpy(b+1,packet,n);
- if(write_cmd(d,CMD_WRITE_BUFFER,b,n+1)!=0||clear_irq(d)!=0)return -1;
- d->hal.rf_switch(d->hal.ctx,1);
+ if(set_standby(d)!=0||write_cmd(d,CMD_WRITE_BUFFER,b,n+1)!=0||clear_irq(d)!=0)return -1;
+ d->hal.rf_switch(d->hal.ctx,1);d->hal.delay_ms(d->hal.ctx,1);
  ticks=timeout_ms?(uint32_t)(((uint64_t)timeout_ms*64u)>0xffffffu?0xffffffu:(uint64_t)timeout_ms*64u):64000u;
  b[0]=(uint8_t)(ticks>>16);b[1]=(uint8_t)(ticks>>8);b[2]=(uint8_t)ticks;
  if(write_cmd(d,CMD_SET_TX,b,3)!=0){d->hal.rf_switch(d->hal.ctx,0);return -1;}
- if(wait_dio(d,timeout_ms?timeout_ms:1000u)!=0){d->hal.rf_switch(d->hal.ctx,0);return -2;}
- d->hal.rf_switch(d->hal.ctx,0);
+ if(wait_dio(d,timeout_ms?timeout_ms:1000u)!=0){d->hal.rf_switch(d->hal.ctx,0);(void)set_standby(d);return -2;}
+ d->hal.rf_switch(d->hal.ctx,0);d->hal.delay_ms(d->hal.ctx,1);
  if(irq_status(d,&irq)!=0||clear_irq(d)!=0)return -1;
  return (irq&IRQ_TX_DONE)?0:-1;
 }
