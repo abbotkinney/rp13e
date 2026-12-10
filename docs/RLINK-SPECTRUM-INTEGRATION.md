@@ -4,7 +4,7 @@
 
 ## What was found
 
-No source file named Spectrum Manager exists in the inspected Venice Bridge repository tree. The closest relevant implementation is the preserved `lora_link/src/gate.rs` module. It includes:
+No source file named Spectrum Manager exists in the inspected Venice Bridge main-branch tree, and no RF/spectrum implementation appeared in the inspected Venice Oracle main-branch tree. The closest relevant implementation is the preserved `lora_link/src/gate.rs` module. It includes:
 
 - LoRa airtime estimation using spreading factor, bandwidth, coding rate assumptions, preamble and payload size;
 - priority classes (SOS, ACK, status, chat);
