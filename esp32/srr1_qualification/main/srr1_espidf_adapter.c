@@ -175,6 +175,11 @@ esp_err_t srr1_espidf_storage_init(srr1_espidf_context_t *ctx,
     if (a == NULL || b == NULL || a->size != b->size ||
         a->size < SRR1_SLOT_HEADER_SIZE + SRR1_STORAGE_CHUNK_SIZE)
         return ESP_ERR_NOT_FOUND;
+    /* This adapter currently guarantees four-byte writes only. ESP-IDF encrypted
+       partitions require 16-byte write alignment; read-only partitions reject writes.
+       Fail closed rather than silently mis-handle either partition mode. */
+    if (a->encrypted || b->encrypted || a->readonly || b->readonly)
+        return ESP_ERR_NOT_SUPPORTED;
     ctx->slot_partition[0] = a;
     ctx->slot_partition[1] = b;
     memset(storage, 0, sizeof(*storage));
