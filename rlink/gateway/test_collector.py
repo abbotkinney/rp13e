@@ -38,6 +38,8 @@ class CollectorApiTests(unittest.TestCase):
   status,box=self.request("/api/v1/gateways/gw-a/outbox",token="gateway-secret");self.assertEqual(status,200);self.assertEqual(box["messages"][0]["message_id"],msg["message_id"])
   receipt={"message_id":msg["message_id"],"status":"delivered","route_observation":{"destination_id":"1234abcd","next_hop_id":"gw-a","transport":"meshtastic","latency_ms":240,"hops":2,"rssi_dbm":-93,"snr_db":4.5}}
   self.request("/api/v1/gateways/gw-a/receipts","POST",receipt,"gateway-secret")
+  status,replay_receipt=self.request("/api/v1/gateways/gw-a/receipts","POST",receipt,"gateway-secret")
+  self.assertEqual(status,200);self.assertTrue(replay_receipt["idempotent_replay"])
   _,snap=self.request("/api/v1/operator/snapshot",token="room-secret");self.assertEqual(snap["routes"][0]["successes"],1)
   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/gateways")
   self.assertEqual(err.exception.code,401)
