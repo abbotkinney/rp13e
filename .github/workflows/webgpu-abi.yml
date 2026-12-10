@@ -1,0 +1,25 @@
+name: RP-13E WebGPU ABI tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  webgpu-table-abi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compile fixture generator
+        run: python -m py_compile tools/show_tables.py
+      - name: Generate binary fixtures and SHA-256 manifest
+        run: python tools/show_tables.py
+      - name: Run CPU oracle ABI tests
+        run: node --test tests/webgpu-abi.test.mjs
