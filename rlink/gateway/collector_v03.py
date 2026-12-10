@@ -125,7 +125,7 @@ def submit_message(self,d):
             if not gw.get("authorized") or not gw.get("send_enabled") or not ch.get("send_enabled"):continue
             if not gw.get("route_forwarding_enabled") and "route_forwarding" not in gw.get("capabilities",[]):continue
             if source_data.get("transport") and transport!=source_data.get("transport") and os.environ.get("RLINK_ALLOW_CROSS_TRANSPORT","0")!="1":continue
-            if transport in ("ham-kiss","meshcore"):continue
+            if transport=="ham-kiss":continue
             age=max(0,time.time()-row["last_observed"]);score=route_score(row["successes"],row["failures"],row["latency_ms"],row["hops"],age)
             candidates.append((score,row["next_hop_id"],transport,"learned-next-hop"))
     if not candidates:return _base_submit(self,d)
