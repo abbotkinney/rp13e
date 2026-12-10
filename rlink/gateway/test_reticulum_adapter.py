@@ -21,8 +21,15 @@ class FakeLink:
         if established_callback: established_callback(self)
     def set_packet_callback(self,cb): self.packet_callback=cb
 class FakePacket:
+    ENCRYPTED_MDU=383
+    next_status=FakeReceipt.DELIVERED
+    last_receipt=None
     def __init__(self,destination,payload): self.destination=destination;self.payload=payload
-    def send(self): return FakeReceipt()
+    def send(self):
+        receipt=FakeReceipt()
+        receipt.status=self.next_status
+        type(self).last_receipt=receipt
+        return receipt
 class FakeDestination:
     OUT=1
     SINGLE=2
