@@ -97,7 +97,7 @@ int srr1_sx1262_send(srr1_sx1262_t *d,const uint8_t *packet,size_t n,uint32_t ti
  b[0]=d->tx_base;memcpy(b+1,packet,n);
  if(write_cmd(d,CMD_WRITE_BUFFER,b,n+1)!=0||clear_irq(d)!=0)return -1;
  d->hal.rf_switch(d->hal.ctx,1);
- ticks=timeout_ms?timeout_ms*64u:64000u;if(ticks>0xffffffu)ticks=0xffffffu;
+ ticks=timeout_ms?(uint32_t)(((uint64_t)timeout_ms*64u)>0xffffffu?0xffffffu:(uint64_t)timeout_ms*64u):64000u;
  b[0]=(uint8_t)(ticks>>16);b[1]=(uint8_t)(ticks>>8);b[2]=(uint8_t)ticks;
  if(write_cmd(d,CMD_SET_TX,b,3)!=0){d->hal.rf_switch(d->hal.ctx,0);return -1;}
  if(wait_dio(d,timeout_ms?timeout_ms:1000u)!=0){d->hal.rf_switch(d->hal.ctx,0);return -2;}
@@ -110,7 +110,7 @@ int srr1_sx1262_receive(srr1_sx1262_t *d,uint8_t *out,size_t cap,size_t *out_n,u
  if(!d||!d->initialized||!out||!out_n)return -1;
  if(clear_irq(d)!=0)return -1;
  d->hal.rf_switch(d->hal.ctx,0);
- ticks=timeout_ms?timeout_ms*64u:0u;if(ticks>0xffffffu)ticks=0xffffffu;
+ ticks=timeout_ms?(uint32_t)(((uint64_t)timeout_ms*64u)>0xffffffu?0xffffffu:(uint64_t)timeout_ms*64u):0u;
  b[0]=(uint8_t)(ticks>>16);b[1]=(uint8_t)(ticks>>8);status[0]=(uint8_t)ticks;
  {uint8_t rxcmd[3]={b[0],b[1],status[0]};if(write_cmd(d,CMD_SET_RX,rxcmd,3)!=0)return -1;}
  if(wait_dio(d,timeout_ms?timeout_ms:60000u)!=0)return -2;
