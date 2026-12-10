@@ -14,7 +14,7 @@ typedef struct {
  * raw functions below before enabling the R-LINK packet adapter. */
 int srr1_rlink_sx1262_raw_send(srr1_sx1262_t *,const uint8_t *,size_t,uint32_t);
 int srr1_rlink_sx1262_raw_receive(srr1_sx1262_t *,uint8_t *,size_t,size_t *,uint32_t);
-int srr1_rlink_sx1262_bind(srr1_rlink_sx1262_t *,srr1_sx1262_t *,
+int srr1_rlink_sx1262_handshake(srr1_sx1262_t *,srr1_peer_session_t *,int initiator,uint32_t timeout_ms);\nint srr1_rlink_sx1262_bind(srr1_rlink_sx1262_t *,srr1_sx1262_t *,
  srr1_peer_session_t *,uint32_t interface_id,uint32_t authority_id,uint32_t nominal_rate_bps);
 void srr1_rlink_sx1262_transport(srr1_rlink_sx1262_t *,rlink_transport_v1_t *);
 #endif
