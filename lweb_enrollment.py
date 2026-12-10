@@ -11,6 +11,7 @@ ADMIN_TOKEN=os.environ.get("LWEB_ADMIN_TOKEN","")
 MAX_BODY=16384
 MAX_TTL=86400
 DEFAULT_TTL=3600
+ENROLLMENT_ENABLED=os.environ.get("LWEB_ENROLLMENT_ENABLED","false").lower()=="true"
 
 def connect():
     return open_db(DB_PATH)
@@ -58,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
                 active=db.execute("SELECT COUNT(*) FROM machines WHERE status='active'").fetchone()[0]
                 revoked=db.execute("SELECT COUNT(*) FROM machines WHERE status='revoked'").fetchone()[0]
                 pending=db.execute("SELECT COUNT(*) FROM invitations WHERE redeemed_at IS NULL AND expires_at>?",(int(time.time()),)).fetchone()[0]
-            self.send_json(200,{"service":"lweb-enrollment/0.1","active_machines":active,"revoked_machines":revoked,"pending_invitations":pending,"enrollment_open":False})
+            self.send_json(200,{"service":"lweb-enrollment/0.1","active_machines":active,"revoked_machines":revoked,"pending_invitations":pending,"enrollment_open":ENROLLMENT_ENABLED})
         else: self.send_json(404,{"error":"not_found"})
     def do_POST(self):
         path=urlparse(self.path).path
@@ -66,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.send_json(400,{"error":"invalid_request"}); return
         if path=="/api/invitations":
-            if not self.authorized():
+            if not ENROLLMENT_ENABLED:\n                self.send_json(503,{"error":"enrollment_closed"}); return\n            if not self.authorized():
                 self.send_json(401,{"error":"unauthorized"}); return
             ttl=data.get("ttl_seconds",DEFAULT_TTL)
             if type(ttl) is not int or not 60<=ttl<=MAX_TTL:
@@ -77,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
                     (invite_id,hashlib.sha256(token.encode()).hexdigest(),now,now+ttl))
             self.send_json(201,{"invite_id":invite_id,"invite_token":token,"expires_at":now+ttl,"redeem_endpoint":"/api/enroll"})
         elif path=="/api/enroll":
-            token=data.get("invite_token"); name=data.get("machine_name"); pub=data.get("ed25519_public_key"); node_id=data.get("node_id")
+            if not ENROLLMENT_ENABLED:\n                self.send_json(503,{"error":"enrollment_closed"}); return\n            token=data.get("invite_token"); name=data.get("machine_name"); pub=data.get("ed25519_public_key"); node_id=data.get("node_id")
             if not isinstance(token,str) or not 20<=len(token)<=200:
                 self.send_json(400,{"error":"invalid_invitation"}); return
             if not isinstance(name,str) or not 1<=len(name.strip())<=80 or any(ord(c)<32 for c in name):
