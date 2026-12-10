@@ -71,6 +71,8 @@ class MachineRuntimeSocketTests(unittest.TestCase):
                         timestamp_offset_s=7, counter=1)
                 self.assertEqual(runtime_b.status()["persisted_events"], 0)
                 self.assertEqual(runtime_b.frames_rejected, 1)
+                self.assertFalse(runtime_b.status()["peer"]["trusted"])
+                self.assertEqual(runtime_b.status()["peer"]["identity_status"], "revoked")
             finally:
                 server.shutdown()
                 server.server_close()
