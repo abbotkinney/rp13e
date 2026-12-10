@@ -1,6 +1,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_timer.h"
@@ -13,6 +14,7 @@ static const char *TAG = "srr1_qual";
 /* ESP-IDF requires this application entry point to have external linkage. */
 void app_main(void) {
     const srr1_instruction_t source = {0x24u, 1u, 4u, 30, 2u};
+    const uint8_t expected[SRR1_INSTRUCTION_SIZE] = {0x24u, 0x00u, 0x01u, 0x04u, 0x00u, 0x1eu, 0x00u, 0x02u};
     uint8_t bytes[SRR1_INSTRUCTION_SIZE];
     srr1_instruction_t decoded;
     const uint32_t iterations = 100000u;
@@ -23,8 +25,10 @@ void app_main(void) {
 
     if (srr1_encode(&source, bytes) != 0 ||
         srr1_decode(bytes, &decoded) != 0 ||
+        memcmp(bytes, expected, sizeof(expected)) != 0 ||
         decoded.opcode != source.opcode ||
         decoded.sensor_id != source.sensor_id ||
+        decoded.op != source.op ||
         decoded.action_id != source.action_id ||
         decoded.threshold != source.threshold ||
         srr1_compare(31, 4, 30) != 1) {
