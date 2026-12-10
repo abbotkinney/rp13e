@@ -8,7 +8,7 @@ class CollectorApiTests(unittest.TestCase):
  def setUpClass(cls):
   cls.tmp=tempfile.TemporaryDirectory()
   os.environ["RLINK_DB_PATH"]=str(Path(cls.tmp.name)/"test.sqlite3")
-  os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"gateway-secret").hexdigest()})
+  os.environ["RLINK_GATEWAY_TOKEN_SHA256"]=json.dumps({"gw-a":hashlib.sha256(b"gateway-secret").hexdigest(),"gw-mc":hashlib.sha256(b"meshcore-secret").hexdigest()})
   os.environ["RLINK_ROOM_TOKEN_SHA256"]=hashlib.sha256(b"room-secret").hexdigest()
   cls.server=ThreadingHTTPServer(("127.0.0.1",0),collector.Handler)
   cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
@@ -33,6 +33,13 @@ class CollectorApiTests(unittest.TestCase):
   receipt={"message_id":msg["message_id"],"status":"delivered","route_observation":{"destination_id":"1234abcd","next_hop_id":"gw-a","transport":"meshtastic","latency_ms":240,"hops":2,"rssi_dbm":-93,"snr_db":4.5}}
   self.request("/api/v1/gateways/gw-a/receipts","POST",receipt,"gateway-secret")
   _,snap=self.request("/api/v1/snapshot");self.assertEqual(snap["routes"][0]["successes"],1)
+ def test_meshcore_allows_channel_datagram_not_per_node_unicast(self):
+  payload={"gateway":{"gateway_id":"gw-mc","label":"MeshCore Venice","transport":"meshcore","overlay":"wireguard","locality":"Venice","authorized":True,"send_enabled":True},"nodes":[{"node_id":"peer-1","label":"MeshCore peer","send_enabled":False,"receive_enabled":True}],"channels":[{"channel_id":"meshcore-community","channel_label":"Community","preset":"MESHCORE_CHANNEL","send_enabled":True}],"events":[]}
+  self.request("/api/v1/gateways/gw-mc/events","POST",payload,"meshcore-secret")
+  status,group=self.request("/api/v1/messages","POST",{"gateway_id":"gw-mc","destination_id":"@channel","channel_id":"meshcore-community","payload":"hello MeshCore","client_nonce":"mc-group"},"room-secret")
+  self.assertEqual(status,202)
+  with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/messages","POST",{"gateway_id":"gw-mc","destination_id":"peer-1","channel_id":"meshcore-community","payload":"direct hello","client_nonce":"mc-peer"},"room-secret")
+  self.assertEqual(err.exception.code,403)
  def test_gateway_authentication_is_required(self):
   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/gateways/gw-a/events","POST",{"events": []})
   self.assertEqual(err.exception.code,401)
