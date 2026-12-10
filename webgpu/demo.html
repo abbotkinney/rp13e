@@ -11,8 +11,11 @@ $("#run").onclick=async()=>{
   const manifest=await mres.json(),entry=manifest.tables.anchors;
   const res=await fetch("../generated/"+entry.file);if(!res.ok)throw Error("Unable to fetch anchors.bin");
   const bytes=new Uint8Array(await res.arrayBuffer());
-  const cpu=packFixedTableCPU(bytes,adapter);
   if(!crypto.subtle)throw Error("Web Crypto unavailable; open from localhost or HTTPS.");
+  const digestBytes=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+  const digest=[...digestBytes].map(x=>x.toString(16).padStart(2,"0")).join("");
+  if(digest.toLowerCase()!==entry.sha256.toLowerCase())throw Error("Anchor table SHA-256 mismatch.");
+  const cpu=packFixedTableCPU(bytes,adapter);
   let gpuResult=null,rangeMask=null,mode="CPU fallback";
   if(navigator.gpu){
    const runtime=await new RP13EWebGPU({onStatus:s=>$("#status").textContent=s}).init();
