@@ -90,12 +90,18 @@ impl MeshCoreBleAdapter {
  #[test]fn meshtastic_implements_common_boundary_and_firmware_mac_owner(){
   let mut a=MeshtasticBleAdapter::new(4,Config{portnum:300,channel:0,hop_limit:3,want_ack:false,config_id:77},1000,"primary".into(),"LONG_FAST".into());
   a.connected();let _=a.next_action();a.mtu_set();let _=a.next_action();let _=a.next_action();a.from_radio(&[0x38,77]);
-  assert_eq!(a.send("@channel","primary",b"hello").unwrap(),"meshtastic-packet-1000");
+  let request=OutboundRequest{destination_id:"@channel".into(),channel_id:"primary".into(),payload:b"hello".to_vec(),authorization_id:"gateway-policy".into(),expires_at_ms:u64::MAX};
+  assert_eq!(GatewayBoundary::send_authorized(&mut a,request).unwrap(),"meshtastic-packet-1000");
   assert_eq!(a.capabilities().channel_access_authority,"meshtastic-firmware");
  }
  #[test]fn meshcore_common_boundary_rejects_fake_node_unicast(){
   let mut a=MeshCoreBleAdapter::new(5,"rlink".into(),0,"community".into(),None,0xff42,"community".into(),"MESHCORE_CHANNEL".into()).unwrap();
-  assert_eq!(a.send("peer-1","community",b"hi"),Err(BoundaryError::Unsupported));
+  assert_eq!(PacketBoundary::send(&mut a,"peer-1","community:0",b"hi"),Err(BoundaryError::Unsupported));
+ }
+ #[test]fn gateway_boundary_rejects_expired_or_unidentified_send(){
+  let mut a=MeshtasticBleAdapter::new(4,Config{portnum:300,channel:0,hop_limit:3,want_ack:false,config_id:77},1000,"primary".into(),"LONG_FAST".into());
+  let request=OutboundRequest{destination_id:"@channel".into(),channel_id:"primary".into(),payload:b"hello".to_vec(),authorization_id:"".into(),expires_at_ms:u64::MAX};
+  assert_eq!(GatewayBoundary::send_authorized(&mut a,request),Err(BoundaryError::Unauthorized));
  }
 }
 
