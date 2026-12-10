@@ -16,7 +16,7 @@ class ReticulumAdapter:
         if not self.allowlist:raise ValueError("RLINK_RETICULUM_DESTINATIONS must contain explicitly authorized destination hashes")
         for h in self.allowlist:
             if not HASH.fullmatch(h):raise ValueError("Reticulum destination hashes must be 32 hexadecimal characters")
-        self.app_name=app_name;self.aspects=tuple(aspects);self.channel_id=".".join((app_name,*self.aspects));self.link_timeout=link_timeout;self.receipt_timeout=receipt_timeout
+        self.max_payload=self.RNS.Packet.ENCRYPTED_MDU\n        self.app_name=app_name;self.aspects=tuple(aspects);self.channel_id=".".join((app_name,*self.aspects));self.link_timeout=link_timeout;self.receipt_timeout=receipt_timeout
         self.links={};self.lock=threading.RLock();self.inbound=[]
     def _open_link(self,destination_hash):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
@@ -45,7 +45,7 @@ class ReticulumAdapter:
         return link
     def send(self,destination_hash,payload):
         if destination_hash not in self.allowlist:raise PermissionError("destination not allowlisted")
-        if not isinstance(payload,bytes) or not payload or len(payload)>383:raise ValueError("Reticulum encrypted packet payload must be 1..383 bytes")
+        if not isinstance(payload,bytes) or not payload or len(payload)>self.max_payload:raise ValueError("Reticulum encrypted packet payload exceeds the runtime encrypted MDU")
         with self.lock:
             pair=self.links.get(destination_hash)
             link=pair[0] if pair and not pair[1].is_set() else None
