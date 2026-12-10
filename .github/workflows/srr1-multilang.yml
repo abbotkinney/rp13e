@@ -18,7 +18,7 @@ jobs:
       - name: Semantic bundle and transport tests
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c srr1/srr1_transport.c tests-c/test_srr1_semantic_transport.c -o /tmp/test_srr1_semantic && /tmp/test_srr1_semantic
       - name: Bounded stream receive tests
-        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_transport.c srr1/srr1_stream.c tests-c/test_srr1_stream.c -o /tmp/test_srr1_stream && /tmp/test_srr1_stream
+        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c srr1/srr1_transport.c srr1/srr1_stream.c tests-c/test_srr1_stream.c -o /tmp/test_srr1_stream && /tmp/test_srr1_stream
       - name: Bounded flash streaming install tests
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c srr1/srr1_transport.c srr1/srr1_stream.c tests-c/test_srr1_stream_install.c -o /tmp/test_srr1_stream_install && /tmp/test_srr1_stream_install
   javascript:
