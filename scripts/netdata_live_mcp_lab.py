@@ -1,6 +1,6 @@
 """Autonomous Netdata MCP discovery, extraction, and RP-13E loopback."""
 from __future__ import annotations
-import argparse, base64, json, sys, time
+import argparse, json, sys, time
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -280,7 +280,7 @@ def transport(observations,bundle_output=None):
             "dictionary":[{"metric_id":d.metric_id,"name":d.name,"unit":d.unit,"scale":d.scale}
                 for d in dictionary.values()],
             "frames_hex":wire_frames,"expected_records":expected}
-        Path(bundle_output).write_text(json.dumps(bundle,indent=2,sort_keys=True)+"\\n")
+        Path(bundle_output).write_text(json.dumps(bundle,indent=2,sort_keys=True)+"\n")
     return {"observations":len(observations),"wire_frames":len(rebuilt),"wire_bytes":wire_bytes,
         "frame_bytes":19,"inner_bytes":13,"x256_overhead_bytes":6,"dictionary_entries":len(dictionary),
         "dictionary_bytes_excluded":True,"round_trip_exact":actual==expected,
