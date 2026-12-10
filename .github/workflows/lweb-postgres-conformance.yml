@@ -11,6 +11,10 @@ on:
       - "tests/test_machine_runtime_socket.py"
       - "tests/test_lweb_postgres_runtime.py"
       - ".github/workflows/lweb-postgres-conformance.yml"
+      - "Dockerfile"
+      - "docker-compose.machine-runtime.yml"
+      - "scripts/seed_lweb_test_identities.py"
+      - "scripts/verify_lweb_status.py"
 jobs:
   postgres-identity-runtime:
     runs-on: ubuntu-latest
@@ -46,3 +50,11 @@ jobs:
           python -m unittest discover -s tests -p 'test_machine_runtime_socket.py' -v
       - name: Run PostgreSQL enrollment-to-runtime revocation test
         run: python -m unittest discover -s tests -p 'test_lweb_postgres_runtime.py' -v
+      - name: Start two runtime containers on shared PostgreSQL
+        run: |
+          docker compose -f docker-compose.machine-runtime.yml up -d --build postgres node-b
+          docker compose -f docker-compose.machine-runtime.yml run --rm sender
+          python scripts/verify_lweb_status.py http://127.0.0.1:9132/status
+      - name: Stop two-node PostgreSQL test network
+        if: always()
+        run: docker compose -f docker-compose.machine-runtime.yml down -v
