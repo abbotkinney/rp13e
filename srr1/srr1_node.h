@@ -1,6 +1,7 @@
 #ifndef RP13E_SRR1_NODE_H
 #define RP13E_SRR1_NODE_H
 #include "srr1.h"
+#include "srr1_semantic.h"
 #define SRR1_NODE_HELLO_SIZE 48u
 #define SRR1_NODE_PROTOCOL_MAJOR 1u
 #define SRR1_NODE_CHUNK_SIZE SRR1_STORAGE_CHUNK_SIZE
@@ -14,5 +15,6 @@ int srr1_node_make_hello(const srr1_node_t *, uint8_t[SRR1_NODE_HELLO_SIZE]);
 int srr1_node_parse_hello(const uint8_t[SRR1_NODE_HELLO_SIZE], srr1_node_hello_t *);
 srr1_peer_decision_t srr1_node_compare_peer(const srr1_node_t *, const srr1_node_hello_t *);
 int srr1_node_export(const srr1_node_t *, srr1_node_chunk_fn, void *);
+int srr1_node_load_semantics(const srr1_node_t *,srr1_semantic_registry_t *);
 int srr1_node_accept_manifest(srr1_node_t *, const srr1_node_hello_t *, const uint8_t *, size_t, const uint8_t[64], srr1_node_peer_authorize_fn, void *);
 #endif
