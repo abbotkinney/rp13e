@@ -22,10 +22,10 @@ int srr1_chirp_begin_test(srr1_chirp_t *c,uint32_t cap,uint16_t test,
  if(!c || !out || !cap || !test || !window) return SRR1_CHIRP_ERR_ARG;
  if(!session_matches(c)) return SRR1_CHIRP_ERR_STATE;
  if(window>UINT64_MAX-now) return SRR1_CHIRP_ERR_ARG;
- memset(&c->test,0,sizeof(c->test));c->test.capability_id=cap;
+ c->pending=0;memset(&c->test,0,sizeof(c->test));c->test.capability_id=cap;
  c->test.test_id=test;c->test.deadline_ms=now+window;
  if(c->session->crypto->random(c->test.challenge,sizeof(c->test.challenge),
-    c->session->crypto->ctx)!=0) return SRR1_CHIRP_ERR_STATE;
+    c->session->crypto->ctx)!=0) { memset(&c->test,0,sizeof(c->test)); return SRR1_CHIRP_ERR_STATE; }
  c->pending=1;*out=c->test;return SRR1_CHIRP_OK;
 }
 int srr1_chirp_complete_test(srr1_chirp_t *c,const uint8_t *proof,
