@@ -1,0 +1,24 @@
+name: RP-13E profile adapter tests
+
+on:
+  push:
+    branches: ["main", "integration/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python-adapters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile profile adapter and fixtures
+        run: python -m py_compile integrations/anycast_kernel_adapter.py tools/show_tables.py
+      - name: Run adapter tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate existing table demo
+        run: python tools/show_tables.py
