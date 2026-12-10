@@ -191,7 +191,8 @@ class MeshCoreCompanionDriver:
         with urllib.request.urlopen(req,timeout=8) as r:return json.loads(r.read() or b"{}")
     def snapshot(self):
         state=self._request("/api/v1/state")
-        self.allowed_channels={str(c.get("channel_id")) for c in state.get("channels",[])}\n        return {"nodes":[{**n,"send_enabled":False} for n in state.get("contacts",[])],"channels":[{**c,"send_enabled":True} for c in state.get("channels",[])],"events":state.get("events",[]),"observations":state.get("observations",[])}
+        self.allowed_channels={str(c.get("channel_id")) for c in state.get("channels",[])}
+        return {"nodes":[{**n,"send_enabled":False} for n in state.get("contacts",[])],"channels":[{**c,"send_enabled":True} for c in state.get("channels",[])],"events":state.get("events",[]),"observations":state.get("observations",[])}
     def authorize(self,destination,channel,payload):
         if destination!="@channel": raise PermissionError("MeshCore adapter supports channel messages only; per-node unicast is not advertised")
         if channel not in self.allowed_channels:raise PermissionError("MeshCore channel is not in the Companion inventory")
