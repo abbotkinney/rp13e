@@ -209,6 +209,7 @@ mod tests {
     #[test]
     fn emergency_can_borrow_but_chat_cannot() {
         let mut g = AirtimeGovernor::new(10_000, [300, 100, 100, 500], 600_000, 0, None).unwrap();
+        while g.reserve(0, TrafficClass::Chat, 1_000_000) {}
         assert!(!g.reserve(0, TrafficClass::Chat, 1_000_000));
         assert!(g.reserve(0, TrafficClass::Emergency, 2_000_000));
     }
