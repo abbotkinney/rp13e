@@ -116,7 +116,7 @@ Set `RLINK_NATIVE_DRIVER=meshcore`, `RLINK_TRANSPORT=meshcore`, a
 `RLINK_MESHCORE_BLE_PIN`). The host service uses the official `meshcore_py`
 client for contacts, channel inventory, channel messages, direct contact
 messages, incoming events and ACK observation. It advertises unicast only
-through contact public keys; channel broadcasts use the native channel index. Keep the registered MeshCore max_payload_bytes at 133 or less; the adapter rejects larger UTF-8 payloads.
+through contact public keys; channel broadcasts use the native channel index. The adapter enforces MeshCore's native 133-character text-message limit; keep the registered max_payload_bytes at the collector's configured byte ceiling (180 by default).
 Direct messages are marked private and never exposed in the room chat stream.
 Channel message previews are redacted unless
 `RLINK_MESHCORE_PRIVACY_CLASS=community` is deliberately set. The Companion
