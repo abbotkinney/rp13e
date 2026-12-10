@@ -11,7 +11,7 @@ static int wr(unsigned s,size_t o,const void*p,size_t n,void*c){fixture_t*f=c;if
 static int fl(unsigned s,void*c){fixture_t*f=c;if(s>1||tick(f))return-1;memcpy(f->durable[s],f->slots[s],SLOT_BYTES);return 0;}
 static void reboot(fixture_t*f){memcpy(f->slots,f->durable,sizeof(f->slots));f->fail_at=0;f->operations=0;}
 static int hi(void*c){fixture_t*f=c;unsigned i;for(i=0;i<8;i++)f->state[i]=2166136261u^(i*0x9e3779b9u);return 0;}
-static int hu(const uint8_t*p,size_t n,void*c){fixture_t*f=c;size_t i;unsigned j;for(i=0;i<n;i++)for(j=0;j<8;j++)f->state[j]=(f->state[j]^((uint32_t)p[i]+j))*16777619u;return 0;}
+static int hu(const uint8_t*p,size_t n,void*c){fixture_t*f=c;size_t i;unsigned j;if(n>SRR1_STORAGE_CHUNK_SIZE)return-1;for(i=0;i<n;i++)for(j=0;j<8;j++)f->state[j]=(f->state[j]^((uint32_t)p[i]+j))*16777619u;return 0;}
 static int hf(uint8_t o[32],void*c){fixture_t*f=c;unsigned i;for(i=0;i<8;i++){o[4*i]=(uint8_t)(f->state[i]>>24);o[4*i+1]=(uint8_t)(f->state[i]>>16);o[4*i+2]=(uint8_t)(f->state[i]>>8);o[4*i+3]=(uint8_t)f->state[i];}return 0;}
 static int verify(const uint8_t*m,size_t n,const uint8_t sig[64],void*c){(void)m;(void)c;return n==40&&sig[0]==0x5a;}
 static void make_digest(const uint8_t*p,size_t n,uint8_t o[32],fixture_t*f){hi(f);hu(p,n,f);hf(o,f);}
