@@ -39,9 +39,9 @@ The receiver calls `srr1_node_accept_manifest` only after reassembling a complet
 
 ## Current limitations / gates
 
-- This is a C99 transport-independent session API, not a live radio implementation.
-- A concrete transport must authenticate the peer identity and bind the hello to the authenticated session; the callback is the enforcement point.
-- Payload serialization/parsing into semantic definition records is not yet wired into this C node layer. The journal currently persists an opaque, signed registry bundle. Consumers must validate its schema before exposing lookups.
+- This is a C99 transport-independent session API with a generic frame transport and bounded stream receiver, not a live radio implementation.
+- A concrete transport must authenticate peer identity and bind the hello to the authenticated session; the peer callback is the enforcement point. The generic transport does not provide link encryption or authentication.
+- The embedded SRB1 parser is now wired through `srr1_node_load_semantics`; it reads the authenticated active slot via bounded read-at callbacks and builds a caller-owned, fixed-capacity registry/index workspace (maximum 128 definitions). Bundles using any other serialization are rejected.
 - Durable peer authorization, trust-anchor provisioning/rotation, and a non-rollbackable manifest counter remain separate production gates.
 - Storage remains disabled by default in the ESP-IDF qualification image. No OTA, enrollment, radio or actuator path is enabled.
-- Host C tests exercise a complete simulated node-A-to-node-B transfer using the durable-flash fixture, including export, peer-policy callback, signature verification, dual-slot install and matching post-install hello. They do not simulate a live two-board link.
+- Host C tests exercise a complete simulated node-A-to-node-B signed bundle transfer using the durable-flash fixture, plus semantic parsing/index lookup and offset-checked streaming reception. They do not simulate a live two-board link or a production flash-backed streaming sink.
