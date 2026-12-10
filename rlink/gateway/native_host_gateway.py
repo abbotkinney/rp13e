@@ -183,7 +183,7 @@ class MeshCoreCompanionDriver:
     def __init__(self, base_url, token):
         if not base_url or not token: raise DriverError("MeshCore Companion bridge URL and token are required")
         import urllib.request
-        self.base=base_url.rstrip("/");self.token=token
+        self.base=base_url.rstrip("/");self.token=token;self.allowed_channels=set()
     def _request(self,path,body=None):
         import urllib.request
         data=json.dumps(body).encode() if body is not None else None
@@ -191,9 +191,12 @@ class MeshCoreCompanionDriver:
         with urllib.request.urlopen(req,timeout=8) as r:return json.loads(r.read() or b"{}")
     def snapshot(self):
         state=self._request("/api/v1/state")
-        return {"nodes":[{**n,"send_enabled":False} for n in state.get("contacts",[])],"channels":[{**c,"send_enabled":True} for c in state.get("channels",[])],"events":state.get("events",[]),"observations":state.get("observations",[])}
+        self.allowed_channels={str(c.get("channel_id")) for c in state.get("channels",[])}\n        return {"nodes":[{**n,"send_enabled":False} for n in state.get("contacts",[])],"channels":[{**c,"send_enabled":True} for c in state.get("channels",[])],"events":state.get("events",[]),"observations":state.get("observations",[])}
+    def authorize(self,destination,channel,payload):
+        if destination!="@channel": raise PermissionError("MeshCore adapter supports channel messages only; per-node unicast is not advertised")
+        if channel not in self.allowed_channels:raise PermissionError("MeshCore channel is not in the Companion inventory")
     def send(self,destination,channel,payload,message_id):
-        if destination!="@channel": raise PermissionError("MeshCore adapter supports channel datagrams only; per-node unicast is not advertised")
+        self.authorize(destination,channel,payload)
         result=self._request("/api/v1/channel/send",{"channel_id":channel,"text":payload,"message_id":message_id,"idempotency_key":message_id})
         if result.get("status") not in ("custody","delivered"): raise DriverError("MeshCore Companion did not accept the datagram")
         return {"status":result["status"],"native_stack":"meshcore-companion","message_id":message_id}
