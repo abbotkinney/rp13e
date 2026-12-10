@@ -24,7 +24,9 @@ def summarize(events, observations, routes, now=None):
             p=(transport,e["preset"]);presets[p]=presets.get(p,0)+1
     for e in events:
         if e.get("rssi_dbm") is not None or e.get("snr_db") is not None:
-            samples.append({"transport":e.get("transport"),"channel_id":e.get("channel_id"),"rssi_dbm":e.get("rssi_dbm"),"snr_db":e.get("snr_db"),"source":"gateway-event","age_seconds":0,"fresh":True})
+            try:age=max(0,now-datetime.fromisoformat(str(e.get("observed_at","")).replace("Z","+00:00")).timestamp())
+            except ValueError:age=now
+            samples.append({"transport":e.get("transport"),"channel_id":e.get("channel_id"),"rssi_dbm":e.get("rssi_dbm"),"snr_db":e.get("snr_db"),"source":"gateway-event","age_seconds":round(age,1),"fresh":age<300})
     for o in observations:
         stamp=o.get("observed_epoch")
         if stamp is None:
