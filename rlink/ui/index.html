@@ -1,79 +1,85 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080b16">
-<title>R-LINK // CHIRP CONTROL DECK</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Venice LoRa Room · R-LINK</title>
 <style>
-:root{--bg:#080b16;--panel:#111a2b;--line:#253653;--fg:#e8efff;--muted:#9baac3;--cyan:#58d9ff;--violet:#b58aff;--pink:#ff77cb;--green:#75ffc1;--amber:#ffc978}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% 0%,#14305b 0,transparent 34%),radial-gradient(circle at 90% 85%,#421d56 0,transparent 35%),var(--bg);color:var(--fg);font:14px ui-monospace,SFMono-Regular,Menlo,monospace;min-height:100vh}
-header{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);background:#080b16dd;position:sticky;top:0;backdrop-filter:blur(12px);z-index:2}
-.brand{font-weight:900;letter-spacing:2px}.brand em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));color:transparent;background-clip:text}
-.status{border:1px solid #765f35;color:var(--amber);border-radius:99px;padding:5px 9px;font-size:11px}
-main{max-width:1180px;margin:auto;padding:22px;display:grid;gap:16px}
-.hero{padding:24px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,#102747bb,#27183abb);display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
-h1{font-size:clamp(26px,5vw,48px);letter-spacing:-2px;margin:0 0 8px;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));color:transparent;background-clip:text}
-h2{font-size:15px;letter-spacing:1px;margin:0 0 12px;color:#dce8ff}p{color:var(--muted);line-height:1.6;margin:6px 0}
-.pill{display:inline-block;padding:5px 9px;border:1px solid var(--line);border-radius:99px;color:var(--cyan);font-size:11px;margin:3px}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.card{background:#101827dd;border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
-.card h2{display:flex;align-items:center;justify-content:space-between}
-.big{font-size:25px;font-weight:800;color:var(--cyan);margin:8px 0}
-.small{font-size:11px;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:12px}td,th{text-align:left;border-bottom:1px solid #26334a;padding:9px 7px;vertical-align:top}th{color:var(--muted);font-weight:600}
-.code{background:#070c15;border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;word-break:break-word;color:#c8d8f6;min-height:75px}
-input,select,button{font:inherit;background:#0b1424;color:var(--fg);border:1px solid #354968;border-radius:8px;padding:10px}
-input{width:100%}button{cursor:pointer;background:linear-gradient(90deg,#15415b,#38265b)}button:hover{border-color:var(--cyan)}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
-.waterfall{height:115px;border-radius:10px;background:repeating-linear-gradient(0deg,#132039 0 1px,transparent 1px 14px),linear-gradient(110deg,#0b1629,#111c31);position:relative;overflow:hidden}
-.waterfall:after{content:"NO LIVE SPECTRUM DATA";position:absolute;inset:0;display:grid;place-items:center;color:#8797b3;font-size:11px;letter-spacing:2px;background:#07101a88}
-a{color:var(--cyan)}footer{text-align:center;color:#687995;font-size:11px;padding:20px}
-@media(max-width:800px){.grid{grid-template-columns:1fr 1fr}}@media(max-width:540px){header{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:1fr}main{padding:12px}}
-</style>
-</head>
-<body>
-<header><div class="brand">CHIRP <em>BRIDGE</em> / R-LINK</div><div class="status">● CONFIGURATION SNAPSHOT · NO RADIO ATTACHED</div></header>
+:root{--bg:#080d18;--panel:#101a2b;--panel2:#15233a;--line:#263b59;--fg:#e8f1ff;--muted:#91a5c2;--cyan:#72e6ee;--violet:#c39cff;--pink:#ff91c9;--green:#85efbd;--amber:#ffd08a;--red:#ff9292}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 12% 0%,#16375b 0,transparent 35%),radial-gradient(circle at 90% 75%,#40204f 0,transparent 38%),var(--bg);color:var(--fg);font:14px ui-monospace,SFMono-Regular,Menlo,monospace}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;background:#080d18eF;border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
+.brand{font-weight:900;letter-spacing:2px}.brand b{background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));color:transparent;background-clip:text}
+.pill,.status{border:1px solid var(--line);border-radius:99px;padding:5px 9px;font-size:11px;color:var(--muted)}.status.live{color:var(--green);border-color:#367a60}.status.off{color:var(--amber);border-color:#765f35}
+main{max-width:1400px;margin:auto;padding:18px;display:grid;gap:14px}.hero{padding:22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,#112c48d9,#291a3bd9);display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+h1{font-size:clamp(27px,4vw,44px);letter-spacing:-2px;margin:0 0 8px;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));color:transparent;background-clip:text}h2{font-size:14px;letter-spacing:1px;margin:0 0 12px;color:#dce8ff}p{color:var(--muted);line-height:1.5;margin:5px 0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.split{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}.card{background:#101827eF;border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}.metric{font-size:25px;font-weight:900;color:var(--cyan);margin:7px 0}.muted{color:var(--muted);font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #26364d;vertical-align:top}th{color:var(--muted);font-weight:600;position:sticky;top:0;background:#101827}
+.scroll{overflow:auto;max-height:370px}.rank{color:var(--cyan);font-weight:800}.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:3px 7px;font-size:10px;color:var(--muted);margin:2px}.tag.ok{color:var(--green)}.tag.warn{color:var(--amber)}
+input,select,button,textarea{font:inherit;background:#0b1424;color:var(--fg);border:1px solid #354968;border-radius:8px;padding:10px;min-width:0}input,select,textarea{width:100%}button{cursor:pointer;background:linear-gradient(90deg,#15415b,#38265b)}button:disabled{opacity:.45;cursor:not-allowed}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.chatlog{height:270px;overflow:auto;background:#080f1b;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}.msg{padding:8px;border:1px solid #26364d;border-radius:8px;background:#101a2b}.msg small{color:var(--muted)}.msg p{color:var(--fg);margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed #34445d;border-radius:10px}.footer{text-align:center;color:#687995;font-size:11px;padding:12px}
+@media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}}@media(max-width:600px){header{align-items:flex-start;flex-direction:column}.grid,.filters{grid-template-columns:1fr 1fr}main{padding:10px}.row{flex-wrap:wrap}}
+</style></head><body>
+<header><div class="brand">VENICE <b>LoRa ROOM</b> / R-LINK</div><div class="row" style="flex:0 1 auto"><span id="connection" class="status off">● CONNECTING TO GATEWAYS</span><span id="updated" class="pill">NO SNAPSHOT YET</span></div></header>
 <main>
-<section class="hero">
- <div><h1>Make a little signal travel.</h1><p>Chirp is the message. R-LINK finds the trail. A perch can hold it. A chirpback tells you what happened.</p><span class="pill">OFFLINE-FIRST</span><span class="pill">TRANSPORT-INDEPENDENT</span><span class="pill">RP13E-COMPATIBLE</span></div>
- <div><div class="small">NETWORK VOCABULARY</div><div class="big">CHIRP → TRAIL → PERCH → ECHO</div><div class="small">A draft signal is not a delivered message.</div></div>
-</section>
+<section class="hero"><div><h1>Catch the local signal.</h1><p>One room for Meshtastic · MeshCore · Reticulum/RNode · authorized ham gateways.</p><span class="tag">LIVE GATEWAY EVENTS</span><span class="tag">LOCALITY FILTERS</span><span class="tag">ROUTE-AWARE DELIVERY</span><span class="tag">ONE MAC PER RADIO</span></div><div><div class="muted">NETWORK STATUS</div><div class="metric" id="gateway-total">— gateways</div><p id="source-note">Waiting for gateway-reported traffic. No synthetic activity is shown.</p></div></section>
 <section class="grid">
- <article class="card"><h2>Transport adapters <span class="small" id="transport-count">…</span></h2><div id="transports" class="small">Loading registry…</div></article>
- <article class="card"><h2>Gateway services <span class="small" id="service-count">…</span></h2><div id="services" class="small">Loading registry…</div></article>
- <article class="card"><h2>Spectrum intelligence <span class="small">READ-ONLY CONTRACT</span></h2><div class="waterfall"></div><p>Radio capability, permitted profile and measured channel observations must come from a real adapter. Unknown policy remains receive-only.</p></article>
+ <article class="card"><div class="muted">MESSAGES · LAST MINUTE</div><div class="metric" id="m1">—</div><div class="muted" id="b1">Awaiting events</div></article>
+ <article class="card"><div class="muted">MESSAGES · LAST 5 MIN</div><div class="metric" id="m5">—</div><div class="muted" id="b5">Awaiting events</div></article>
+ <article class="card"><div class="muted">AUTHORIZED NODES</div><div class="metric" id="nodes-total">—</div><div class="muted">Across connected gateways</div></article>
+ <article class="card"><div class="muted">ACTIVE CHANNELS</div><div class="metric" id="channels-total">—</div><div class="muted">Observed in rolling 60-second window</div></article>
 </section>
-<section class="grid">
- <article class="card"><h2>Route intelligence</h2><div class="big">TRAILS</div><p>Routes are scored by airtime, latency, loss, hops, energy and congestion. Expired, revoked, untrusted or dictionary-incompatible paths are excluded.</p><div class="code">No live route table connected.</div></article>
- <article class="card"><h2>Compression intelligence</h2><div class="big">SONGBOOK</div><p>Shared dictionaries and reverse pointers shorten repeated information. CPU encoding remains authoritative; WebGPU is optional analysis.</p><div class="code">RP13 atoms / RPEX · delta state · raw fallback</div></article>
- <article class="card"><h2>Chirp composer</h2><p>Draft a local example event. This preview does not transmit or publish anything.</p><input id="chirp-text" maxlength="180" placeholder="What's your chirp?"><div class="row" style="margin-top:8px"><select id="chirp-kind"><option value="status">Status chirplet</option><option value="bulletin">Community bulletin</option><option value="request">Service request</option><option value="pointer">Backpointer reference</option></select><button id="preview">Preview</button></div><div id="preview-output" class="code" style="margin-top:10px">Draft only. No transport connected.</div></article>
+<section class="card"><h2>Find your local mesh</h2><div class="filters"><select id="transport"><option value="">All transports</option><option>meshtastic</option><option>meshcore</option><option>reticulum-rnode</option><option>ham-kiss</option></select><input id="locality" placeholder="Locality e.g. Venice / Westside"><select id="gateway"><option value="">All authorized gateways</option></select><input id="node-search" placeholder="Search node / callsign"></div><div class="scroll"><table><thead><tr><th>Node</th><th>Transport</th><th>Gateway / overlay</th><th>Locality</th><th>Last seen</th><th>Permissions</th><th>Action</th></tr></thead><tbody id="nodes"><tr><td colspan="7"><div class="empty">No gateway inventory loaded yet.</div></td></tr></tbody></table></div></section>
+<section class="split">
+ <article class="card"><h2>Busy channels · live ranking</h2><p>Sorted by messages per minute, then bytes. Presets are ranked separately below.</p><div class="scroll"><table><thead><tr><th>#</th><th>Transport</th><th>Channel</th><th>Preset</th><th>Msgs/min</th><th>Bytes/min</th></tr></thead><tbody id="channels"><tr><td colspan="6"><div class="empty">Waiting for real gateway traffic.</div></td></tr></tbody></table></div></article>
+ <article class="card"><h2>Most active presets</h2><p>Rolling 60-second activity grouped by transport and preset.</p><div class="scroll"><table><thead><tr><th>#</th><th>Transport</th><th>Preset</th><th>Msgs/min</th></tr></thead><tbody id="presets"><tr><td colspan="4"><div class="empty">No preset observations yet.</div></td></tr></tbody></table></div></article>
 </section>
-<section class="card"><h2>System boundaries</h2><table><thead><tr><th>System</th><th>Responsibility</th><th>Current status</th></tr></thead><tbody>
-<tr><td>Venice Bridge spectrum</td><td>Radio capability, policy, observations, airtime accounting</td><td>Schema + Venice airtime-gate reference</td></tr>
-<tr><td>Chirp Bridge</td><td>Transceiver-facing network core, local UI/daemon, content services</td><td>Source snapshot imported; adapter pending</td></tr>
-<tr><td>R-LINK</td><td>Route learning, transport choice, link intelligence, compression policy</td><td>Foundation contracts + route selector</td></tr>
-<tr><td>RP13E</td><td>Identity, admission, compact application frames, dictionaries</td><td>Existing protocol work; R-LINK branch</td></tr>
-</tbody></table></section>
-</main>
-<footer>CHIRP / R-LINK · A signal is an event, not necessarily a public post. Configuration snapshot only.</footer>
+<section class="split">
+ <article class="card"><h2>LoRa talk · room feed</h2><div id="chatlog" class="chatlog"><div class="empty">Join a channel to listen. Messages appear here when gateways report them.</div></div><div class="row" style="margin-top:9px"><select id="talk-channel"><option value="">Select observed channel</option></select><button id="join" disabled>Join channel</button></div><p id="join-state" class="muted">Joining subscribes to the gateway feed; it does not transmit.</p></article>
+ <article class="card"><h2>Send a chirp</h2><p>Choose an authorized destination. The gateway rechecks permissions and sends through its existing Meshtastic/MeshCore/Reticulum/ham stack.</p><label class="muted" for="send-gateway">Gateway</label><select id="send-gateway"><option value="">Select gateway</option></select><label class="muted" for="send-destination">Destination node</label><select id="send-destination"><option value="">Select node</option></select><label class="muted" for="send-channel">Channel</label><select id="send-channel"><option value="">Select channel</option></select><textarea id="message" rows="3" maxlength="180" placeholder="What's your chirp?"></textarea><div class="row" style="margin-top:8px"><span id="send-state" class="muted">No message sent.</span><button id="send" disabled>Send chirp</button></div></article>
+</section>
+<section class="split">
+ <article class="card"><h2>Recent traffic</h2><div class="scroll"><table><thead><tr><th>Time</th><th>Transport</th><th>Node</th><th>Channel / preset</th><th>Direction</th><th>Delivery</th></tr></thead><tbody id="events"><tr><td colspan="6"><div class="empty">No events received.</div></td></tr></tbody></table></div></article>
+ <article class="card"><h2>Route trails & backpointers</h2><p>Learned only from gateway delivery observations. A custody receipt is not final delivery.</p><div class="scroll"><table><thead><tr><th>Destination</th><th>Next hop</th><th>Transport</th><th>Success / fail</th><th>Loss</th><th>Freshness</th></tr></thead><tbody id="routes"><tr><td colspan="6"><div class="empty">No learned routes reported.</div></td></tr></tbody></table></div></article>
+</section>
+<section class="card"><h2>Gateway bridge status</h2><div class="scroll"><table><thead><tr><th>Gateway</th><th>Transport</th><th>Overlay</th><th>Locality</th><th>Nodes</th><th>Last seen</th><th>State</th></tr></thead><tbody id="gateways"><tr><td colspan="7"><div class="empty">No authorized gateways connected.</div></td></tr></tbody></table></div><p class="muted">WireGuard is the private gateway-to-gateway transport. Its keys and peer configuration never enter this page.</p></section>
+</main><div class="footer">VENICE LoRa ROOM · R-LINK · traffic is gateway-reported · no radio scanner · no synthetic counts</div>
 <script>
-const base="../tables/";
-async function load(name){const r=await fetch(base+name);if(!r.ok)throw new Error(name+" unavailable");return r.json()}
-function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-(async()=>{
- try{
-  const t=await load("transport_registry.json");document.getElementById("transport-count").textContent=t.transports.length+" registered";
-  document.getElementById("transports").innerHTML=t.transports.map(x=>'<p><b>'+esc(x.name)+'</b><br><span class="small">'+esc(x.status)+'</span></p>').join("");
-  const s=await load("gateway_services.json");document.getElementById("service-count").textContent=s.services.length+" registered";
-  document.getElementById("services").innerHTML=s.services.map(x=>'<p><b>'+esc(x.name)+'</b><br><span class="small">'+esc(x.operations.join(" · "))+'</span></p>').join("");
- }catch(e){document.getElementById("transports").textContent="Registry files unavailable in this preview.";document.getElementById("services").textContent="Registry files unavailable in this preview."}
+(()=>{'use strict';
+const API=(window.RLINK_API_BASE||'/api/v1').replace(/\/$/,'');
+const $=id=>document.getElementById(id),state={snapshot:null,events:[],joined:new Set(),nodes:[],gateways:[],channels:[]};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(+d)?'—':d.toLocaleTimeString()};
+const num=v=>Number(v||0).toLocaleString();
+async function api(path,opts={}){const r=await fetch(API+path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});if(!r.ok)throw new Error('Gateway API '+r.status);return r.status===204?{}:r.json()}
+function setConnection(ok){$('connection').textContent=ok?'● GATEWAYS CONNECTED':'● WAITING FOR GATEWAYS';$('connection').className='status '+(ok?'live':'off')}
+function render(s){
+ state.snapshot=s;state.nodes=s.nodes||[];state.gateways=(s.gateways||[]).filter(g=>g.authorized);state.channels=s.channels||[];
+ $('updated').textContent='UPDATED '+when(s.generated_at);$('gateway-total').textContent=state.gateways.length+' gateways';$('nodes-total').textContent=num(state.nodes.length);$('channels-total').textContent=num((s.channels||[]).filter(c=>(c.messages_1m||0)>0).length);
+ $('m1').textContent=num(s.traffic_1m?.messages);$('b1').textContent=num(s.traffic_1m?.bytes)+' bytes observed';
+ $('m5').textContent=num(s.traffic_5m?.messages);$('b5').textContent=num(s.traffic_5m?.bytes)+' bytes observed';
+ $('source-note').textContent=state.gateways.length?'Showing only authorized gateway advertisements.':'No authorized gateway currently publishing inventory.';
+ const gateways=state.gateways;
+ const opts=gateways.map(g=>'<option value="'+esc(g.gateway_id)+'">'+esc(g.label||g.gateway_id)+' · '+esc(g.transport)+'</option>').join('');
+ for(const id of ['gateway','send-gateway']){const old=$(id).value;$(id).innerHTML='<option value="">'+(id==='gateway'?'All authorized gateways':'Select gateway')+'</option>'+opts;if(old)$(id).value=old;}
+ renderNodes();renderChannels();renderPresets();renderEvents(s.recent_events||[]);renderRoutes(s.routes||[]);renderGateways();
+ const channelOpts=state.channels.map(c=>'<option value="'+esc(c.channel_id)+'">'+esc(c.channel_label||c.channel_id)+' · '+esc(c.transport)+'</option>').join('');
+ for(const id of ['talk-channel','send-channel']){const old=$(id).value;$(id).innerHTML='<option value="">Select observed channel</option>'+channelOpts;if(old)$(id).value=old;}
+ $('join').disabled=!state.channels.length;$('send').disabled=!state.nodes.some(n=>n.send_enabled)&&!state.gateways.some(g=>g.send_enabled);
+}
+function renderNodes(){const tr=state.nodes.filter(n=>{const t=$('transport').value,l=$('locality').value.toLowerCase(),g=$('gateway').value,q=$('node-search').value.toLowerCase();return(!t||n.transport===t)&&(!l||String(n.locality||'').toLowerCase().includes(l))&&(!g||n.gateway_id===g)&&(!q||(String(n.node_id)+' '+String(n.label||'')+' '+String(n.callsign||'')).toLowerCase().includes(q));}).map(n=>'<tr><td><b>'+esc(n.label||n.callsign||n.node_id)+'</b><br><span class="muted">'+esc(n.node_id)+'</span></td><td>'+esc(n.transport)+'</td><td>'+esc(n.gateway_label||n.gateway_id)+'<br><span class="muted">'+esc(n.overlay||'—')+'</span></td><td>'+esc(n.locality||'—')+'</td><td>'+when(n.last_seen)+'</td><td><span class="tag">'+(n.receive_enabled?'RX':'')+'</span><span class="tag '+(n.send_enabled?'ok':'warn')+'">'+(n.send_enabled?'TX authorized':'RX only')+'</span></td><td><button data-node="'+esc(n.node_id)+'" data-gateway="'+esc(n.gateway_id)+'" '+(!n.send_enabled?'disabled':'')+'>Select</button></td></tr>').join('');
+ $('nodes').innerHTML=tr||'<tr><td colspan="7"><div class="empty">No nodes match these filters.</div></td></tr>';
+ document.querySelectorAll('[data-node]').forEach(b=>b.addEventListener('click',()=>{$('send-gateway').value=b.dataset.gateway;syncDestinations();$('send-destination').value=b.dataset.node;}));
+}
+function renderChannels(){const rows=[...state.channels].sort((a,b)=>(b.messages_1m||0)-(a.messages_1m||0)||(b.bytes_1m||0)-(a.bytes_1m||0)||String(a.channel_id).localeCompare(String(b.channel_id)));$('channels').innerHTML=rows.map((c,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+esc(c.transport)+'</td><td>'+esc(c.channel_label||c.channel_id)+'</td><td>'+esc(c.preset||'—')+'</td><td>'+num(c.messages_1m)+'</td><td>'+num(c.bytes_1m)+'</td></tr>').join('')||'<tr><td colspan="6"><div class="empty">Waiting for real gateway traffic.</div></td></tr>';}
+function renderPresets(){const p=(state.snapshot?.presets||[]).slice().sort((a,b)=>(b.messages_1m||0)-(a.messages_1m||0)||(b.bytes_1m||0)-(a.bytes_1m||0));$('presets').innerHTML=p.map((x,i)=>'<tr><td class="rank">'+(i+1)+'</td><td>'+esc(x.transport)+'</td><td>'+esc(x.preset)+'</td><td>'+num(x.messages_1m)+'</td></tr>').join('')||'<tr><td colspan="4"><div class="empty">No preset observations yet.</div></td></tr>';}
+function renderEvents(ev){$('events').innerHTML=ev.slice(0,80).map(e=>'<tr><td>'+when(e.observed_at)+'</td><td>'+esc(e.transport)+'</td><td>'+esc(e.node_id)+'</td><td>'+esc(e.channel_label||e.channel_id)+'<br><span class="muted">'+esc(e.preset||'')+'</span></td><td>'+esc(e.direction)+'</td><td>'+esc(e.delivery_state)+'</td></tr>').join('')||'<tr><td colspan="6"><div class="empty">No events received.</div></td></tr>';}
+function renderRoutes(rs){$('routes').innerHTML=rs.map(r=>'<tr><td>'+esc(r.destination_id)+'</td><td>'+esc(r.next_hop_id)+'</td><td>'+esc(r.transport)+'</td><td>'+num(r.successes)+' / '+num(r.failures)+'</td><td>'+num(r.loss_ppm/10000)+'%</td><td>'+when(r.last_observed_at)+'</td></tr>').join('')||'<tr><td colspan="6"><div class="empty">No learned routes reported.</div></td></tr>';}
+function renderGateways(){$('gateways').innerHTML=state.gateways.map(g=>'<tr><td>'+esc(g.label||g.gateway_id)+'</td><td>'+esc(g.transport)+'</td><td>'+esc(g.overlay)+'</td><td>'+esc(g.locality||'—')+'</td><td>'+num(g.node_count)+'</td><td>'+when(g.last_seen)+'</td><td><span class="tag '+(g.online?'ok':'warn')+'">'+(g.online?'ONLINE':'OFFLINE')+'</span></td></tr>').join('')||'<tr><td colspan="7"><div class="empty">No authorized gateways connected.</div></td></tr>';}
+function addEvent(e){state.events.unshift(e);state.events=state.events.slice(0,100);const old=state.snapshot?.recent_events||[];if(state.snapshot)state.snapshot.recent_events=[e,...old].slice(0,80);if(state.snapshot)renderEvents(state.snapshot.recent_events);$('source-note').textContent='Live event received from '+e.gateway_id+'. Refreshing traffic counters…';}
+function syncDestinations(){const id=$('send-gateway').value;const ns=state.nodes.filter(n=>n.gateway_id===id&&n.send_enabled);$('send-destination').innerHTML='<option value="">Select authorized node</option>'+ns.map(n=>'<option value="'+esc(n.node_id)+'">'+esc(n.label||n.node_id)+'</option>').join('');}
+async function refresh(){try{const s=await api('/snapshot');render(s);setConnection(true);}catch(e){setConnection(false);}}
+async function join(){const channel=$('talk-channel').value;if(!channel)return;try{await api('/channels/'+encodeURIComponent(channel)+'/join',{method:'POST',body:JSON.stringify({client:"rlink-room"})});state.joined.add(channel);$('join-state').textContent='Joined '+channel+' · listening for gateway events.';}catch(e){$('join-state').textContent='Join unavailable: '+e.message;}}
+async function send(){const body=$('message').value.trim(),gateway_id=$('send-gateway').value,destination_id=$('send-destination').value,channel_id=$('send-channel').value;if(!body||!gateway_id||!destination_id||!channel_id)return;$('send').disabled=true;$('send-state').textContent='Submitting to gateway policy…';try{const r=await api('/messages',{method:'POST',body:JSON.stringify({gateway_id,destination_id,channel_id,payload:body,expires_at:new Date(Date.now()+120000).toISOString(),authorization_id:'interactive-session',client_nonce:crypto.randomUUID()})});$('send-state').textContent='Accepted: '+(r.message_id||r.state||'queued for gateway policy');$('message').value='';}catch(e){$('send-state').textContent='Not sent: '+e.message;}finally{$('send').disabled=false;}}
+['transport','locality','gateway','node-search'].forEach(id=>$(id).addEventListener('input',renderNodes));$('send-gateway').addEventListener('change',syncDestinations);$('join').addEventListener('click',join);$('send').addEventListener('click',send);
+refresh();setInterval(refresh,15000);
+if('EventSource'in window){const es=new EventSource(API+'/events');es.onopen=()=>setConnection(true);es.onmessage=e=>{try{const x=JSON.parse(e.data);if(x.type==='traffic'){addEvent(x.event);refresh();}else if(x.type==='gateway')refresh();}catch(_){}};es.onerror=()=>setConnection(false);}
 })();
-document.getElementById("preview").addEventListener("click",()=>{
- const text=document.getElementById("chirp-text").value;
- const kind=document.getElementById("chirp-kind").value;
- const payload={kind,body:text,created_at:new Date().toISOString(),delivery_state:"draft_only",transmit:false};
- document.getElementById("preview-output").textContent=JSON.stringify(payload,null,2);
-});
-</script>
-</body></html>
+</script></body></html>
