@@ -23,3 +23,16 @@ impl<C:ReticulumClient> ReticulumRNodeAdapter<C>{
  pub fn delivery_observations(&mut self)->Result<Vec<ReticulumDelivery>,ReticulumError>{self.client.take_delivery_observations()}
  pub fn into_inner(self)->C{self.client}
 }
+
+#[cfg(test)]mod tests{
+ use super::*;
+ struct Fake{connected:bool,sent:Vec<String>}
+ impl ReticulumClient for Fake{
+  fn is_connected(&self)->bool{self.connected}
+  fn send(&mut self,d:&str,_a:&str,_p:&[u8])->Result<String,ReticulumError>{self.sent.push(d.into());Ok("accepted".into())}
+  fn receive(&mut self)->Result<Vec<ReticulumPacket>,ReticulumError>{Ok(vec![])}
+  fn take_delivery_observations(&mut self)->Result<Vec<ReticulumDelivery>,ReticulumError>{Ok(vec![])}
+ }
+ #[test]fn only_allowlisted_destination_is_sent_through_reticulum(){let f=Fake{connected:true,sent:vec![]};let mut a=ReticulumRNodeAdapter::new(f,9,128,vec!["dest-hash".into()]);assert_eq!(a.send_unicast("other","app",&[1]),Err(ReticulumError::UnauthorizedDestination));assert_eq!(a.send_unicast("dest-hash","app",&[1]),Ok("accepted".into()));}
+ #[test]fn disconnected_reticulum_does_not_send(){let f=Fake{connected:false,sent:vec![]};let mut a=ReticulumRNodeAdapter::new(f,9,128,vec!["dest-hash".into()]);assert_eq!(a.send_unicast("dest-hash","app",&[1]),Err(ReticulumError::NotConnected));}
+}
