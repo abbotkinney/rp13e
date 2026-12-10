@@ -50,7 +50,8 @@ int srr1_node_load_semantics(const srr1_node_t *n,srr1_semantic_registry_t *regi
  if(!n||!n->has_manifest||!registry)return -1;
  return srr1_semantic_load(node_bundle_read,(void *)n,n->manifest.payload_len,registry);
 }
-\nint srr1_node_accept_manifest(srr1_node_t *n,const srr1_node_hello_t *r,const uint8_t *p,size_t len,const uint8_t sig[64],srr1_node_peer_authorize_fn auth,void *pc) {
+
+int srr1_node_accept_manifest(srr1_node_t *n,const srr1_node_hello_t *r,const uint8_t *p,size_t len,const uint8_t sig[64],srr1_node_peer_authorize_fn auth,void *pc) {
  uint8_t d[32];size_t off=0;int result;
  if(!n||!r||!p||!sig||!auth||!n->storage||!n->hash||!n->verify||r->protocol_major!=SRR1_NODE_PROTOCOL_MAJOR||r->sequence==0||r->payload_len!=len||!auth(r,pc))return -1;
  if(n->has_manifest&&r->sequence<=n->manifest.sequence)return -2;
