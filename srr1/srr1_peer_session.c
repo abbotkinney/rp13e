@@ -34,9 +34,6 @@ static void hello_prefix(srr1_peer_session_t *s, uint8_t *p, uint8_t type) {
     p[4]=1u;p[5]=type;put32(p+6,s->local_id);put32(p+10,s->peer_id);
     memcpy(p+14,s->ephemeral_public,32);
 }
-static void nonce_from_prefix(const uint8_t *p, uint8_t nonce[16]) {
-    memcpy(nonce,p+46,16);
-}
 int srr1_peer_session_init(srr1_peer_session_t *s, uint32_t local_id,
     uint32_t peer_id, const uint8_t local_public[32],
     const uint8_t local_secret[64], const srr1_peer_crypto_t *crypto) {
@@ -80,7 +77,6 @@ static int derive_session(srr1_peer_session_t *s,const uint8_t peer_ephemeral[32
 }
 int srr1_peer_accept_hello(srr1_peer_session_t *s,const uint8_t *hello,size_t n,
     uint8_t response[SRR1_PEER_HELLO_BYTES]) {
-    uint8_t prefix[HELLO_PREFIX];
     if(!s || !response || !crypto_valid(s->crypto) || s->state!=0)
         return SRR1_PEER_ERR_STATE;
     if(!parse_hello(hello,n,1u,s->local_id,s->peer_id)) return SRR1_PEER_ERR_ARG;
