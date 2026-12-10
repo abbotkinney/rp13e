@@ -47,4 +47,7 @@ The test exercises forward lookup (tools advertised by a service), reverse looku
 ## Run tests
 
     python -m unittest discover -s tests -p 'test_semantic_registry.py' -v
-    python scripts/netdata_semantic_qualification.py --input /tmp/netdata-mcp-observations.json --receiver-report /tmp/rp13e-live-report.json --output /tmp/netdata-semantic-interview.json
+    python -m unittest discover -s tests -p 'test_independent_receiver.py' -v
+    python scripts/netdata_live_mcp_lab.py --replay /tmp/netdata-mcp-observations.json --output /tmp/rp13e-live-report.json --bundle-output /tmp/rp13e-wire-bundle.json
+    python scripts/rp13e_independent_receiver.py --bundle /tmp/rp13e-wire-bundle.json --output /tmp/rp13e-independent-receiver.json
+    python scripts/netdata_semantic_qualification.py --input /tmp/netdata-mcp-observations.json --receiver-report /tmp/rp13e-independent-receiver.json --output /tmp/netdata-semantic-interview.json
