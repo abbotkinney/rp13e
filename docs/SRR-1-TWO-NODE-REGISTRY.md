@@ -44,4 +44,4 @@ The receiver calls `srr1_node_accept_manifest` only after reassembling a complet
 - Payload serialization/parsing into semantic definition records is not yet wired into this C node layer. The journal currently persists an opaque, signed registry bundle. Consumers must validate its schema before exposing lookups.
 - Durable peer authorization, trust-anchor provisioning/rotation, and a non-rollbackable manifest counter remain separate production gates.
 - Storage remains disabled by default in the ESP-IDF qualification image. No OTA, enrollment, radio or actuator path is enabled.
-- Host C tests validate hello parsing and negotiation decisions; they do not simulate a live two-board link.
+- Host C tests exercise a complete simulated node-A-to-node-B transfer using the durable-flash fixture, including export, peer-policy callback, signature verification, dual-slot install and matching post-install hello. They do not simulate a live two-board link.
