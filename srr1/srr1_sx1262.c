@@ -42,7 +42,7 @@ static int read_cmd(srr1_sx1262_t *d,uint8_t op,const uint8_t *p,size_t pn,uint8
  if(total>sizeof(tx)||(!p&&pn)||(!out&&n)||wait_busy(d,100)!=0)return -1;
  tx[0]=op;if(pn)memcpy(tx+1,p,pn);
  if(d->hal.transfer(d->hal.ctx,tx,rx,total)!=0||wait_busy(d,100)!=0)return -1;
- if(n)memcpy(out,rx+1+pn+1,n);return 0;
+ if(n) memcpy(out,rx+1+pn+1,n);\n return 0;
 }
 static int clear_irq(srr1_sx1262_t *d) {
  const uint8_t b[2]={0xff,0xff};return write_cmd(d,CMD_CLEAR_IRQ,b,2);
