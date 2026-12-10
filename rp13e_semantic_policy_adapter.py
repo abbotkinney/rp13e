@@ -56,7 +56,10 @@ def adapt_interview(interview: dict, mappings: dict | None = None) -> dict:
         authenticated=bool(policy.get("authenticated",False))
         if not authorize_opcode(parsed_rules[ctx_sel],peer_cap_mask,opcode,authenticated):
             raise ValueError("explicit RPRL candidate does not authorize its requested opcode")
-        transition=Transition(int(fsm["current_state"]),int(fsm["event_id"]),
+        event_id=int(fsm["event_id"])
+        if not 0x80<=event_id<=0xFF:
+            raise ValueError("semantic adapter RPFS event_id must be a trusted-local event 0x80..0xFF")
+        transition=Transition(int(fsm["current_state"]),event_id,
             int(fsm["next_state"]),int(fsm["variant_id"]),
             int(fsm.get("action_id",0)),int(fsm.get("action_arg",0)))
         primitive_ids=[int(x) for x in fsm.get("primitive_ids",[])]
