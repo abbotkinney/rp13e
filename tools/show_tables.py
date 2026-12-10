@@ -4,6 +4,7 @@
 These layouts are executable demo fixtures, not normative formats.
 Run: python3 tools/show_tables.py
 """
+import hashlib
 import json
 import struct
 import zlib
@@ -51,6 +52,22 @@ def main():
     (OUT / "anchors.bin").write_bytes(anchors_bin)
     (OUT / "atoms.bin").write_bytes(atoms_bin)
     (OUT / "tables.bin").write_bytes(tables_bin)
+    manifest = {
+        "manifest_version": 1,
+        "tables": {
+            "anchors": {"file": "anchors.bin", "schema_version": 1,
+                        "row_width": 8, "row_count": len(anchors_bin) // 8,
+                        "byte_order": "big", "sha256": hashlib.sha256(anchors_bin).hexdigest(),
+                        "fields": [{"name": "lat_e7", "offset": 0, "type": "i32"},
+                                   {"name": "lon_e7", "offset": 4, "type": "i32"}]},
+            "atoms": {"file": "atoms.bin", "encoding": "utf-8",
+                      "sha256": hashlib.sha256(atoms_bin).hexdigest()},
+            "expansion_rules": {"file": "tables.bin", "encoding": "json-demo-only",
+                                "sha256": hashlib.sha256(tables_bin).hexdigest()}
+        }
+    }
+    (OUT / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
     crc = zlib.crc32(anchors_bin) & 0xffffffff
     print(f"anchors.bin ({len(anchors_bin)} bytes) CRC-32: 0x{crc:08X}")
     print(f"anchors.bin hex: {anchors_bin.hex()}")
