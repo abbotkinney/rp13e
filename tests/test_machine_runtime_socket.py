@@ -86,7 +86,7 @@ class MachineRuntimeSocketTests(unittest.TestCase):
             first = Runtime(str(config_b), db)
             first.peer.replay_state.last_rx_ctr = 17
             with first._connect_db() as conn:
-                conn.execute("UPDATE peer_state SET last_rx_counter=17 WHERE peer_id=1001")
+                conn.execute("UPDATE peer_state SET last_rx_counter=17 WHERE receiver_id=1002 AND peer_id=1001")
             restarted = Runtime(str(config_b), db)
             self.assertEqual(restarted.peer.replay_state.last_rx_ctr, 17)
 
