@@ -5,7 +5,7 @@
 #define SRR1_MAX_OPCODE 0x3Fu
 #define SRR1_INSTRUCTION_SIZE 8u
 #define SRR1_SLOT_MAGIC 0x53525231u
-#define SRR1_SLOT_HEADER_SIZE 113u
+#define SRR1_SLOT_HEADER_SIZE 116u
 #define SRR1_STORAGE_CHUNK_SIZE 256u
 typedef struct { uint8_t opcode; uint16_t sensor_id; uint8_t op; int16_t threshold; uint16_t action_id; } srr1_instruction_t;
 typedef struct { uint32_t sequence,payload_len; uint8_t digest[32],signature[64]; uint32_t payload_crc32; } srr1_manifest_info_t;
