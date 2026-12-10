@@ -8,6 +8,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "srr1.h"
+#include "srr1_espidf_adapter.h"
 
 static const char *TAG = "srr1_qual";
 
@@ -17,6 +18,17 @@ void app_main(void) {
     const uint8_t expected[SRR1_INSTRUCTION_SIZE] = {0x24u, 0x00u, 0x01u, 0x04u, 0x00u, 0x1eu, 0x00u, 0x02u};
     uint8_t bytes[SRR1_INSTRUCTION_SIZE];
     srr1_instruction_t decoded;
+    srr1_espidf_context_t crypto_context;
+    srr1_storage_t disabled_storage;
+    const srr1_hash_provider_t *sha256 = srr1_espidf_sha256_provider();
+    const uint8_t abc[] = {0x61u, 0x62u, 0x63u};
+    const uint8_t sha256_abc[32] = {
+        0xbau,0x78u,0x16u,0xbfu,0x8fu,0x01u,0xcfu,0xeau,
+        0x41u,0x41u,0x40u,0xdeu,0x5du,0xaeu,0x22u,0x23u,
+        0xb0u,0x03u,0x61u,0xa3u,0x96u,0x17u,0x7au,0x9cu,
+        0xb4u,0x10u,0xffu,0x61u,0xf2u,0x00u,0x15u,0xadu
+    };
+    uint8_t digest[32];
     const uint32_t iterations = 100000u;
     uint32_t i;
     int64_t start, end;
@@ -35,6 +47,24 @@ void app_main(void) {
         ESP_LOGE(TAG, "codec self-test failed");
         abort();
     }
+
+    if (srr1_espidf_context_init(&crypto_context) != ESP_OK ||
+        sha256->init(&crypto_context) != 0 ||
+        sha256->update(abc, sizeof(abc), &crypto_context) != 0 ||
+        sha256->final(digest, &crypto_context) != 0 ||
+        memcmp(digest, sha256_abc, sizeof(digest)) != 0) {
+        ESP_LOGE(TAG, "ESP-IDF mbedTLS SHA-256 known-answer test failed");
+        abort();
+    }
+    ESP_LOGI(TAG, "ESP-IDF mbedTLS SHA-256 known-answer test PASS");
+    memset(&disabled_storage, 0xa5, sizeof(disabled_storage));
+    if (srr1_espidf_storage_init(&crypto_context, &disabled_storage) != ESP_ERR_NOT_SUPPORTED ||
+        disabled_storage.read_slot != NULL || disabled_storage.erase_slot != NULL ||
+        disabled_storage.write_slot != NULL) {
+        ESP_LOGE(TAG, "manifest storage must remain disabled in qualification firmware");
+        abort();
+    }
+    srr1_espidf_context_deinit(&crypto_context);
 
     start = esp_timer_get_time();
     for (i = 0; i < iterations; i++) {
