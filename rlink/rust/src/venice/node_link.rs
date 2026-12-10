@@ -179,7 +179,7 @@ impl NodeLink {
         self.actions.push_back(Action::WriteToRadio(msg));
         Ok(id)
     }
-}}
+}
 
 #[cfg(test)]
 mod tests {
