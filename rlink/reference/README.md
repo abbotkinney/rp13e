@@ -9,12 +9,12 @@ Copied: root README, root PWA index/manifest/service worker, Cargo workspace man
 
 The Chirp Bridge index is retained as a reference UI. Its band selector and waterfall are UI concepts; they do not prove that multi-band RF switching, spectrum sensing, or a multi-band transceiver is implemented. The Rust router has a 13-byte header-size constant, message-kind registry, COBS framing and subject hash. Its payload helper is currently a placeholder and its radio band table contains labels only.
 
-## Venice Bridge
+## Venice Bridge (deferred; reference only)
 Source: https://github.com/abbotkinney/venice-bridge (main, inspected 2026-12-10)
 
-Copied: the `lora_link` module sources for gate/airtime budgeting, beacon, Meshtastic wire codec, Meshtastic node link, MeshCore companion protocol, ham mode and KISS/AX.25/APRS.
+A historical source snapshot is retained under `venice-bridge/` for provenance and later study only. It is not compiled, linked, instantiated, or required by R-LINK. No BLE boundary or Venice Bridge runtime is assumed available. Do not add a dependency or integration until that separate project is explicitly ready and the user reopens this scope.
 
-No file named Spectrum Manager was present in the inspected Venice Bridge repository tree. The closest implemented spectrum/radio-management work is `lora_link/src/gate.rs`: airtime estimation, priority classes, token-bucket airtime budgeting and tests. That is an airtime governor, not a complete spectrum manager. R-LINK's Spectrum subsystem is therefore built as a new contract around this existing work.
+The source contains an airtime governor in `lora_link/src/gate.rs` (estimation, priority classes and token-bucket budgeting). This is not a complete spectrum manager. R-LINK's Spectrum subsystem remains an independent contract.
 
 ## Copying policy
 
