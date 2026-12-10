@@ -17,7 +17,7 @@
 - PWA: `rlink/reference/chirp-bridge/index.html` is the preserved user-interface starting point.
 - Router: `rlink/reference/chirp-bridge/crates/cb-router/src/lib.rs` supplies the current message-kind list, COBS framing and subject-hash reference.
 - Tables: `.../tables.rs` contains band labels only.
-- Daemon: the README and integration note describe Axum, SQLite device registry and local blob API responsibilities.
+- Daemon: the copied Axum entry point, SQLite-backed device enrollment/revocation and blob API, ESC/POS and MBTiles modules provide a local-service starting point. The existing daemon remains a separate application service, not an R-LINK radio transport.
 - Current router message kinds should be mapped into R-LINK gateway service families, not copied as a second competing registry.
 
 ### Venice Bridge
