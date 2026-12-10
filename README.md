@@ -35,6 +35,11 @@ The C99 branch now includes the bounded SRB1 semantic bundle parser, triple look
 
 The authenticated SRR-1 peer-session branch now includes the first CHIRP (Chirp Handshake, Identity, Rights & Permissions) C99 lease engine. CHIRP layers proof-tested, policy-issued, expiring capabilities over an authenticated session; HELLO remains discovery and grants no authority. Reverse-pointer references to known authenticated descriptors are called **chirpbacks**. See [CHIRP design, security boundaries, and decision/action record](docs/CHIRP-CAPABILITY-LEASES.md). The current milestone implements the local lease engine and test hooks; canonical wire encoding, remote grant exchange, adapter enforcement, and chirpback conformance remain pending.
 
+
+## RP13E federation architecture proposal
+
+The current design research expands CHIRP beyond session authentication into discovery, handshake, node/device/point/content identity, rights, action permissions, contribution evidence, and post-action ledger decisions. It also catalogs reverse-pointer companions (callbacks, webhooks, reverse indexes, content-addressed references, cache validators, tombstones, reverse-path routing, and store-carry-forward), proposes a reciprocal peer-history graph, multi-path/contact-aware routing, adapter capability profiles and packet classes, and non-monetary service credits with optional federation credentials. This is a **design proposal**, not an implementation claim. See [the full architecture and research/action record](docs/RP13E-CHIRP-REVERSE-PEER-ROUTING-ECONOMY.md).
+
 ## Android-facing RP-13E index dashboard
 
 A responsive, read-only browser dashboard and local Meshtastic host bridge are available in `rp13e_dashboard.py` and `web/index.html`. It exposes status, node discovery, packet activity, and RPRL/RPFS schema panels. See [the Android-facing setup guide](docs/ANDROID-INDEX-AND-BRIDGE.md). This is a browser dashboard, not a native Android APK; the radio must be accessible to the host process. Packet transmission and radio configuration are disabled in the dashboard API.
