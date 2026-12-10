@@ -4,7 +4,7 @@ on:
     branches: [experiment/srr-1-memory-runtime]
     paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json','.github/workflows/srr1-multilang.yml']
   pull_request:
-    paths: ['srr1/**','tests-c/test_srr1.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json']
+    paths: ['srr1/**','tests-c/test_srr1.c','tests-c/test_srr1_node.c','tests-c/test_srr1_semantic_transport.c','tests-c/test_srr1_stream.c','tests-js/srr1.test.mjs','golden_vectors_srr1.json']
   workflow_dispatch:
 jobs:
   c99:
@@ -15,6 +15,10 @@ jobs:
       - run: /tmp/test_srr1
       - name: SRR-1 node negotiation tests
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c tests-c/test_srr1_node.c -o /tmp/test_srr1_node && /tmp/test_srr1_node
+      - name: Semantic bundle and transport tests
+        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1_semantic.c srr1/srr1_transport.c tests-c/test_srr1_semantic_transport.c -o /tmp/test_srr1_semantic && /tmp/test_srr1_semantic
+      - name: Bounded stream receive tests
+        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1_transport.c srr1/srr1_stream.c tests-c/test_srr1_stream.c -o /tmp/test_srr1_stream && /tmp/test_srr1_stream
   javascript:
     runs-on: ubuntu-latest
     steps:
