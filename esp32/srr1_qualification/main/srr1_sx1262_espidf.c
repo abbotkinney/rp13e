@@ -27,7 +27,7 @@ static void hal_rf(void *ctx,int tx){(void)ctx;gpio_set_level(PIN_RF_SWITCH,tx?1
 static void hal_delay(void *ctx,uint32_t ms){(void)ctx;vTaskDelay(pdMS_TO_TICKS(ms));}
 static uint32_t hal_millis(void *ctx){(void)ctx;return (uint32_t)(esp_timer_get_time()/1000);}
 esp_err_t srr1_sx1262_espidf_open(srr1_sx1262_espidf_t *p,srr1_sx1262_t *radio,
- uint32_t freq,uint8_t sf,uint8_t bw,uint8_t cr,uint8_t power) {
+ uint32_t freq,uint8_t sf,uint8_t bw,uint8_t cr,uint8_t power,uint16_t sync_word) {
  spi_bus_config_t bus={0};spi_device_interface_config_t dev={0};
  srr1_sx1262_hal_t hal;
  if(!p||!radio) return ESP_ERR_INVALID_ARG;\n memset(p,0,sizeof(*p));p->host=SPI2_HOST;
@@ -44,7 +44,7 @@ esp_err_t srr1_sx1262_espidf_open(srr1_sx1262_espidf_t *p,srr1_sx1262_t *radio,
  p->initialized=1;memset(&hal,0,sizeof(hal));hal.transfer=hal_transfer;hal.busy=hal_busy;
  hal.dio1=hal_dio1;hal.reset=hal_reset;hal.rf_switch=hal_rf;
  hal.delay_ms=hal_delay;hal.millis=hal_millis;hal.ctx=p;
- if(srr1_sx1262_init(radio,&hal,freq,sf,bw,cr,power)!=0) {
+ if(srr1_sx1262_init(radio,&hal,freq,sf,bw,cr,power,sync_word)!=0) {
   srr1_sx1262_espidf_close(p);return ESP_FAIL;
  }
  return ESP_OK;
