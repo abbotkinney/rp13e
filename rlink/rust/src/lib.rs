@@ -11,6 +11,7 @@ pub mod learning;
 pub mod reticulum;
 pub mod ham_adapter;
 pub mod spectrum;
+pub mod spectrum_intelligence;
 pub mod venice;
 pub mod venice_adapter;
 
