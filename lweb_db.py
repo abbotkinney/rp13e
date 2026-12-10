@@ -42,6 +42,8 @@ def _execute_many(db, statements):
 def init_identity_schema(db):
     pg = bool(os.environ.get("DATABASE_URL", "").strip())
     if pg:
+        # Serialize idempotent DDL when multiple runtime nodes boot together.
+        db.execute("SELECT pg_advisory_xact_lock(1280723522)")
         statements = [
           """CREATE TABLE IF NOT EXISTS invitations(
             invite_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
@@ -90,6 +92,8 @@ def init_identity_schema(db):
 def init_runtime_schema(db):
     pg = bool(os.environ.get("DATABASE_URL", "").strip())
     if pg:
+        # Same transaction-scoped lock as identity schema initialization.
+        db.execute("SELECT pg_advisory_xact_lock(1280723522)")
         _execute_many(db, [
           """CREATE TABLE IF NOT EXISTS peer_state(
             receiver_id BIGINT NOT NULL, peer_id BIGINT NOT NULL,
