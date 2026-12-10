@@ -77,8 +77,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path=="/api/status":
             with connect() as db:
                 active=db.execute("SELECT COUNT(*) FROM machines WHERE status='active'").fetchone()[0]
+                revoked=db.execute("SELECT COUNT(*) FROM machines WHERE status='revoked'").fetchone()[0]
                 pending=db.execute("SELECT COUNT(*) FROM invitations WHERE redeemed_at IS NULL AND expires_at>?",(int(time.time()),)).fetchone()[0]
-            self.send_json(200,{"service":"lweb-enrollment/0.1","active_machines":active,"pending_invitations":pending,"enrollment_open":False})
+            self.send_json(200,{"service":"lweb-enrollment/0.1","active_machines":active,"revoked_machines":revoked,"pending_invitations":pending,"enrollment_open":False})
         elif path.startswith("/api/machines/") and path.endswith("/revoke"):
             if not self.authorized():
                 self.send_json(401,{"error":"unauthorized"}); return
