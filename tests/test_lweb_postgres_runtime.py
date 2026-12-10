@@ -17,7 +17,7 @@ class PostgreSQLRuntimeRevocationTests(unittest.TestCase):
         if not os.environ.get("DATABASE_URL"):
             raise unittest.SkipTest("DATABASE_URL is required for PostgreSQL integration")
         cls.token = "pg-test-admin-token-" + ("x" * 40)
-        cls.env = patch.dict(os.environ, {"LWEB_ADMIN_TOKEN": cls.token})
+        cls.env = patch.dict(os.environ, {"LWEB_ADMIN_TOKEN": cls.token, "LWEB_ENROLLMENT_ENABLED":"true"})
         cls.env.start()
         import lweb_enrollment as enrollment
         cls.enrollment = enrollment
