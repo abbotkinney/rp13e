@@ -1,0 +1,28 @@
+name: RP13E machine and two-node conformance
+on:
+  pull_request:
+    branches: ["experiment/two-machine-conformance-v0.1"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  machine-conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test independent machine identities and receiver conformance
+        run: python -m unittest discover -s tests -p "test_two_machine_conformance.py" -v
+      - name: Test machine runtime TCP sockets and durable replay state
+        run: python -m unittest discover -s tests -p "test_machine_runtime_socket.py" -v
+      - name: Build and exchange a frame across separate containers
+        run: |
+          docker compose -f docker-compose.machine-runtime.yml up -d --build node-a node-b
+          docker compose -f docker-compose.machine-runtime.yml run --rm sender
+          python scripts/verify_lweb_status.py http://127.0.0.1:9132/status
+      - name: Stop isolated test network
+        if: always()
+        run: docker compose -f docker-compose.machine-runtime.yml down -v
