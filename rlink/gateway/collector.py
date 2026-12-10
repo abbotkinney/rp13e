@@ -217,24 +217,30 @@ class Handler(BaseHTTPRequestHandler):
         gateway.setdefault("overlay","local");gateway.setdefault("receive_enabled",True);gateway.setdefault("send_enabled",False);gateway.setdefault("capabilities",["receive"])
         if gateway.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss"):return self.send_json(400,{"error":"gateway transport must be explicitly declared"})
         c.execute("INSERT OR REPLACE INTO gateways VALUES(?,?,?)",(gid,json.dumps(gateway),now))
-        for n in data.get("nodes",[]):
-            n["gateway_id"]=gid;n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","")
+        nodes=data.get("nodes",[]);channels=data.get("channels",[])
+        if not isinstance(nodes,list) or not isinstance(channels,list):c.rollback();return self.send_json(400,{"error":"nodes and channels must be arrays"})
+        # Each gateway report is a complete inventory snapshot.
+        c.execute("DELETE FROM nodes WHERE gateway_id=?",(gid,))
+        c.execute("DELETE FROM channels WHERE gateway_id=?",(gid,))
+        for n in nodes:
+            if not isinstance(n,dict) or not n.get("node_id") or len(str(n["node_id"]))>96:c.rollback();return self.send_json(400,{"error":"each node requires a node_id of at most 96 characters"})
+            n=dict(n);n["gateway_id"]=gid;n["transport"]=gateway["transport"];n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","");n["last_seen"]=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now))
             c.execute("INSERT OR REPLACE INTO nodes VALUES(?,?,?,?)",(str(n["node_id"]),gid,json.dumps(n),now))
-        for ch in data.get("channels",[]):
-            ch["gateway_id"]=gid;ch["transport"]=gateway.get("transport",ch.get("transport","unknown"))
+        for ch in channels:
+            if not isinstance(ch,dict) or not ch.get("channel_id") or len(str(ch["channel_id"]))>96:c.rollback();return self.send_json(400,{"error":"each channel requires a channel_id of at most 96 characters"})
+            ch=dict(ch);ch["gateway_id"]=gid;ch["transport"]=gateway["transport"]
             c.execute("INSERT OR REPLACE INTO channels VALUES(?,?,?,?)",(str(ch["channel_id"]),gid,json.dumps(ch),now))
         inserted=0
         try:
             for raw in data.get("events",[]):
                 e=clean_event(raw,gid);c.execute("INSERT OR IGNORE INTO events(event_id,gateway_id,data,observed) VALUES(?,?,?,?)",(e["event_id"],gid,json.dumps(e),now));inserted+=c.execute("SELECT changes()").fetchone()[0]
         except Exception as e:c.rollback();return self.send_json(400,{"error":str(e)})
-        for raw in data.get("observations",[]):
-            o={k:raw.get(k) for k in ("transport","channel_id","channel_label","preset","observed_at","rssi_dbm","snr_db","airtime_us","source","confidence_permille")}
-            if not o.get("transport") or not o.get("channel_id") or not o.get("source") or not o.get("observed_at"):c.rollback();return self.send_json(400,{"error":"observation requires transport, channel_id, source and observed_at"})
-            if int(o.get("confidence_permille") or 0)<0 or int(o.get("confidence_permille") or 0)>1000:c.rollback();return self.send_json(400,{"error":"confidence_permille out of range"})
-            if int(o.get("airtime_us") or 0)<0:c.rollback();return self.send_json(400,{"error":"airtime_us must be non-negative"})
-            o["gateway_id"]=gid
-            c.execute("INSERT INTO spectrum_observations(gateway_id,data,observed) VALUES(?,?,?)",(gid,json.dumps(o),now))
+        try:
+            for raw in data.get("observations",[]):
+                o=clean_observation(raw,gid)
+                c.execute("INSERT INTO spectrum_observations(gateway_id,data,observed) VALUES(?,?,?)",(gid,json.dumps(o),now))
+        except (ValueError,TypeError) as e:
+            c.rollback();return self.send_json(400,{"error":str(e)})
         c.commit();return self.send_json(202,{"accepted":inserted,"observations":len(data.get("observations",[])),"gateway_id":gid})
     def submit_message(self,d):
         expected=os.environ.get("RLINK_ROOM_TOKEN_SHA256","")
