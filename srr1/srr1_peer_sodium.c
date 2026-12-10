@@ -2,12 +2,6 @@
 #include <string.h>
 #include "sodium.h"
 
-typedef int (*srr1_peer_key_lookup_fn)(uint32_t peer_id, uint8_t public_key[32], void *ctx);
-typedef struct {
-    srr1_peer_key_lookup_fn lookup;
-    void *lookup_ctx;
-} srr1_peer_sodium_context_t;
-
 static int sodium_random(uint8_t *out,size_t n,void *ctx) {
     (void)ctx;if(!out && n)return -1;randombytes_buf(out,n);return 0;
 }
