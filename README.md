@@ -31,6 +31,10 @@ The C99 branch now includes the bounded SRB1 semantic bundle parser, triple look
 
 #
 
+## CHIRP capability leases (experimental)
+
+The authenticated SRR-1 peer-session branch now includes the first CHIRP (Chirp Handshake, Identity, Rights & Permissions) C99 lease engine. CHIRP layers proof-tested, policy-issued, expiring capabilities over an authenticated session; HELLO remains discovery and grants no authority. Reverse-pointer references to known authenticated descriptors are called **chirpbacks**. See [CHIRP design, security boundaries, and decision/action record](docs/CHIRP-CAPABILITY-LEASES.md). The current milestone implements the local lease engine and test hooks; canonical wire encoding, remote grant exchange, adapter enforcement, and chirpback conformance remain pending.
+
 ## Android-facing RP-13E index dashboard
 
 A responsive, read-only browser dashboard and local Meshtastic host bridge are available in `rp13e_dashboard.py` and `web/index.html`. It exposes status, node discovery, packet activity, and RPRL/RPFS schema panels. See [the Android-facing setup guide](docs/ANDROID-INDEX-AND-BRIDGE.md). This is a browser dashboard, not a native Android APK; the radio must be accessible to the host process. Packet transmission and radio configuration are disabled in the dashboard API.
