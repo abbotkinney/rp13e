@@ -11,7 +11,10 @@ impl Backpointer{pub fn loss_ppm(&self)->u32{let n=self.successes.saturating_add
 impl RouteLearner{
  pub fn new(ttl_ms:u64)->Self{Self{entries:BTreeMap::new(),ttl_ms}}
  pub fn observe(&mut self,o:DeliveryObservation)->Result<&Backpointer,LearningError>{
-  if o.destination_id.trim().is_empty(){return Err(LearningError::EmptyDestination)}if o.next_hop_id.trim().is_empty(){return Err(LearningError::EmptyNextHop)}if !o.trusted_gateway{return Err(LearningError::UntrustedObservation)}if o.revoked{return Err(LearningError::RevokedObservation)}
+  if o.destination_id.trim().is_empty(){return Err(LearningError::EmptyDestination)}
+  if o.next_hop_id.trim().is_empty(){return Err(LearningError::EmptyNextHop)}
+  if !o.trusted_gateway{return Err(LearningError::UntrustedObservation)}
+  if o.revoked{return Err(LearningError::RevokedObservation)}
   let key=(o.destination_id.clone(),o.next_hop_id.clone(),o.transport_id);let ttl_ms=self.ttl_ms;
   let e=self.entries.entry(key).or_insert_with(||Backpointer{destination_id:o.destination_id.clone(),next_hop_id:o.next_hop_id.clone(),transport_id:o.transport_id,interface_id:o.interface_id,last_observed_at_ms:o.observed_at_ms,expires_at_ms:o.observed_at_ms.saturating_add(ttl_ms),successes:0,failures:0,latency_ewma_ms:o.latency_ms,airtime_ewma_us:o.airtime_us,energy_ewma_mj:o.energy_mj,hops:o.hops,rssi_dbm:o.rssi_dbm,snr_cdb:o.snr_cdb,dictionary_id:o.dictionary_id,trusted:true,revoked:false});
   if o.delivered{e.successes=e.successes.saturating_add(1);e.latency_ewma_ms=e.latency_ewma_ms.saturating_mul(3).saturating_add(o.latency_ms)/4;e.airtime_ewma_us=e.airtime_ewma_us.saturating_mul(3).saturating_add(o.airtime_us)/4;e.energy_ewma_mj=e.energy_ewma_mj.saturating_mul(3).saturating_add(o.energy_mj)/4;e.hops=o.hops;e.rssi_dbm=o.rssi_dbm.or(e.rssi_dbm);e.snr_cdb=o.snr_cdb.or(e.snr_cdb);e.dictionary_id=o.dictionary_id.or(e.dictionary_id)}else{e.failures=e.failures.saturating_add(1)}
