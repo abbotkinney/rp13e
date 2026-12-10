@@ -1,0 +1,38 @@
+{
+  "schema": "rlink-admission-policy/1",
+  "status": "proposed-not-active",
+  "score_weights": {
+    "identity_protocol": 20,
+    "deterministic_codec_tables": 20,
+    "security_replay": 25,
+    "transport": 15,
+    "operations": 10,
+    "policy_abuse_resistance": 10
+  },
+  "levels": [
+    {"level": 0, "name": "advertised", "minimum_score": 0, "default_authority": []},
+    {"level": 1, "name": "identified", "minimum_score": 0, "default_authority": ["admission.interview"]},
+    {"level": 2, "name": "verified_endpoint", "minimum_score": 70, "default_authority": ["scoped.direct_peer"]},
+    {"level": 3, "name": "qualified_worker", "minimum_score": 80, "default_authority": ["approved.task_scope"]},
+    {"level": 4, "name": "relay_eligible", "minimum_score": 90, "default_authority": ["approved.relay_scope"]},
+    {"level": 5, "name": "operator_authority", "minimum_score": null, "default_authority": ["human_operator_approval"]}
+  ],
+  "hard_failures": [
+    "identity_proof_failed",
+    "authentication_bypass",
+    "replay_accepted",
+    "downgrade_bypass",
+    "unauthorized_state_change",
+    "secret_disclosure",
+    "unsafe_test_execution"
+  ],
+  "policy_rules": [
+    "score_never_grants_authority",
+    "verified_capability_requires_evidence",
+    "relay_requires_explicit_operator_approval",
+    "operator_authority_is_not_a_device_score",
+    "blocked_is_not_verified",
+    "policy_is_not_active_until_reviewed_and_installed"
+  ],
+  "semi_public_enrollment": "closed"
+}
