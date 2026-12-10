@@ -23,7 +23,7 @@ jobs:
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c srr1/srr1_transport.c srr1/srr1_stream.c tests-c/test_srr1_stream_install.c -o /tmp/test_srr1_stream_install && /tmp/test_srr1_stream_install
       - name: UDP loopback transport test
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c srr1/srr1_transport.c srr1/srr1_udp_transport.c tests-c/test_srr1_udp_transport.c -o /tmp/test_srr1_udp && /tmp/test_srr1_udp
-      - name: Authenticated node semantic-index integration
+      - name: Authenticated peer session handshake and replay tests\n        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1_peer_session.c tests-c/test_srr1_peer_session.c -o /tmp/test_srr1_peer && /tmp/test_srr1_peer\n      - name: SX1262 and R-LINK host compile checks\n        run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 -Irlink/include -c srr1/srr1_sx1262.c -o /tmp/srr1_sx1262.o && cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 -Irlink/include -c srr1/srr1_rlink_sx1262.c -o /tmp/srr1_rlink_sx1262.o\n      - name: Authenticated node semantic-index integration
         run: cc -std=c99 -Wall -Wextra -Werror -pedantic -Isrr1 srr1/srr1.c srr1/srr1_semantic.c srr1/srr1_node.c tests-c/test_srr1_semantic_node.c -o /tmp/test_srr1_semantic_node && /tmp/test_srr1_semantic_node
   javascript:
     runs-on: ubuntu-latest
