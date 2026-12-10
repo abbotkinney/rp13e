@@ -75,7 +75,7 @@ class CollectorApiTests(unittest.TestCase):
   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/gateways/gw-a/events","POST",{"events": []})
   self.assertEqual(err.exception.code,401)
  def test_event_redaction_and_validation(self):
-  e=collector.clean_event({"event_id":"x","transport":"meshcore","node_id":"n","channel_id":"c","preset":"p","direction":"rx","observed_at":"now","payload_bytes":3,"delivery_state":"observed","privacy_class":"private","payload_preview":"secret"},"gw")
+  e=collector.clean_event({"event_id":"x","transport":"meshcore","node_id":"n","channel_id":"c","preset":"p","direction":"rx","observed_at":"2026-12-10T08:00:00Z","payload_bytes":3,"delivery_state":"observed","privacy_class":"private","payload_preview":"secret"},"gw")
   self.assertIsNone(e["payload_preview"])
   with self.assertRaises(ValueError):collector.clean_event({"event_id":"bad"},"gw")
 if __name__=="__main__":unittest.main()
