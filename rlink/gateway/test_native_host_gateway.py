@@ -1,6 +1,6 @@
 import json, os, threading, unittest, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer
-from native_host_gateway import NativeHandler, DriverError, MeshCoreCompanionDriver
+from native_host_gateway import NativeHandler, DriverError, MeshCoreCompanionDriver, SendJournal
 
 class FakeDriver:
  def __init__(self):self.sent=[]
@@ -8,7 +8,7 @@ class FakeDriver:
  def send(self,destination,channel,payload,message_id):self.sent.append((destination,channel,payload,message_id));return {"status":"custody","message_id":message_id}
 class NativeHostTests(unittest.TestCase):
  def setUp(self):
-  self.driver=FakeDriver();self.server=ThreadingHTTPServer(("127.0.0.1",0),NativeHandler);self.server.driver=self.driver;self.server.token="x"*32;self.server.transport="meshtastic";self.server.max_payload=180
+  self.driver=FakeDriver();self.server=ThreadingHTTPServer(("127.0.0.1",0),NativeHandler);self.server.driver=self.driver;self.server.token="x"*32;self.server.transport="meshtastic";self.server.max_payload=180;self.server.journal=SendJournal(":memory:")
   self.thread=threading.Thread(target=self.server.serve_forever,daemon=True);self.thread.start();self.base="http://127.0.0.1:%d"%self.server.server_address[1]
  def tearDown(self):self.server.shutdown();self.server.server_close()
  def req(self,path,method="GET",body=None,token="x"*32):
@@ -22,6 +22,12 @@ class NativeHostTests(unittest.TestCase):
  def test_native_send_is_idempotency_keyed_at_boundary(self):
   _,result=self.req("/api/v1/send","POST",{"message_id":"m1","destination_id":"node","channel_id":"c1","payload":"hi","expires_at":9999999999})
   self.assertEqual(result["status"],"custody");self.assertEqual(self.driver.sent[0][3],"m1")
+ def test_duplicate_native_send_is_suppressed_by_durable_journal(self):
+  body={"message_id":"once","destination_id":"node","channel_id":"c1","payload":"hi","expires_at":9999999999}
+  self.req("/api/v1/send","POST",body)
+  _,replay=self.req("/api/v1/send","POST",body)
+  self.assertTrue(replay["idempotent_replay"])
+  self.assertEqual(len(self.driver.sent),1)
  def test_meshcore_contract_is_channel_only(self):
   driver=MeshCoreCompanionDriver("http://localhost","secret")
   with self.assertRaises(PermissionError):driver.send("peer-1","c1","hello","m1")
