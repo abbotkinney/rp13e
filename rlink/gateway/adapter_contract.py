@@ -28,7 +28,6 @@ def validate_manifest(m: dict) -> dict:
     if m["transport"] not in TRANSPORTS: raise ContractError("unsupported transport")
     if not isinstance(m["capabilities"], list) or not m["capabilities"] or any(c not in CAPABILITIES for c in m["capabilities"]): raise ContractError("capabilities must be a non-empty list of known capabilities")
     if len(set(m["capabilities"])) != len(m["capabilities"]): raise ContractError("duplicate capability")
-    if m["transport"] == "meshcore" and "unicast" in m["capabilities"]: raise ContractError("MeshCore adapter cannot advertise per-peer unicast")
     size = m["max_payload_bytes"]
     if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 65535: raise ContractError("max_payload_bytes out of range")
     if m.get("mac_owned_by_gateway") is not True: raise ContractError("mac_owned_by_gateway must be true")
