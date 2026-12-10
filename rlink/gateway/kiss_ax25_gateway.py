@@ -27,7 +27,7 @@ def _address(call, last=False, repeated=False):
 def encode_ax25_ui(source, destination, info, path=()):
     if not isinstance(info, bytes) or not info or len(info)>256: raise KISSError("AX.25 information must be 1..256 bytes")
     if any(b<0x20 or b>0x7e for b in info): raise KISSError("KISS/AX.25 bridge accepts printable plaintext only")
-    addresses=[_address(destination),_address(source)] + [_address(p, repeated=True) for p in path]
+    addresses=[_address(destination),_address(source)] + [_address(p) for p in path]
     addresses[-1]=addresses[-1][:-1]+bytes([addresses[-1][-1]|0x80])
     return b"".join(addresses)+bytes([AX25_UI,AX25_NO_LAYER3])+info
 
@@ -87,7 +87,7 @@ class KISSAX25Gateway:
     def receive(self):
         if not self.sock:self.connect()
         data=self.sock.recv(4096)
-        if not data:return []
+        if not data:\n            self.close()\n            return []
         self.rx_buffer.extend(data);out=[]
         while FEND in self.rx_buffer:
             start=self.rx_buffer.index(FEND)
