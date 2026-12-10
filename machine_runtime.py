@@ -107,13 +107,17 @@ class Runtime:
     def status(self):
         with self.lock, self._connect_db() as db:
             count = db.execute("SELECT COUNT(*) FROM event_log").fetchone()[0]
+            identity = db.execute("SELECT status FROM machines WHERE node_id=?",
+                                  (self.peer.profile.node_id,)).fetchone()
+            peer_active = bool(identity and identity[0] == "active")
             return {
                 "runtime": "rp13e-machine-runtime/0.1-experimental",
                 "lweb_namespace": "lweb://mesh",
                 "node": self.profile.manifest(),
                 "peer": {"node_id": self.peer.profile.node_id,
                          "name": self.peer.profile.name,
-                         "trusted": True,
+                         "trusted": peer_active,
+                         "identity_status": identity[0] if identity else "not_enrolled",
                          "last_rx_counter": self.peer.replay_state.last_rx_ctr},
                 "uptime_s": round(time.time() - self.started_at, 3),
                 "frames_received": self.frames_received,
