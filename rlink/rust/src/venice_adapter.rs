@@ -35,10 +35,11 @@ impl MeshtasticBleAdapter {
 fn map_meshtastic_error(e:SendError)->AdapterSendError{match e{SendError::NotReady=>AdapterSendError::NotReady,SendError::TooLong=>AdapterSendError::TooLarge}}
 fn normalize_meshtastic(p:RxPacket,channel:&str,now:u64)->NormalizedRx{NormalizedRx{transport:"meshtastic",source_id:format!("{:08x}",p.from),destination_id:Some(format!("{:08x}",p.to)),channel_id:channel.to_string(),payload:p.payload,rssi_dbm:None,snr_cdb:None,received_at_ms:now}}
 
+pub struct MeshCoreAdapterConfig{pub interface_id:u32,pub app_name:String,pub channel_index:u8,pub channel_name:String,pub channel_secret:Option<[u8;16]>,pub data_type:u16,pub channel_label:String,pub preset:String}
 pub struct MeshCoreBleAdapter { link:McLink,channel_label:String,channel_id:String,interface_id:u32,preset:String }
 impl MeshCoreBleAdapter {
- pub fn new(interface_id:u32,app_name:String,channel_index:u8,channel_name:String,channel_secret:Option<[u8;16]>,data_type:u16,channel_label:String,preset:String)->Result<Self,crate::venice::meshcore::McConfigError>{
-  let channel_id=format!("{}:{}",channel_label,channel_index);Ok(Self{link:McLink::new(McConfig{app_name,channel_idx:channel_index,channel_name,channel_secret,data_type})?,channel_label,channel_id,interface_id,preset})
+ pub fn new(c:MeshCoreAdapterConfig)->Result<Self,crate::venice::meshcore::McConfigError>{
+  let channel_id=format!("{}:{}",c.channel_label,c.channel_index);Ok(Self{link:McLink::new(McConfig{app_name:c.app_name,channel_idx:c.channel_index,channel_name:c.channel_name,channel_secret:c.channel_secret,data_type:c.data_type})?,channel_label:c.channel_label,channel_id,interface_id:c.interface_id,preset:c.preset})
  }
  pub fn connected(&mut self){self.link.connected()}
  pub fn mtu_set(&mut self){self.link.mtu_set()}
@@ -95,7 +96,7 @@ impl MeshCoreBleAdapter {
   assert_eq!(a.capabilities().channel_access_authority,"meshtastic-firmware");
  }
  #[test]fn meshcore_common_boundary_rejects_fake_node_unicast(){
-  let mut a=MeshCoreBleAdapter::new(5,"rlink".into(),0,"community".into(),None,0xff42,"community".into(),"MESHCORE_CHANNEL".into()).unwrap();
+  let mut a=MeshCoreBleAdapter::new(MeshCoreAdapterConfig{interface_id:5,app_name:"rlink".into(),channel_index:0,channel_name:"community".into(),channel_secret:None,data_type:0xff42,channel_label:"community".into(),preset:"MESHCORE_CHANNEL".into()}).unwrap();
   assert_eq!(PacketBoundary::send(&mut a,"peer-1","community:0",b"hi"),Err(BoundaryError::Unsupported));
  }
  #[test]fn gateway_boundary_rejects_expired_or_unidentified_send(){
