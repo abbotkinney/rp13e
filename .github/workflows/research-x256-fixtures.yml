@@ -1,9 +1,9 @@
 name: RP-13E experimental fixture checks
 on:
   push:
-    branches: ["research/x64-x256-density", "experiment/netdata-mcp-transport-lab", "experiment/machine-semantic-registry-v0.1"]
+    branches: ["research/x64-x256-density", "experiment/netdata-mcp-transport-lab", "experiment/machine-semantic-registry-v0.1", "experiment/two-machine-conformance-v0.1"]
   pull_request:
-    branches: ["research/x64-x256-density", "experiment/netdata-mcp-transport-lab"]
+    branches: ["research/x64-x256-density", "experiment/netdata-mcp-transport-lab", "experiment/machine-semantic-registry-v0.1"]
   workflow_dispatch:
 permissions:
   contents: read
