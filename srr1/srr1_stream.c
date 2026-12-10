@@ -12,3 +12,20 @@ int srr1_transport_receive_bundle(const srr1_transport_t*t,const srr1_stream_sin
  if(s->finish(s->ctx)){s->abort(s->ctx);return -4;}
  return 1;
 }
+
+static int flash_begin(void *ctx,uint32_t seq,uint32_t total,const uint8_t digest[32],const uint8_t sig[64]) {
+ srr1_flash_stream_sink_t *s=(srr1_flash_stream_sink_t *)ctx;
+ return srr1_stream_install_begin(&s->install,s->storage,seq,total,digest,sig,s->hash,s->verify,s->crypto_ctx);
+}
+static int flash_write(void *ctx,uint32_t off,const uint8_t *data,size_t n) {
+ srr1_flash_stream_sink_t *s=(srr1_flash_stream_sink_t *)ctx;
+ return srr1_stream_install_write(&s->install,off,data,n);
+}
+static int flash_finish(void *ctx) { return srr1_stream_install_finish(&((srr1_flash_stream_sink_t *)ctx)->install)==1?0:-1; }
+static void flash_abort(void *ctx) { srr1_stream_install_abort(&((srr1_flash_stream_sink_t *)ctx)->install); }
+int srr1_flash_stream_sink_init(srr1_flash_stream_sink_t *state,const srr1_storage_t *storage,
+ const srr1_hash_provider_t *hash,srr1_verify_fn verify,void *crypto,srr1_stream_sink_t *sink) {
+ if(!state||!storage||!hash||!verify||!sink)return -1;
+ state->storage=storage;state->hash=hash;state->verify=verify;state->crypto_ctx=crypto;
+ sink->begin=flash_begin;sink->write=flash_write;sink->finish=flash_finish;sink->abort=flash_abort;sink->ctx=state;return 0;
+}
