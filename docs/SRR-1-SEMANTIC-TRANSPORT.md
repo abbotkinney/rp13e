@@ -8,7 +8,7 @@ Kinds: 1 sensor; 2 action; 3 transition (a=state ID, b=event ID, c=next-state ID
 
 ## Transport adapter contract
 
-The generic transport interface exposes send and receive frame callbacks. A chunk frame carries a u32 byte offset, u16 payload length and exact payload bytes. The adapter rejects truncation and inconsistent lengths. A concrete radio, TCP, serial or other link must implement frame-boundary preservation, timeouts, authenticated peer identity and session binding. No physical radio driver is enabled by this contract.
+The generic transport interface exposes send and receive frame callbacks. Frame type 0x01 carries the fixed SRH1 hello; frame type 0x02 carries a u32 byte offset, u16 payload length and exact payload bytes. The node sender can emit its hello and stream a revalidated active manifest through this interface. The adapter rejects truncation and inconsistent lengths. The receiver enforces contiguous offsets and exact total length. The journal-backed flash sink writes into the inactive slot in aligned chunks, hashes and CRCs incrementally, verifies the signed sequence/digest after the final chunk, performs read-back validation and commits the marker last. It uses bounded RAM (one chunk plus a four-byte tail), not a full-manifest buffer. A concrete radio, TCP, serial or other link must implement frame-boundary preservation, timeouts, authenticated peer identity and session binding. No physical radio driver is enabled by this contract.
 
 ## Security boundary
 
