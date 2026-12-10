@@ -41,7 +41,7 @@ class EnrollmentTests(unittest.TestCase):
   with self.m.connect() as db:
    db.execute("UPDATE invitations SET expires_at=0 WHERE invite_id=?",(inv["invite_id"],))
   pub=base64.b64encode(bytes(range(2,34))).decode()
-  s,b=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"expired-node","ed25519_public_key":pub,"node_id":2002})
+  s,b=self.req("/api/enroll",{"invite_token":inv["invite_token"],"machine_name":"expired-node","ed25519_public_key":pub,"node_id":10000+seed})
   self.assertEqual(s,401)
  def test_invitation_secret_is_not_stored(self):
   _,inv=self.req("/api/invitations",{},"Bearer "+"a"*48)
