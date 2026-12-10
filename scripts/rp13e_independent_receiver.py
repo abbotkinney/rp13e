@@ -48,7 +48,7 @@ def main():
     args=parser.parse_args()
     bundle=json.loads(Path(args.bundle).read_text())
     report=decode_bundle(bundle)
-    Path(args.output).write_text(json.dumps(report,indent=2,sort_keys=True)+"\\n")
+    Path(args.output).write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")
     print(json.dumps(report,indent=2,sort_keys=True))
     if not report["round_trip_exact"]:
         raise SystemExit(1)
