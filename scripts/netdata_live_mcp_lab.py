@@ -211,8 +211,10 @@ def fetch_live(endpoint,token=None):
             continue
         try:
             result=client.call_tool(safe_name,safe_args)
-            tool_invocations.append({"name":safe_name,"status":"invoked","arguments":safe_args,
-                "result_present":result is not None})
+            tool_error=isinstance(result,dict) and result.get("isError") is True
+            tool_invocations.append({"name":safe_name,"status":"failed" if tool_error else "invoked",
+                "arguments":safe_args,"result_present":result is not None,
+                **({"detail":"MCP tool returned isError=true."} if tool_error else {})})
         except Exception as exc:
             tool_invocations.append({"name":safe_name,"status":"failed","arguments":safe_args,
                 "detail":str(exc)[:500]})
