@@ -1,0 +1,1 @@
+Run python benchmarks/bench_srr1.py from repository root. Results report host/runtime, median/min nanoseconds per operation and cache counters. Target runs must additionally record board, CPU clock, compiler flags, flash mode, heap watermark and p50/p95/p99. Host results are not ESP32 performance claims.
