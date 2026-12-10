@@ -1,4 +1,4 @@
-import type { RealtimeChannel, SupabaseClient } from "npm:@supabase/supabase-js@2.89.0";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { validateRelayedFrame, type RelayedFrame } from "./lweb-frame.ts";
 
 export type LWebRealtimeOptions = {
