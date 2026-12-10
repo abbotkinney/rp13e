@@ -1,4 +1,4 @@
-import hashlib, json, os, tempfile, threading, unittest, urllib.request, urllib.error
+import hashlib, json, os, tempfile, threading, unittest, urllib.request, urllib.error, time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import collector
