@@ -1,2 +1,2 @@
 dependencies:
-  esphome/libsodium: "==1.10021.12"
+  esphome/libsodium: "1.10021.12"
