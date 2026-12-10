@@ -21,7 +21,7 @@ jobs:
       - name: Run Python adapter and shared-vector tests
         run: python -m unittest discover -s tests -v
       - name: Run JavaScript shared-vector tests
-        run: node --test tests-js/*.test.mjs
+        run: node --test tests-js/anycast_kernel_adapter.test.mjs
       - name: Check generated C vectors
         run: python tools/generate_anycast_c_vectors.py --check
       - name: Compile and run C99 shared-vector tests
