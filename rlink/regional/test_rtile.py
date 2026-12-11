@@ -18,4 +18,12 @@ class Tests(unittest.TestCase):
   events=[{"gateway_id":"g","node_id":"n","rtile":tile} for _ in range(5)]
   s=capacity_summary(nodes,events,local_core_region_id="r",local_core_tile_ids=["0001"])
   self.assertEqual(s["observed_nodes"],1);self.assertIsNone(s["local_core"]["area_sq_km"])
+    def test_rtile_rejects_boolean_and_fractional_coordinates(self):
+        with self.assertRaises(ValueError): encode_parent_tile(True, 2)
+        with self.assertRaises(ValueError): encode_parent_tile(1.5, 2)
+        with self.assertRaises(ValueError): normalize_node_location({"region_id":"venice","profile_version":True,"x":1,"y":2})
+        with self.assertRaises(ValueError): normalize_node_location({"region_id":"venice","profile_version":1,"x":1.5,"y":2})
+        with self.assertRaises(ValueError): normalize_node_location({"region_id":"venice","profile_version":1,"x":1,"y":2,"child_index":2.5})
+        with self.assertRaises(ValueError): normalize_node_location({"region_id":"venice west","profile_version":1,"x":1,"y":2})
+
 if __name__=="__main__":unittest.main()
