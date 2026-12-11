@@ -60,6 +60,8 @@ pub fn encode_chirp(record: &ChirpRecord) -> Result<Vec<u8>, WireError> {
     if record.descriptor_refs.len() > MAX_DESCRIPTOR_REFS { return Err(WireError::TooManyReferences); }
     if record.nonce.iter().all(|b| *b == 0) || record.context_id.0.iter().all(|b| *b == 0)
         || record.sender_node.0.iter().all(|b| *b == 0)
+        || record.target_node.map(|id| id.0.iter().all(|b| *b == 0)).unwrap_or(false)
+        || record.descriptor_refs.iter().any(|id| id.0.iter().all(|b| *b == 0))
         || record.expires_at_ms <= record.issued_at_ms { return Err(WireError::InvalidRecord); }
     let mut sorted = record.descriptor_refs.clone();
     sorted.sort_unstable();
@@ -132,6 +134,8 @@ pub fn decode_chirp(bytes: &[u8]) -> Result<ChirpRecord, WireError> {
     let record = ChirpRecord { schema_version, kind, context_id, sender_node, target_node, nonce,
         dictionary_epoch, issued_at_ms, expires_at_ms, descriptor_refs };
     if record.context_id.0.iter().all(|b| *b == 0) || record.sender_node.0.iter().all(|b| *b == 0)
+        || record.target_node.map(|id| id.0.iter().all(|b| *b == 0)).unwrap_or(false)
+        || record.descriptor_refs.iter().any(|id| id.0.iter().all(|b| *b == 0))
         || record.nonce.iter().all(|b| *b == 0) || record.expires_at_ms <= record.issued_at_ms {
         return Err(WireError::InvalidRecord);
     }
@@ -183,5 +187,22 @@ mod tests {
         assert_eq!(decode_chirp(&encoded), Err(WireError::UnsupportedVersion));
         let mut invalid = record(); invalid.nonce = [0;16];
         assert_eq!(encode_chirp(&invalid), Err(WireError::InvalidRecord));
+    }
+
+    #[test]
+    fn rejects_zero_target_and_descriptor_reference_ids() {
+        let mut invalid = record(); invalid.target_node = Some(Id([0;16]));
+        assert_eq!(encode_chirp(&invalid), Err(WireError::InvalidRecord));
+
+        let mut invalid = record(); invalid.descriptor_refs[0] = Id([0;16]);
+        assert_eq!(encode_chirp(&invalid), Err(WireError::InvalidRecord));
+
+        let mut encoded = encode_chirp(&record()).unwrap();
+        encoded[56..72].fill(0); // target-node ID follows the 56-byte fixed prefix.
+        assert_eq!(decode_chirp(&encoded), Err(WireError::InvalidRecord));
+
+        let mut encoded = encode_chirp(&record()).unwrap();
+        encoded[112..128].fill(0); // first descriptor reference.
+        assert_eq!(decode_chirp(&encoded), Err(WireError::InvalidRecord));
     }
 }
