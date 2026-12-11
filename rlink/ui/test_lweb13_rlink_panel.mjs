@@ -18,7 +18,7 @@ test("only explicitly enrolled and authorized records count as such", () => {
       { node_id: "b", discovery_state: "enrolled", enrolled: true, qualified: true, authorized: true },
       { node_id: "c", enrolled: true, authorized: false },
     ],
-    gateways: [{ online: true }, { online: false }, {}],
+    gateways: [{ online: true }, { online: false }, {}, { online: true, updated_epoch: 1796950000 }, { online: false, updated_epoch: 1796950000 }],
     recent_events: [{ event_id: "e1" }],
     regional_capacity: { observed_nodes: 2 },
   });
@@ -28,7 +28,7 @@ test("only explicitly enrolled and authorized records count as such", () => {
   assert.equal(summary.authorized, 1);
   assert.equal(summary.onlineGateways, 1);
   assert.equal(summary.offlineGateways, 1);
-  assert.equal(summary.unknownGateways, 1);
+  assert.equal(summary.unknownGateways, 3);
   assert.equal(summary.eventCount, 1);
   assert.equal(summary.capacity.observed_nodes, 2);
 });
