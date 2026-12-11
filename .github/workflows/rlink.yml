@@ -31,6 +31,8 @@ jobs:
         run: python3 rlink/tools/validate_tables.py
       - name: Compile gateway Python
         run: python3 -m py_compile rlink/gateway/collector.py rlink/regional/rtile.py rlink/hr/interview.py rlink/hr/scoring.py rlink/hr/test_scoring.py rlink/gateway/chirp_bridge_client.py rlink/gateway/gateway_agent.py rlink/gateway/reticulum_native_adapter.py rlink/gateway/test_collector.py rlink/gateway/test_gateway_agent.py rlink/gateway/test_reticulum_adapter.py rlink/hr/test_interview.py rlink/regional/test_rtile.py rlink/governance/test_security_gates.py
+      - name: Test LWeb13 read-only panel
+        run: node --test rlink/ui/test_lweb13_rlink_panel.mjs
       - name: Test gateway collector API
         run: python3 -m unittest discover -s rlink/gateway -p 'test_*.py'
       - name: Test HR read-only interview
@@ -41,8 +43,6 @@ jobs:
         run: python3 -m unittest discover -s rlink/regional -p 'test_*.py'
       - name: Test closed security gates
         run: python3 -m unittest discover -s rlink/governance -p 'test_*.py'
-      - name: Test LWeb13 read-only panel
-        run: node --test rlink/ui/test_lweb13_rlink_panel.mjs
       - name: Check C99 headers
         run: gcc -std=c99 -Wall -Wextra -Werror -Irlink/include -fsyntax-only rlink/tools/header_smoke.c
       - name: Build and smoke-test collector container
