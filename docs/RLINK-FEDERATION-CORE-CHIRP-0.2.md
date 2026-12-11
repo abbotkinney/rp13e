@@ -71,7 +71,7 @@ that was corrected and the final run passed.
 
 ## Explicitly not implemented
 
-- Canonical deterministic CBOR or other wire serialization / golden vectors.
+- Canonical rights, contribution-evidence, credential, and adapter-profile wire encodings / golden vectors.
 - Signature verification, encryption, session binding, key rotation, or
   cryptographic issuer trust.
 - Durable or distributed identity/reference registry.
