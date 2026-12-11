@@ -53,3 +53,19 @@ operator-bound telemetry ID. It does not prove the observed radio peer owns
 that identity key. The view explicitly sets `identity_verified=false` and
 `radio_privileges_enabled=false`; radio-authorized count remains zero while
 the security release gates are closed.
+
+
+## Outbound action release gate
+
+The collector's message submission endpoint and gateway outbox polling are
+hard-disabled while privileged radio operations are closed. The gate is not
+environment-overridable, and even stale queued messages are not exposed to
+gateways. Gateway-reported send flags are retained only as
+`reported_send_enabled`; the effective public `send_enabled` state is forced
+false for gateways, nodes and channels.
+
+This is a safety stop, not the completed authorization path. PR #16's separate
+adapter/outbox implementation still needs cryptographically verified
+Phonecian lease enforcement and per-action R-LINK admission before it can be
+considered for transmit. PR #19 does not modify that independently owned
+workstream.
