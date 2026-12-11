@@ -1,0 +1,103 @@
+# R-LINK Federation Runtime — CHIRP 0.2 implementation record
+
+**Status:** first executable domain-model milestone; draft branch, not merged.
+
+## Ownership boundary
+
+This work is intentionally isolated in `rlink/federation-core/`. It does not
+modify the LWeb13 panel, Oscar governance contract, HR prototype, RTile
+capacity model, gateway adapters, collector, or their integration PRs. Those
+remain owned by the parallel workstream. This crate consumes concepts and
+contracts from the R-LINK envelope/admission foundation and does not replace
+that foundation.
+
+## Implemented
+
+1. **CHIRP record and wire model:** schema version 2, message kind, context ID,
+   sender node, optional target, nonce, dictionary epoch, issue/expiry bounds
+   and descriptor references. A canonical fixed-order binary codec now uses
+   big-endian integers, explicit target flags, bounded reference counts and
+   strict exact-length decoding. It rejects unsupported versions, reserved
+   flags, duplicate references, zero nonces, invalid lifetimes and malformed
+   records. This codec is serialization, not authentication.
+2. **Identity descriptors:** node, device, interface, service, point, content
+   and issuer identities are separate kinds. Content requires a cryptographic
+   digest; retrieval locator is explicitly not identity.
+3. **Typed reverse references:** parent/previous/next/reply-to/callback/
+   return-via/predecessor/successor/content/manifest/cache/supersedes/revokes/
+   evidence-for/route-via/peer-of/introduced-by. Resolution is context- and
+   dictionary-epoch-bound; expiry, unknown IDs and tombstones fail closed.
+4. **Adapter profiles:** separate versioned profile type; existing v1
+   `max_payload_bytes` is not redefined.
+5. **Path/contact primitives:** a path's unfragmented application ceiling is
+   the minimum already-derived application payload across all segments.
+   Contact windows gate availability; path selection chooses the lowest-cost
+   currently available candidate that fits the payload.
+6. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
+   through independently verifiable result. Validation records evidence only;
+   it does not mint rewards or global reputation.
+
+## Wire format reference
+
+The fixed CHIRP v2 record layout and canonical golden vector are documented in
+[CHIRP-V2-CANONICAL-WIRE.md](CHIRP-V2-CANONICAL-WIRE.md).
+
+## Tests added
+
+- CHIRP schema, nonce, and lifetime rejection.
+- Canonical CHIRP wire round-trip, deterministic re-encoding, fixed field
+  ordering and golden bytes; unsupported version, reserved flags,
+  truncation/trailing bytes, duplicate reference and zero-nonce rejection.
+- Content descriptor digest required even when a locator exists.
+- Reverse-reference duplicate-ID, context mismatch, dictionary epoch mismatch,
+  and tombstone/revocation rejection.
+- Path ceiling across dissimilar adapter payload limits.
+- Contact-window rejection and alternate-path selection.
+- Evidence validation.
+
+GitHub Actions run [#9](https://github.com/abbotkinney/rp13e/actions/runs/48682382288)
+passed all 7 domain-model tests and Clippy, including the duplicate-reference-ID
+regression. The canonical CHIRP codec, DSC2/RREF golden vectors, and EVD1/APF1 codecs were added afterward. Federation core run [#19](https://github.com/abbotkinney/rp13e/actions/runs/48682642139)
+passed all 10 tests and Clippy. The stacked R-LINK foundation workflow
+[#512](https://github.com/abbotkinney/rp13e/actions/runs/48682303565) also
+passed Rust tests, Clippy, table validation, Python gateway tests, C99 header
+checks, and collector container smoke checks on the earlier PR head.
+
+The first isolated-crate CI attempt exposed that Cargo treated this crate as
+part of the repository root workspace; an explicit local `[workspace]`
+boundary fixed that. The next run found one Clippy test-only clone warning;
+that was corrected and the final run passed.
+
+## Explicitly not implemented
+
+- Canonical rights/entitlement and credential wire encodings / golden vectors.
+- Signature verification, encryption, session binding, key rotation, or
+  cryptographic issuer trust.
+- Durable or distributed identity/reference registry.
+- Reverse indexes, pagination cursors, cache validators and callback delivery.
+- Fragmentation, bundle custody, store-carry-forward queues or actual route
+  forwarding.
+- Dynamic measured routing costs, route hysteresis or scheduler.
+- Ledger persistence, dispute resolution, Sybil/collusion controls, reward
+  issuance, service credits, FSC/FCV credentials, or blockchain integration.
+- Any live enrollment, privileged radio operations, or hardware tests.
+
+## Coordination rules
+
+- LWeb13 remains read-only.
+- Discovery observations are not enrollment or authentication.
+- Oscar approval/refusal remains the authority/governance gate.
+- RTile capacity is observational and does not certify infrastructure.
+- Runtime action authorization remains separate from CHIRP's post-action
+  participation-standing stage.
+- No public enrollment or privileged radio operation is enabled.
+
+## Next gates
+
+1. Add cross-language golden-vector verification for CHIRP, DSC2 and RREF.
+2. Bind signed descriptors and references to authenticated session transcripts.
+3. Add durable registry/revocation persistence and privacy/retention policy.
+4. Define canonical rights/entitlement and credential formats only after the policy and issuer contracts are stable.
+5. Add queue/custody/contact-plan routing and conformance tests.
+6. Define evidence issuer, dispute, Sybil and collusion policy before any ledger
+   can issue service credits.
