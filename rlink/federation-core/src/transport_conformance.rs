@@ -22,6 +22,46 @@ impl From<PayloadWireError> for AdapterConformanceError {
     fn from(value: PayloadWireError) -> Self { Self::Wire(value) }
 }
 
+/// Minimal adapter contract implemented by concrete transports. The core
+/// validates FAP1 framing and declared capabilities; implementations own
+/// physical I/O, queueing, link retries, and transport-specific error types.
+pub trait Fap1FrameAdapter {
+    type Error;
+
+    fn profile(&self) -> &AdapterProfileV1;
+    fn send_frame(&mut self, frame: &[u8]) -> Result<(), Self::Error>;
+    fn receive_frame(&mut self) -> Result<Option<Vec<u8>>, Self::Error>;
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum AdapterIoError<E> {
+    Conformance(AdapterConformanceError),
+    Transport(E),
+}
+
+/// Validate and send one FAP1 fragment through a concrete adapter.
+pub fn send_fragment<A: Fap1FrameAdapter>(
+    adapter: &mut A,
+    fragment: &PayloadFragment,
+) -> Result<(), AdapterIoError<A::Error>> {
+    let frame = encode_for_adapter(adapter.profile(), fragment)
+        .map_err(AdapterIoError::Conformance)?;
+    adapter.send_frame(&frame).map_err(AdapterIoError::Transport)
+}
+
+/// Receive and validate one FAP1 fragment. None means no frame is currently
+/// available; it is not a delivery acknowledgement or a timeout signal.
+pub fn receive_fragment<A: Fap1FrameAdapter>(
+    adapter: &mut A,
+) -> Result<Option<PayloadFragment>, AdapterIoError<A::Error>> {
+    let Some(frame) = adapter.receive_frame().map_err(AdapterIoError::Transport)? else {
+        return Ok(None);
+    };
+    decode_from_adapter(adapter.profile(), &frame)
+        .map(Some)
+        .map_err(AdapterIoError::Conformance)
+}
+
 /// Encode a canonical FAP1 fragment only when the declared adapter profile
 /// can carry it. max_frame_bytes and max_application_payload_bytes are both
 /// enforced against the complete FAP1 frame, including its 50-byte header.
@@ -87,6 +127,48 @@ mod tests {
     fn single() -> PayloadFragment {
         PayloadFragment { session_id:[1;16], transfer_id:[2;16], total_len:5,
             fragment_index:0, fragment_count:1, payload:b"hello".to_vec() }
+    }
+
+    
+    #[derive(Default)]
+    struct MemoryAdapter {
+        profile: Option<AdapterProfileV1>,
+        frames: std::collections::VecDeque<Vec<u8>>,
+    }
+
+    impl Fap1FrameAdapter for MemoryAdapter {
+        type Error = &'static str;
+        fn profile(&self) -> &AdapterProfileV1 { self.profile.as_ref().unwrap() }
+        fn send_frame(&mut self, frame: &[u8]) -> Result<(), Self::Error> {
+            self.frames.push_back(frame.to_vec());
+            Ok(())
+        }
+        fn receive_frame(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.frames.pop_front())
+        }
+    }
+
+    #[test]
+    fn concrete_adapter_trait_uses_the_same_validated_fap1_boundary() {
+        let mut adapter = MemoryAdapter {
+            profile: Some(profile(256, 256, true, true, 65_536)),
+            frames: std::collections::VecDeque::new(),
+        };
+        let original = single();
+        send_fragment(&mut adapter, &original).unwrap();
+        assert_eq!(receive_fragment(&mut adapter).unwrap(), Some(original));
+        assert_eq!(receive_fragment(&mut adapter).unwrap(), None);
+    }
+
+    #[test]
+    fn adapter_trait_does_not_send_when_profile_rejects_frame() {
+        let mut adapter = MemoryAdapter {
+            profile: Some(profile(49, 49, true, true, 100)),
+            frames: std::collections::VecDeque::new(),
+        };
+        assert_eq!(send_fragment(&mut adapter, &single()),
+            Err(AdapterIoError::Conformance(AdapterConformanceError::FrameTooLarge)));
+        assert!(adapter.frames.is_empty());
     }
 
     #[test]
