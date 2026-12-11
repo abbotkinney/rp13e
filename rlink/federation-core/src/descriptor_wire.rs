@@ -240,6 +240,18 @@ mod tests {
     }
 
     #[test]
+    fn descriptor_codec_rejects_invalid_utf8_and_oversized_locator() {
+        let value = IdentityDescriptor { id:id(1), kind:IdentityKind::Node, subject_node:id(2), issuer:id(3),
+            version:1, content_digest:None, retrieval_locator:Some("x".into()),
+            issued_at_ms:1, expires_at_ms:100, revoked:false };
+        let mut bytes=encode_descriptor(&value).unwrap();
+        bytes[78]=0xff;
+        assert_eq!(decode_descriptor(&bytes),Err(DescriptorWireError::InvalidUtf8));
+        let oversized=IdentityDescriptor { retrieval_locator:Some("x".repeat(MAX_RETRIEVAL_LOCATOR_BYTES+1)), ..value };
+        assert_eq!(encode_descriptor(&oversized),Err(DescriptorWireError::LocatorTooLong));
+    }
+
+    #[test]
     fn reverse_reference_codec_has_stable_golden_vector_and_round_trips() {
         let value=ReverseReference { id:id(1), relation:Relation::IntroducedBy, source:id(2), target:id(3),
             context_id:id(4), dictionary_epoch:7, issuer:id(5), issued_at_ms:10, expires_at_ms:100, revoked:true };
