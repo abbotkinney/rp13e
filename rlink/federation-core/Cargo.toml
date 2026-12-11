@@ -9,3 +9,6 @@ description = "CHIRP 0.2 identity, typed reverse-reference, adapter profile and 
 path = "src/lib.rs"
 
 [dependencies]
+
+# Keep this focused crate independent of the repository's root workspace.
+[workspace]
