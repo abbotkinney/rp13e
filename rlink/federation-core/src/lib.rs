@@ -220,12 +220,12 @@ impl PathCandidate {
     }
 }
 
-pub fn select_path<'a>(paths: &'a [PathCandidate], now_ms: u64, payload_bytes: u32) -> Result<&'a PathCandidate, ValidationError> {
+pub fn select_path(paths: &[PathCandidate], now_ms: u64, payload_bytes: u32) -> Result<&PathCandidate, ValidationError> {
     paths.iter()
         .filter(|p| p.is_available_at(now_ms))
         .filter(|p| p.effective_payload_ceiling().map(|n| payload_bytes <= n).unwrap_or(false))
         .min_by_key(|p| (p.cost(), p.path_id))
-        .ok_or_else(|| if paths.iter().any(|p| p.effective_payload_ceiling().map(|n| payload_bytes <= n).unwrap_or(false)) {
+        .ok_or(if paths.iter().any(|p| p.effective_payload_ceiling().map(|n| payload_bytes <= n).unwrap_or(false)) {
             ValidationError::ContactUnavailable
         } else { ValidationError::PacketTooLarge })
 }
