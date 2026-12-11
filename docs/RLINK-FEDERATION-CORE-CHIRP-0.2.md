@@ -71,7 +71,8 @@ that was corrected and the final run passed.
 
 ## Explicitly not implemented
 
-- Canonical rights/entitlement and credential wire formats; these remain\n  undefined pending stable issuer and policy contracts.
+- Canonical rights/entitlement and credential wire formats; these remain
+  undefined pending stable issuer and policy contracts.
 - Signature verification, encryption, session binding, key rotation, or
   cryptographic issuer trust.
 - Durable or distributed identity/reference registry.
@@ -95,7 +96,9 @@ that was corrected and the final run passed.
 
 ## Next gates
 
-1. Complete: independent Python standard-library golden-vector parity checks\n   CHIRP, DSC2, RREF, APF1 and EVD1. Next, add decoder and malformed-input\n   parity in a second language.
+1. Complete: independent Python standard-library golden-vector parity checks
+   CHIRP, DSC2, RREF, APF1 and EVD1. Next, add decoder and malformed-input
+   parity in a second language.
 2. Bind signed descriptors and references to authenticated session transcripts.
 3. Add durable registry/revocation persistence and privacy/retention policy.
 4. Define canonical rights/entitlement and credential formats only after the policy and issuer contracts are stable.
