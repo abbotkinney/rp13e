@@ -12,6 +12,11 @@ class V03Tests(unittest.TestCase):
   cls.server=ThreadingHTTPServer(("127.0.0.1",0),collector.Handler);threading.Thread(target=cls.server.serve_forever,daemon=True).start();cls.base="http://127.0.0.1:%d"%cls.server.server_address[1]
  @classmethod
  def tearDownClass(cls):cls.server.shutdown();cls.server.server_close();cls.tmp.cleanup()
+ def setUp(self):
+  self._old_gate=v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED
+  v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED=True
+ def tearDown(self):
+  v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED=self._old_gate
  def req(self,path,method="GET",body=None,token="room"):
   data=json.dumps(body).encode() if body is not None else None;h={"Authorization":"Bearer "+token}
   if data is not None:h["Content-Type"]="application/json"
@@ -58,6 +63,11 @@ class V03Tests(unittest.TestCase):
   with self.assertRaises(urllib.error.HTTPError) as e:
    self.req("/api/v1/messages","POST",{"gateway_id":"ham-a","destination_id":"ham-dest","channel_id":"ham-kiss-ui","payload":"plain test","client_nonce":"ham-cross"})
   self.assertEqual(e.exception.code,404)
+ def test_outbound_submission_is_closed_by_default(self):
+  v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED=False
+  with self.assertRaises(urllib.error.HTTPError) as e:
+   self.req("/api/v1/messages","POST",{"gateway_id":"gw-a","destination_id":"node","channel_id":"primary","payload":"blocked","client_nonce":"closed-gate"})
+  self.assertEqual(e.exception.code,403)
  def test_traffic_intelligence_is_observation_only(self):
   _,data=self.req("/api/v1/traffic/intelligence")
   self.assertIn("policy_note",data);self.assertIn("route_candidates",data)
