@@ -37,14 +37,30 @@ jobs:
         run: gcc -std=c99 -Wall -Wextra -Werror -Irlink/include -fsyntax-only rlink/tools/header_smoke.c
       - name: Build and smoke-test collector container
         run: |
+          set -euo pipefail
           docker build -f rlink/gateway/Dockerfile -t rlink-gateway:ci .
           mkdir -p "$RUNNER_TEMP/rlink-data"
           docker run -d --name rlink-ci -p 127.0.0.1:18787:8787 -e RLINK_GATEWAY_TOKEN_SHA256='{}' -e RLINK_ROOM_TOKEN_SHA256='ci-placeholder-digest' -v "$RUNNER_TEMP/rlink-data:/data" rlink-gateway:ci
-          trap 'docker rm -f rlink-ci >/dev/null 2>&1 || true' EXIT
-          for attempt in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:18787/health >/dev/null; then break; fi
+          cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "Collector container logs:"
+              docker logs rlink-ci 2>&1 || true
+              echo "Collector container state:"
+              docker inspect rlink-ci --format '{{json .State}}' 2>&1 || true
+            fi
+            docker rm -f rlink-ci >/dev/null 2>&1 || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl --retry 1 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18787/health -o "$RUNNER_TEMP/rlink-health.json"; then ready=true; break; fi
             sleep 1
           done
-          curl -fsS http://127.0.0.1:18787/health
-          curl -fsS http://127.0.0.1:18787/ -o /dev/null
-          curl -fsS http://127.0.0.1:18787/api/v1/snapshot | grep -q 'traffic_1m'
+          test "$ready" = true
+          cat "$RUNNER_TEMP/rlink-health.json"
+          curl --retry 3 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18787/ -o "$RUNNER_TEMP/rlink-dashboard.html"
+          test -s "$RUNNER_TEMP/rlink-dashboard.html"
+          curl --retry 3 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18787/api/v1/snapshot -o "$RUNNER_TEMP/rlink-snapshot.json"
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert 'traffic_1m' in d, d" "$RUNNER_TEMP/rlink-snapshot.json"
