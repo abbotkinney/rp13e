@@ -7,6 +7,8 @@
 
 use std::collections::BTreeMap;
 
+pub mod wire;
+
 pub const CHIRP_SCHEMA_VERSION: u16 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
