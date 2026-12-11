@@ -54,7 +54,7 @@ def clean_event(e,gid):
 
 def supervisor_authorizations():
     base=os.environ.get("PHONECIAN_SUPERVISOR_URL","").rstrip("/")
-    token=os.environ.get("PHONECIAN_SUPERVISOR_ADMIN_TOKEN","")
+    token=os.environ.get("PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN","")
     if not base or not token:return {"status":"not_configured","nodes":[],"node_count":0,"identity_verified":False,"radio_privileges_enabled":False}
     if not (base.startswith("https://") or base.startswith("http://127.0.0.1") or base.startswith("http://localhost")):
         return {"status":"unavailable","nodes":[],"node_count":0,"identity_verified":False,"radio_privileges_enabled":False,"error":"HTTPS required"}
