@@ -195,6 +195,43 @@ mod tests {
     }
 
     #[test]
+    fn end_to_end_fap1_fragments_survive_lts1_link_segmentation() {
+        use crate::application_payload_wire::{PayloadFragment, PayloadReassembler, MAX_FRAGMENT_BYTES};
+        let payload = vec![0x6b; MAX_FRAGMENT_BYTES + 17];
+        let count = payload.len().div_ceil(MAX_FRAGMENT_BYTES);
+        let profile = AdapterProfileV1 {
+            adapter_id: crate::Id([9; 16]), transport_kind: 3,
+            max_frame_bytes: 256, max_application_payload_bytes: 200,
+            fragmentation: true, reassembly: true, max_reassembly_bytes: 65_536,
+            link_ack: false, link_retry: false, duplicate_filter: false, streaming: false,
+        };
+        let mut app_receiver = PayloadReassembler::new([1; 16], [2; 16],
+            payload.len() as u32, count as u16).unwrap();
+        let mut complete = None;
+        for index in (0..count).rev() {
+            let start = index * MAX_FRAGMENT_BYTES;
+            let end = (start + MAX_FRAGMENT_BYTES).min(payload.len());
+            let fragment = PayloadFragment {
+                session_id: [1; 16], transfer_id: [2; 16],
+                total_len: payload.len() as u32, fragment_index: index as u16,
+                fragment_count: count as u16, payload: payload[start..end].to_vec(),
+            };
+            let fap1 = fragment.encode().unwrap();
+            let link_id = [index as u8 + 1; 16];
+            let link_segments = segment_for_adapter(&profile, &fap1, link_id).unwrap();
+            assert!(link_segments.iter().all(|frame| frame.len() <= 200));
+            let mut link_receiver = TransportReassembler::default();
+            let mut restored = None;
+            for segment in link_segments.iter().rev() {
+                restored = link_receiver.insert(segment, 65_536).unwrap().or(restored);
+            }
+            let decoded = PayloadFragment::decode(&restored.unwrap()).unwrap();
+            complete = app_receiver.push(decoded).unwrap().or(complete);
+        }
+        assert_eq!(complete, Some(payload));
+    }
+
+    #[test]
     fn adapter_profile_limits_drive_lts1_segment_size() {
         let profile = AdapterProfileV1 {
             adapter_id: crate::Id([1; 16]), transport_kind: 2,
