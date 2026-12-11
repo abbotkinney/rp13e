@@ -6,7 +6,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 from pathlib import Path
 # Resolve the shared regional codec in source checkout and container layouts.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regional"))
-from rtile import normalize_node_location, capacity_summary
+from rtile import normalize_node_location, capacity_summary, public_record
 
 DB=os.environ.get("RLINK_DB_PATH","/data/rlink.sqlite3")
 BIND=os.environ.get("RLINK_BIND","127.0.0.1")
@@ -85,12 +85,16 @@ class Handler(BaseHTTPRequestHandler):
         if table=="gateways":rows=c.execute("SELECT data FROM gateways").fetchall()
         elif table=="nodes":rows=c.execute("SELECT data FROM nodes").fetchall()
         else:rows=c.execute("SELECT data FROM channels").fetchall()
-        return self.send_json(200,{"items":[json.loads(r["data"]) for r in rows]})
+        items=[json.loads(r["data"]) for r in rows]
+        if table=="nodes":items=[public_record(x) for x in items]
+        return self.send_json(200,{"items":items})
     def snapshot(self):
         now=time.time();c=db()
         gateways=[json.loads(r["data"]) for r in c.execute("SELECT data FROM gateways")]
-        nodes=[json.loads(r["data"]) for r in c.execute("SELECT data FROM nodes")]
-        events=[json.loads(r["data"]) for r in c.execute("SELECT data FROM events ORDER BY observed DESC LIMIT 100")]
+        nodes_raw=[json.loads(r["data"]) for r in c.execute("SELECT data FROM nodes")]
+        events_raw=[json.loads(r["data"]) for r in c.execute("SELECT data FROM events ORDER BY observed DESC LIMIT 100")]
+        nodes=[public_record(x) for x in nodes_raw]
+        events=[public_record(x) for x in events_raw]
         def totals(window):
             row=c.execute("SELECT COUNT(*) n,COALESCE(SUM(json_extract(data,'$.payload_bytes')),0) b FROM events WHERE observed>=?",(now-window,)).fetchone()
             return {"messages":row["n"],"bytes":row["b"]}
@@ -108,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations WHERE observed>? ORDER BY observed DESC LIMIT 100",(now-3600,))]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
-        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes,events),"spectrum_observations":spectrum})
+        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes_raw,events_raw),"spectrum_observations":spectrum})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
         last=int(parse_qs(urlparse(self.path).query).get("after",["0"])[0])
@@ -117,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
             while time.time()<deadline:
                 c=db();rows=c.execute("SELECT id,data FROM events WHERE id>? ORDER BY id LIMIT 100",(last,)).fetchall()
                 for r in rows:
-                    last=r["id"];payload=json.dumps({"type":"traffic","event":json.loads(r["data"])},separators=(",",":"))
+                    last=r["id"];payload=json.dumps({"type":"traffic","event":public_record(json.loads(r["data"]))},separators=(",",":"))
                     self.wfile.write(("id: %d\ndata: %s\n\n"%(last,payload)).encode());self.wfile.flush()
                 if not rows:self.wfile.write(b": keepalive\n\n");self.wfile.flush()
                 time.sleep(1)
