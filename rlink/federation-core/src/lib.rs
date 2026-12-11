@@ -66,9 +66,16 @@ impl ChirpRecord {
         }
         if now_ms >= self.expires_at_ms { return Err(ValidationError::Expired); }
         if self.issued_at_ms > now_ms { return Err(ValidationError::FutureIssued); }
-        if self.context_id.0.iter().all(|b| *b == 0) || self.sender_node.0.iter().all(|b| *b == 0) {
+        if self.context_id.0.iter().all(|b| *b == 0) || self.sender_node.0.iter().all(|b| *b == 0)
+            || self.target_node.map(|id| id.0.iter().all(|b| *b == 0)).unwrap_or(false)
+            || self.descriptor_refs.iter().any(|id| id.0.iter().all(|b| *b == 0)) {
             return Err(ValidationError::EmptyIdentifier);
         }
+        if self.descriptor_refs.len() > 16 { return Err(ValidationError::PacketTooLarge); }
+        let mut refs = self.descriptor_refs.clone();
+        refs.sort_unstable();
+        refs.dedup();
+        if refs.len() != self.descriptor_refs.len() { return Err(ValidationError::DuplicateReference); }
         Ok(())
     }
 }
@@ -99,6 +106,9 @@ impl IdentityDescriptor {
         if self.issued_at_ms > now_ms { return Err(ValidationError::FutureIssued); }
         if self.kind == IdentityKind::Content && self.content_digest.is_none() {
             return Err(ValidationError::MissingContentDigest);
+        }
+        if self.retrieval_locator.as_ref().map(|s| s.is_empty() || s.len() > 1024).unwrap_or(false) {
+            return Err(ValidationError::InvalidDescriptorLifetime);
         }
         if self.expires_at_ms <= self.issued_at_ms || now_ms >= self.expires_at_ms {
             return Err(ValidationError::InvalidDescriptorLifetime);
@@ -140,6 +150,7 @@ impl ReferenceRegistry {
             return Err(ValidationError::EmptyIdentifier);
         }
         if reference.expires_at_ms <= reference.issued_at_ms { return Err(ValidationError::InvalidLifetime); }
+        if reference.revoked { return Err(ValidationError::RevokedReference); }
         if self.tombstones.contains_key(&reference.id) { return Err(ValidationError::RevokedReference); }
         if self.entries.contains_key(&reference.id) { return Err(ValidationError::DuplicateReference); }
         self.entries.insert(reference.id, reference);
@@ -309,6 +320,27 @@ mod tests {
         assert_eq!(base.validate(9), Err(ValidationError::FutureIssued));
         assert_eq!(IdentityDescriptor { revoked:true, ..base }.validate(20),
             Err(ValidationError::RevokedDescriptor));
+    }
+
+    #[test]
+    fn reverse_reference_registry_rejects_revoked_records_at_insert() {
+        let mut registry = ReferenceRegistry::new();
+        let r = ReverseReference { id:id(1), relation:Relation::Next, source:id(2), target:id(3),
+            context_id:id(4), dictionary_epoch:1, issuer:id(5), issued_at_ms:1, expires_at_ms:100,
+            revoked:true };
+        assert_eq!(registry.insert(r), Err(ValidationError::RevokedReference));
+    }
+
+    #[test]
+    fn chirp_domain_validation_rejects_zero_optional_ids_and_duplicate_refs() {
+        let base = ChirpRecord { schema_version:2, kind:ChirpKind::Advertise, context_id:id(1), sender_node:id(2),
+            target_node:Some(id(3)), nonce:[4;16], dictionary_epoch:1, issued_at_ms:1, expires_at_ms:100,
+            descriptor_refs:vec![id(5)] };
+        assert!(base.validate(2, 1000).is_ok());
+        assert_eq!(ChirpRecord { target_node:Some(Id([0;16])), ..base.clone() }.validate(2,1000),
+            Err(ValidationError::EmptyIdentifier));
+        assert_eq!(ChirpRecord { descriptor_refs:vec![id(5),id(5)], ..base }.validate(2,1000),
+            Err(ValidationError::DuplicateReference));
     }
 
     #[test]
