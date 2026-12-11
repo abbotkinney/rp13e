@@ -46,7 +46,7 @@ A receipt proves only the event it describes. EVD1 does not verify a receipt sig
 
 ## Tests
 
-Golden vectors for DSC2 and RREF are in `descriptor_wire.rs`; APF1 and EVD1 have round-trip, invalid-flag/enum, and exact-length regression tests in `evidence_adapter_wire.rs`. All encoders are deterministic and all decoders reject trailing bytes.
+Golden vectors for DSC2 and RREF are in `descriptor_wire.rs`; APF1 and EVD1 golden vectors are pinned in `evidence_adapter_wire.rs` alongside round-trip, invalid-flag/enum, and exact-length regression tests. All encoders are deterministic and all decoders reject trailing bytes.
 
 ## Security boundary
 
