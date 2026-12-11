@@ -1,5 +1,9 @@
 """Bounded read-only MCP capability interview; client must already be authorized."""
 import hashlib,json,time
+try:
+ from .prototype.semantic_registry import Triple, SemanticRegistry, CapabilityEvidence
+except ImportError:
+ from prototype.semantic_registry import Triple, SemanticRegistry, CapabilityEvidence
 ALLOWLIST=frozenset({"list_nodes","list_metrics","get_metrics_details","query_metrics"})
 ORDER=("list_nodes","list_metrics","get_metrics_details","query_metrics")
 MAX_ATTEMPTS=3
@@ -41,6 +45,20 @@ def _probe_args(tool,node_id=None):
   else:return None,"no safe schema-valid probe value for required field: "+key
  return args,None
 
+def _registry(machine_id,tools,evidence):
+ safe_id=hashlib.sha256(str(machine_id).encode()).hexdigest()[:16]
+ machine="urn:rp13e:machine:"+safe_id;service="urn:rp13e:service:mcp";graph="urn:rp13e:graph:hr-interview"
+ triples=[Triple(machine,"rp13e:exposes",service,graph),Triple(service,"rp13e:protocol","urn:rp13e:protocol:mcp",graph)]
+ by={x["tool"]:x for x in evidence};capability_evidence=[]
+ for item in tools:
+  name=item["name"];tool="urn:rp13e:mcp-tool:"+name;status=item["status"]
+  triples.append(Triple(service,"rp13e:advertises-tool",tool,graph))
+  triples.append(Triple(tool,"rp13e:capability-status","urn:rp13e:status:"+status,graph))
+  ev=by.get(name,{})
+  capability_evidence.append({"machine_id":safe_id,"capability_id":tool,"status":status,"evidence":[ev["digest"]] if ev.get("digest") else [],"detail":ev.get("detail","")})
+  CapabilityEvidence(safe_id,tool,status,tuple([ev["digest"]] if ev.get("digest") else []),ev.get("detail",""))
+ return SemanticRegistry(triples).as_dict(),capability_evidence
+
 def interview(client,*,machine_id,build_id,approved,attempts=3,clock=time.time):
  if not approved:return {"schema":"rlink-hr-interview/1","machine_id":machine_id,"build_id":build_id,"status":"blocked","reason":"operator approval required","tools":[],"evidence":[]}
  if not 1<=attempts<=MAX_ATTEMPTS:raise ValueError("attempts must be 1..3")
@@ -66,7 +84,8 @@ def interview(client,*,machine_id,build_id,approved,attempts=3,clock=time.time):
   by[name]["status"]=status;by[name]["invoked"]=status=="invoked"
   if name=="list_nodes" and status=="invoked":node_id=_find_node(result)
   evidence.append({"tool":name,"status":status,"attempts":used,"arguments":args,"digest":digest,"detail":detail,"observed_at":int(clock())})
- return {"schema":"rlink-hr-interview/1","machine_id":machine_id,"build_id":build_id,"status":"completed","authority_granted":False,"lease_issued":False,"tools":[{k:v for k,v in x.items() if k!="schema"} for x in sorted(tools,key=lambda x:x["name"])],"evidence":evidence,"summary":{s:sum(x["status"]==s for x in tools) for s in ("advertised","invoked","verified","blocked","failed")}}
+ registry,capability_evidence=_registry(machine_id,tools,evidence)
+ return {"schema":"rlink-hr-interview/1","machine_id":machine_id,"build_id":build_id,"status":"completed","authority_granted":False,"lease_issued":False,"machine_class":"mcp-endpoint","tools":[{k:v for k,v in x.items() if k!="schema"} for x in sorted(tools,key=lambda x:x["name"])],"evidence":evidence,"registry":registry,"capability_evidence":capability_evidence,"verified_capabilities":[],"summary":{s:sum(x["status"]==s for x in tools) for s in ("advertised","invoked","verified","blocked","failed")}}
 def verify_receiver(report,receiver):
  if receiver.get("receiver_process")!="separate-python-process" or receiver.get("round_trip_exact") is not True:return report
  out=dict(report);out["receiver_evidence"]={"status":"verified","observations":int(receiver.get("observations",0))};return out
