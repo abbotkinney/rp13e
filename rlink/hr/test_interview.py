@@ -14,7 +14,8 @@ class Tests(unittest.TestCase):
   self.assertEqual(interview(NoCall(),machine_id="m",build_id="b",approved=False)["status"],"blocked")
  def test_ported_policy_adapter_is_importable_and_dry_run(self):
   out=adapt_interview({"registry":{"triples":[]},"verified_capabilities":[]})
-  self.assertEqual(out["mode"],"dry-run")\n def test_only_read_allowlist_and_schema_args(self):
+  self.assertEqual(out["mode"],"dry-run")
+ def test_only_read_allowlist_and_schema_args(self):
   f=Fake();r=interview(f,machine_id="m",build_id="b",approved=True)
   self.assertEqual(r["summary"]["invoked"],2);self.assertFalse(r["authority_granted"]);self.assertFalse(r["lease_issued"])
   self.assertEqual(next(a for n,a in f.calls if n=="query_metrics"),{"metric":"system.cpu"})
