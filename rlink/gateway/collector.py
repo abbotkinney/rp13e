@@ -12,6 +12,9 @@ DB=os.environ.get("RLINK_DB_PATH","/data/rlink.sqlite3")
 BIND=os.environ.get("RLINK_BIND","127.0.0.1")
 PORT=int(os.environ.get("RLINK_PORT","8787"))
 MAX_BODY=256*1024
+# Hard release gate: deliberately not environment-overridable. No outbound radio
+# operations until signed lease enforcement and production security gates exist.
+PRIVILEGED_RADIO_OPERATIONS_ENABLED=False
 def token_map():
     try:return json.loads(os.environ.get("RLINK_GATEWAY_TOKEN_SHA256","{}"))
     except json.JSONDecodeError:return {}
@@ -113,6 +116,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts)==5 and parts[:3]==["api","v1","gateways"] and parts[4]=="outbox":
             gid=unquote(parts[3])
             if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
+            if not PRIVILEGED_RADIO_OPERATIONS_ENABLED:return self.send_json(403,{"error":"privileged radio operations disabled by release gate"})
             c=db();rows=c.execute("SELECT * FROM outbox WHERE gateway_id=? AND status='queued' AND expires>? ORDER BY created LIMIT 64",(gid,time.time())).fetchall()
             return self.send_json(200,{"messages":[dict(message_id=r["message_id"],destination_id=r["destination_id"],channel_id=r["channel_id"],payload=r["payload"],expires_at=r["expires"]) for r in rows]})
         return self.send_json(404,{"error":"not found"})
@@ -221,6 +225,7 @@ class Handler(BaseHTTPRequestHandler):
     def submit_message(self,d):
         expected=os.environ.get("RLINK_ROOM_TOKEN_SHA256","")
         if not auth(self,expected):return self.send_json(401,{"error":"room session authentication required"})
+        if not PRIVILEGED_RADIO_OPERATIONS_ENABLED:return self.send_json(403,{"error":"privileged radio operations disabled by release gate"})
         gid=str(d.get("gateway_id",""));dest=str(d.get("destination_id",""));channel=str(d.get("channel_id",""));payload=str(d.get("payload",""))
         if not all([gid,dest,channel,payload]) or len(payload.encode())>180:return self.send_json(400,{"error":"gateway, destination, channel and <=180-byte payload required"})
         c=db()
