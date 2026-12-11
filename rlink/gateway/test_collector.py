@@ -56,6 +56,9 @@ class CollectorApiTests(unittest.TestCase):
   for destination,nonce in (("@channel","mc-group"),("peer-1","mc-peer")):
    with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/messages","POST",{"gateway_id":"gw-mc","destination_id":destination,"channel_id":"meshcore-community","payload":"blocked test","client_nonce":nonce},"room-secret")
    self.assertEqual(err.exception.code,403)
+ def test_privileged_radio_gate_is_not_environment_overrideable(self):
+  with patch.dict(os.environ,{"RLINK_PRIVILEGED_RADIO_OPERATIONS_ENABLED":"true"}):
+   self.assertFalse(collector.PRIVILEGED_RADIO_OPERATIONS_ENABLED)
  def test_gateway_authentication_is_required(self):
   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/gateways/gw-a/events","POST",{"events": []})
   self.assertEqual(err.exception.code,401)
