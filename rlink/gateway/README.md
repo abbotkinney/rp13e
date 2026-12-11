@@ -64,7 +64,7 @@ The native adapter must:
 - return custody only when the native stack has accepted responsibility, and delivered only with an end-to-end delivery observation;
 - post later final receipts to the callback URL when the first response was only custody.
 
-The agent intentionally leaves transient native-adapter errors queued for retry. The native endpoint is a required deployment-specific host bridge; the worker does not emulate Bluetooth or transmit RF itself.
+The agent reads `RLINK_GATEWAY_META` (JSON) locally, adds the stable gateway_id, and periodically posts native node/channel inventory plus normalized events to the collector. Set `RLINK_REPORT_INTERVAL` (default 15 seconds). The adapter_id in metadata must already be registered if supplied. The agent intentionally leaves transient native-adapter errors queued for retry. The native endpoint is a required deployment-specific host bridge; the worker does not emulate Bluetooth or transmit RF itself.
 
 ## Reticulum/RNode runtime adapter
 
@@ -78,3 +78,115 @@ The optional Reticulum native adapter is now executable code, not just a trait. 
 6. Set the gateway agent's RLINK_NATIVE_ADAPTER_URL to http://127.0.0.1:8790 and its native adapter token to the same local token.
 
 The adapter requires an existing shared Reticulum instance and uses RNS path lookup, identity recall, encrypted SINGLE destinations, Links, Packets and PacketReceipt delivery callbacks. It also forwards inbound link packets plus available packet RSSI/SNR into the collector. It does not instantiate a second RNode driver or MAC. Its route key is a logical Reticulum destination path, not a claim about the physical next-hop radio. It maps one configured Reticulum application/aspect to the gateway's channel ID and rejects other channel IDs. Its encrypted packet payload cap is 383 bytes; larger messages must use a higher-level chunk/blob service.
+
+
+# Universal Adapter Interface v0.3
+
+The normative contract is in `rlink/gateway/adapter_contract.py` and
+`docs/RLINK-UNIVERSAL-ADAPTER-0.3.md`. Every adapter registers a manifest
+with the operator-authenticated `POST /api/v1/adapters/register` endpoint.
+Registration is per gateway, stable by adapter_id, revocable, and records a
+SHA-256 digest of the canonical manifest. If gateway inventory includes an
+adapter_id, ingest is rejected unless that adapter is active and bound to the
+same gateway and transport.
+
+A manifest must explicitly declare `mac_owned_by_gateway=true` and
+`native_reliability_owned_by_gateway=true`. The normalized event envelope
+includes event_id, node_id, channel_id, direction, observed_at, payload_bytes
+and delivery_state. Receipts distinguish custody from delivered.
+
+## Meshtastic host process
+
+Install the optional client with `python -m pip install meshtastic` on the gateway host. Set
+`RLINK_NATIVE_DRIVER=meshtastic`, `RLINK_TRANSPORT=meshtastic`, and either
+`RLINK_MESHTASTIC_PORT` or `RLINK_MESHTASTIC_HOST`. Set a 24+ character
+`RLINK_NATIVE_ADAPTER_TOKEN`. Run
+`python rlink/gateway/native_host_gateway.py`. The process uses the
+Meshtastic Python client's native SerialInterface/TCPInterface and sendText;
+the firmware remains MAC owner. RX payload previews default to redacted;
+set `RLINK_MESHTASTIC_PRIVACY_CLASS=community` only when the channel's
+participants have consented to display message text in the room.
+
+## MeshCore host process
+
+Install the official native client with `python -m pip install meshcore`.
+Set `RLINK_NATIVE_DRIVER=meshcore`, `RLINK_TRANSPORT=meshcore`, a
+`RLINK_MESHCORE_PORT` (serial), `RLINK_MESHCORE_HOST` plus
+`RLINK_MESHCORE_TCP_PORT`, or `RLINK_MESHCORE_BLE_ADDRESS` (optionally
+`RLINK_MESHCORE_BLE_PIN`). The host service uses the official `meshcore_py`
+client for contacts, channel inventory, channel messages, direct contact
+messages, incoming events and ACK observation. It advertises unicast only
+through contact public keys; channel broadcasts use the native channel index. The adapter enforces MeshCore's native 133-character text-message limit; keep the registered max_payload_bytes at the collector's configured byte ceiling (180 by default).
+Direct messages are marked private and never exposed in the room chat stream.
+Channel message previews are redacted unless
+`RLINK_MESHCORE_PRIVACY_CLASS=community` is deliberately set. The Companion
+bridge implementation remains an optional fallback when no native connection
+setting is supplied. The native stack owns BLE/serial framing, path behavior,
+flood policy and radio scheduling.
+
+## KISS/AX.25
+
+`kiss_ax25_gateway.py` implements KISS escaping and AX.25 UI/no-layer-3
+frames. RX accepts printable plaintext only. TX is disabled by default and
+requires an explicit station callsign, allowlisted destination, a local
+operator TX enable and local native adapter authorization. Ham traffic is
+never routed to/from another transport or another KISS gateway; encrypted
+payloads and automatic cross-transport forwarding are rejected. The KISS TNC
+owns channel access and AX.25 link behavior. Operator must independently
+configure callsign, identification, permitted frequencies/power and all
+applicable amateur-radio rules.
+
+## Registration
+
+The operator uses the room token to POST a JSON body containing the manifest
+to `/api/v1/adapters/register`. The returned manifest_sha256 is the stable
+registration fingerprint. `GET /api/v1/adapters` lists registrations;
+`POST /api/v1/adapters/{adapter_id}/revoke` revokes one. Registration does
+not enable TX or public access. Gateway-specific send_enabled, channel and
+node permissions still gate delivery.
+
+## Routing and intelligence
+
+The v0.3 collector chooses among gateways that advertise the destination node,
+matching channel, and send permission. It ranks recent delivery observations
+using smoothed success rate, latency, hop count and freshness; absent history
+gets a neutral prior and a small local-gateway preference. The chosen gateway
+receives the expiring outbox item. Cross-transport routing is off by default
+(`RLINK_ALLOW_CROSS_TRANSPORT=1` is an explicit operator override); KISS/AX.25
+is excluded from cross-gateway and cross-transport relay. Route decisions are
+auditable at `GET /api/v1/routes/decisions`; aggregate traffic intelligence is
+at `GET /api/v1/traffic/intelligence`. RSSI/SNR and traffic density are
+observations, not channel-clear or transmit authorization.
+
+
+## Adapter registration CLI
+
+Create a manifest JSON file on the gateway host using the fields in
+`docs/RLINK-UNIVERSAL-ADAPTER-0.3.md`. Then set `RLINK_ROOM_TOKEN` locally
+and run:
+
+```sh
+python rlink/gateway/register_adapter.py ./my-gateway-manifest.json
+```
+
+The token is read from the local environment and is never written to the
+manifest. The collector returns the canonical manifest digest. Revoke with
+`POST /api/v1/adapters/{adapter_id}/revoke` using the same operator credential.
+
+
+## KISS/AX.25 host service
+
+Connect the TNC's KISS TCP endpoint to the gateway host. Set
+`RLINK_HAM_CALLSIGN`, `RLINK_KISS_HOST`, `RLINK_KISS_PORT`,
+`RLINK_HAM_DEST_ALLOWLIST`, `RLINK_NATIVE_ADAPTER_TOKEN` and the gateway
+agent variables. Run `python rlink/gateway/kiss_ax25_host.py`. Receive-only
+is the default. To enable local TX, an operator must deliberately set
+`RLINK_HAM_TX_ENABLED=1` and provide a 24+ character
+`RLINK_HAM_OPERATOR_TX_TOKEN`; the adapter still restricts destinations to
+the callsign allowlist and accepts printable plaintext only. Set
+`RLINK_GATEWAY_META` with `transport:"ham-kiss"`,
+`send_enabled:true`, `operator_tx_gate:true`, `encrypted_payloads:false`,
+and `automatic_cross_transport_forwarding:false` only when that local
+operator authorization is in place. Do not route ham traffic to another
+gateway or transport. Verify all station identification and operating
+requirements independently before any transmission.

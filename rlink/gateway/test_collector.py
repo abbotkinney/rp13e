@@ -2,8 +2,14 @@ import hashlib, json, os, tempfile, threading, unittest, urllib.request, urllib.
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import collector
+import collector_v03
 
 class CollectorApiTests(unittest.TestCase):
+ def setUp(self):
+  self._old_release_gate=collector_v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED
+  collector_v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED=True
+ def tearDown(self):
+  collector_v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED=self._old_release_gate
  @classmethod
  def setUpClass(cls):
   cls.tmp=tempfile.TemporaryDirectory()
@@ -73,6 +79,11 @@ class CollectorApiTests(unittest.TestCase):
   with self.assertRaises(ValueError):
    collector.clean_observation({"transport":"meshtastic","channel_id":"c","source":"radio","observed_at":"2026-12-10T08:00:00Z","confidence_permille":2000,"airtime_us":10},"gw")
 
+ def test_outbound_submit_is_closed_by_default(self):
+  collector_v03.PRIVILEGED_RADIO_OPERATIONS_ENABLED=False
+  with self.assertRaises(urllib.error.HTTPError) as err:
+   self.request("/api/v1/messages","POST",{"gateway_id":"gw-a","destination_id":"1234abcd","channel_id":"primary","payload":"blocked","client_nonce":"closed-gate"},"room-secret")
+  self.assertEqual(err.exception.code,403)
  def test_gateway_authentication_is_required(self):
   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/gateways/gw-a/events","POST",{"events": []})
   self.assertEqual(err.exception.code,401)
