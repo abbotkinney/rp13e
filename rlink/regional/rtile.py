@@ -45,4 +45,5 @@ def public_record(record):
  out=dict(record)
  if isinstance(out.get("rtile"),dict):out["rtile"]=public_location(out["rtile"])
  out.pop("tile_x",None);out.pop("tile_y",None);out.pop("child_index",None)
+ out.pop("supervisor_worker_id",None);out.pop("supervisor_scopes",None);out.pop("supervisor_lease_expires_at",None)
  return out
