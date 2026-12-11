@@ -1,0 +1,39 @@
+# R-LINK Federation Core — CHIRP 0.2
+
+This is an isolated, no-dependency Rust crate for the first executable CHIRP /
+federation-runtime milestone. It is deliberately separate from the LWeb13,
+Oscar, HR, RTile, gateway, and collector integration folders.
+
+## Included
+
+- Versioned, bounded CHIRP records with context, sender, nonce, dictionary
+  epoch, expiry, and descriptor references.
+- Separate identity descriptor kinds for node, device, interface, service,
+  point, content, and issuer. Content identity requires a digest; a locator is
+  only a retrieval hint.
+- Typed reverse references and chirpback resolution scoped to context and
+  dictionary epoch, with expiry and tombstones.
+- Versioned adapter capability profiles that preserve the existing
+  `max_payload_bytes` ABI meaning by using a separate profile type.
+- Conservative end-to-end path payload ceiling and time-window contact checks.
+- Evidence records with explicit evidence levels, without reward issuance.
+
+## Run
+
+```sh
+cargo test --manifest-path rlink/federation-core/Cargo.toml
+cargo clippy --manifest-path rlink/federation-core/Cargo.toml --all-targets -- -D warnings
+```
+
+## Security and scope limits
+
+This is a typed domain model and validation library, **not yet a canonical wire
+codec**. It performs no signature verification, encryption, key management,
+distributed revocation, durable storage, or network I/O. Callers must bind
+records to an authenticated session and verify issuer signatures externally.
+No CHIRP advertisement grants rights, runtime action authorization, relay
+authority, or participation standing. The existing R-LINK gateway remains the
+owner of transport MAC/channel access.
+
+The contribution type records evidence only. No credits, tokens, reputation
+scores, FSC credentials, or reward claims can be issued by this crate.
