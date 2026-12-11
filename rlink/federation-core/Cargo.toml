@@ -1,0 +1,11 @@
+[package]
+name = "rlink-federation-core"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "CHIRP 0.2 identity, typed reverse-reference, adapter profile and contact-path primitives"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
