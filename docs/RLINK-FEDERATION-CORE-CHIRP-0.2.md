@@ -13,10 +13,13 @@ that foundation.
 
 ## Implemented
 
-1. **CHIRP record model:** schema version 2, message kind, context ID, sender
-   node, optional target, nonce, dictionary epoch, issue/expiry bounds and
-   descriptor references. Validation rejects unsupported versions, zero
-   nonces, invalid or excessive lifetime, expired/future records and empty IDs.
+1. **CHIRP record and wire model:** schema version 2, message kind, context ID,
+   sender node, optional target, nonce, dictionary epoch, issue/expiry bounds
+   and descriptor references. A canonical fixed-order binary codec now uses
+   big-endian integers, explicit target flags, bounded reference counts and
+   strict exact-length decoding. It rejects unsupported versions, reserved
+   flags, duplicate references, zero nonces, invalid lifetimes and malformed
+   records. This codec is serialization, not authentication.
 2. **Identity descriptors:** node, device, interface, service, point, content
    and issuer identities are separate kinds. Content requires a cryptographic
    digest; retrieval locator is explicitly not identity.
@@ -37,6 +40,9 @@ that foundation.
 ## Tests added
 
 - CHIRP schema, nonce, and lifetime rejection.
+- Canonical CHIRP wire round-trip, deterministic re-encoding, fixed field
+  ordering, unsupported version, reserved flags, truncation/trailing bytes,
+  duplicate reference and zero-nonce rejection.
 - Content descriptor digest required even when a locator exists.
 - Reverse-reference duplicate-ID, context mismatch, dictionary epoch mismatch,
   and tombstone/revocation rejection.
@@ -45,10 +51,12 @@ that foundation.
 - Evidence validation.
 
 GitHub Actions run [#9](https://github.com/abbotkinney/rp13e/actions/runs/48682382288)
-passed all 7 unit tests and Clippy, including the duplicate-reference-ID
-regression. The stacked R-LINK foundation workflow [#512](https://github.com/abbotkinney/rp13e/actions/runs/48682303565)
-also passed Rust tests, Clippy, table validation, Python gateway tests, C99
-header checks, and collector container smoke checks on this PR head.
+passed all 7 domain-model tests and Clippy, including the duplicate-reference-ID
+regression. The canonical wire codec and its additional tests were added after
+that run; their CI result is pending. The stacked R-LINK foundation workflow
+[#512](https://github.com/abbotkinney/rp13e/actions/runs/48682303565) also
+passed Rust tests, Clippy, table validation, Python gateway tests, C99 header
+checks, and collector container smoke checks on the earlier PR head.
 
 The first isolated-crate CI attempt exposed that Cargo treated this crate as
 part of the repository root workspace; an explicit local `[workspace]`
