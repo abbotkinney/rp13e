@@ -1,6 +1,6 @@
 import pathlib,sys,unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
-from rtile import encode_parent_tile,decode_parent_tile,normalize_node_location,capacity_summary
+from rtile import encode_parent_tile,decode_parent_tile,normalize_node_location,capacity_summary,public_record
 class Tests(unittest.TestCase):
  def test_roundtrip(self):
   for p in [(0,0),(48,48),(3,41)]:self.assertEqual(decode_parent_tile(encode_parent_tile(*p)),p)
@@ -9,7 +9,7 @@ class Tests(unittest.TestCase):
   with self.assertRaises(ValueError):encode_parent_tile(49,0)
  def test_child(self):
   self.assertEqual(normalize_node_location({"region_id":"socal","profile_version":1,"x":1,"y":2,"child_index":99})["precision"],"100m")
- def test_capacity_deduplicates_repeated_events(self):
+ def test_public_record_redacts_child(self):\n  x=public_record({"rtile":{"region_id":"r","tile_hex":"0001","child_index":42,"precision":"100m"}})\n  self.assertNotIn("child_index",x["rtile"]);self.assertEqual(x["rtile"]["precision"],"1km")\n def test_capacity_deduplicates_repeated_events(self):
   tile={"region_id":"r","tile_hex":"0001"}
   nodes=[{"gateway_id":"g","node_id":"n","rtile":tile}]
   events=[{"gateway_id":"g","node_id":"n","rtile":tile} for _ in range(5)]
