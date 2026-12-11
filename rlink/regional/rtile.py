@@ -36,3 +36,13 @@ def capacity_summary(nodes,events=(),*,local_core_region_id=None,local_core_tile
  tiles=set(local_core_tile_ids or [])
  local=sum(v for (r,t),v in counts.items() if local_core_region_id==r and t in tiles)
  return {"schema":"rlink-regional-capacity/1","observed_nodes":sum(counts.values()),"distinct_observed_tiles":len(counts),"local_core":{"region_id":local_core_region_id,"measured_tile_count":len(tiles),"observed_nodes":local,"hypothesis_min":target_min,"hypothesis_max":target_max,"target_is_met":local>=target_min if tiles else None,"area_sq_km":None,"density_per_sq_km":None,"note":"Area and density require an operator-measured local-core boundary."},"tiles":[{"region_id":r,"tile_hex":t,"observed_nodes":v} for (r,t),v in sorted(counts.items())],"trust_note":"Observed counts are not enrolled, qualified, authorized, available, or unique physical people."}
+
+def public_location(location):
+ """Return only parent-cell metadata; never expose 100m child precision."""
+ if not isinstance(location,dict):return None
+ return {"region_id":location.get("region_id"),"profile_version":location.get("profile_version",1),"tile_hex":location.get("tile_hex"),"precision":"1km"}
+def public_record(record):
+ out=dict(record)
+ if isinstance(out.get("rtile"),dict):out["rtile"]=public_location(out["rtile"])
+ out.pop("tile_x",None);out.pop("tile_y",None);out.pop("child_index",None)
+ return out
