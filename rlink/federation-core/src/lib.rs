@@ -313,7 +313,7 @@ mod tests {
             PathSegment { adapter:profile(3,19), contact:None, estimated_cost:1 },
         ]};
         assert_eq!(p.effective_payload_ceiling().unwrap(), 19);
-        assert_eq!(select_path(&[p.clone()], 10, 20), Err(ValidationError::PacketTooLarge));
+        assert_eq!(select_path(std::slice::from_ref(&p), 10, 20), Err(ValidationError::PacketTooLarge));
         assert_eq!(select_path(&[p], 10, 19).unwrap().path_id, id(1));
     }
 
