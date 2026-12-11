@@ -68,3 +68,11 @@ The optional Reticulum native adapter is now executable code, not just a trait. 
 6. Set the gateway agent's RLINK_NATIVE_ADAPTER_URL to http://127.0.0.1:8790 and its native adapter token to the same local token.
 
 The adapter requires an existing shared Reticulum instance and uses RNS path lookup, identity recall, encrypted SINGLE destinations, Links, Packets and PacketReceipt delivery callbacks. It also forwards inbound link packets plus available packet RSSI/SNR into the collector. It does not instantiate a second RNode driver or MAC. Its route key is a logical Reticulum destination path, not a claim about the physical next-hop radio. It maps one configured Reticulum application/aspect to the gateway's channel ID and rejects other channel IDs. Its encrypted packet payload cap is 383 bytes; larger messages must use a higher-level chunk/blob service.
+
+## Phonecian Supervisor read-only authorization view
+
+Optional configuration:
+- `PHONECIAN_SUPERVISOR_URL`: HTTPS origin of the Phonecian Supervisor Worker.
+- `PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN`: dedicated read-only token (at least 32 characters) configured as the Supervisor secret with the same name. Do not use the Supervisor admin token.
+
+The collector calls only `GET /v1/supervisor/rlink-authorizations`. It matches the returned operator-attested telemetry-node binding to an observed R-LINK node and displays `supervisor_lease_active`. Worker IDs, scopes and lease expiry are not returned in public node snapshots. A Supervisor lease is not proof of the radio node's cryptographic identity and does not authorize radio transmit, relay, enrollment or configuration. The API response explicitly reports `identity_verified=false` and `radio_privileges_enabled=false`. If the feed is not configured or unavailable, the dashboard shows that status and keeps all nodes as observations.
