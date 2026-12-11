@@ -13,7 +13,7 @@ pub const MAX_LTS1_SEGMENTS: u16 = 4096;
 pub enum SegmentationError {
     InvalidFrameLimit, EmptyFrame, FrameTooLarge, InvalidId, BadMagic,
     UnsupportedVersion, InvalidFlags, Truncated, LengthMismatch,
-    InvalidGeometry, MetadataMismatch, DuplicateSegment, ReassemblyLimit,
+    InvalidGeometry, MetadataMismatch, DuplicateSegment, ReassemblyLimit, AlreadyCompleted,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
