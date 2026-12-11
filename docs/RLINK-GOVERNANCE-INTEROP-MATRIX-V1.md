@@ -65,6 +65,17 @@ Until the foundation exports a stable versioned API for those facts, PR #23
 remains an isolated federation-core crate and PR #16 remains owner of
 gateway-specific transport behavior. Do not copy their code into PR #19.
 
+## Known outbound integration blocker
+
+PR #16 currently implements adapter registration, route selection and native
+gateway policy checks. It does not yet consume cryptographically verified
+Phonecian leases for each outbound action. The PR #19 collector now hard-denies
+both message submission and gateway outbox polling while the release gate is
+closed, including stale queued messages. This hard gate is not a substitute
+for the missing lease enforcement. PR #16 remains independently owned; its
+outbound path must be updated and tested by that workstream before transmit
+can be considered eligible for a later security review.
+
 ## Release invariants
 
 - Public enrollment remains disabled.
