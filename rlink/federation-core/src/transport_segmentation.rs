@@ -180,6 +180,15 @@ mod tests {
     }
 
     #[test]
+    fn lts1_single_segment_matches_independent_golden_vector() {
+        let frame = segment_fap1_frame(b"abc", 80, [7; 16]).unwrap().remove(0);
+        let expected = "4c54533101000000070707070707070707070707070707070000000300000001002c0003616263";
+        let actual: String = frame.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(actual, expected);
+        assert_eq!(TransportSegment::decode(&frame).unwrap().encode().unwrap(), frame);
+    }
+
+    #[test]
     fn exact_single_segment_round_trip_and_header_limit() {
         let frame = b"canonical FAP1 frame";
         let segments = segment_fap1_frame(frame, 128, [1; 16]).unwrap();
