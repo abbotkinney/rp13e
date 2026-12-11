@@ -25,7 +25,11 @@
     "supervisor_lease_enforcement": false,
     "outbound_action_authorization": false,
     "chirp_descriptor_signature_verification": false,
-    "gateway_adapter_lease_enforcement": false
+    "gateway_adapter_lease_enforcement": false,
+    "private_inventory_authentication": false,
+    "authenticated_sse": false,
+    "reverse_proxy_server_side_token_injection": false,
+    "public_aggregate_redaction": false
   },
   "required_for_public_enrollment": [
     "strict_parser",
@@ -51,7 +55,7 @@
     "chirp_descriptor_signature_verification",
     "gateway_adapter_lease_enforcement"
   ],
-  "note": "Tests do not automatically flip release gates. Oscar signatures and nonces, authenticated peer binding, Supervisor lease enforcement, and gateway outbound authorization are explicit release blockers. Require reviewed evidence and explicit operator-controlled release.",
+  "note": "Tests do not automatically flip release gates. Oscar signatures and nonces, authenticated peer binding, Supervisor lease enforcement, and gateway outbound authorization are explicit release blockers. Require reviewed evidence and explicit operator-controlled release. Public dashboard release also requires aggregate-only unauthenticated reads, authenticated detailed inventory/SSE, and server-side reverse-proxy token injection.",
   "required_for_privileged_radio_operations": [
     "strict_parser",
     "unique_identity",
@@ -75,5 +79,13 @@
     "outbound_action_authorization",
     "chirp_descriptor_signature_verification",
     "gateway_adapter_lease_enforcement"
+  ],
+  "required_for_public_dashboard": [
+    "private_inventory_authentication",
+    "authenticated_sse",
+    "reverse_proxy_server_side_token_injection",
+    "public_aggregate_redaction",
+    "https_wss_secure_storage",
+    "independent_security_review"
   ]
 }
