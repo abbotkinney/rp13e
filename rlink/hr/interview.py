@@ -51,7 +51,7 @@ def interview(client,*,machine_id,build_id,approved,attempts=3,clock=time.time):
  by={x["name"]:x for x in tools};evidence=[];node_id=None
  for name in ORDER:
   if name not in by:continue
-  args,error=_probe_args(by[name],node_id)
+  args,error=_probe_args({"inputSchema":by[name]["schema"]},node_id)
   if error:
    by[name]["status"]="blocked";evidence.append({"tool":name,"status":"blocked","attempts":0,"digest":None,"detail":error,"observed_at":int(clock())});continue
   status="failed";detail="attempts exhausted";digest=None;used=0;result=None
