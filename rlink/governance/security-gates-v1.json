@@ -18,7 +18,14 @@
     "signed_audit_evidence": false,
     "https_wss_secure_storage": false,
     "backup_recovery_rollback": false,
-    "independent_security_review": false
+    "independent_security_review": false,
+    "oscar_signature_verification": false,
+    "durable_oscar_nonce_replay": false,
+    "authenticated_peer_session_binding": false,
+    "supervisor_lease_enforcement": false,
+    "outbound_action_authorization": false,
+    "chirp_descriptor_signature_verification": false,
+    "gateway_adapter_lease_enforcement": false
   },
   "required_for_public_enrollment": [
     "strict_parser",
@@ -35,9 +42,16 @@
     "signed_audit_evidence",
     "https_wss_secure_storage",
     "backup_recovery_rollback",
-    "independent_security_review"
+    "independent_security_review",
+    "oscar_signature_verification",
+    "durable_oscar_nonce_replay",
+    "authenticated_peer_session_binding",
+    "supervisor_lease_enforcement",
+    "outbound_action_authorization",
+    "chirp_descriptor_signature_verification",
+    "gateway_adapter_lease_enforcement"
   ],
-  "note": "Tests do not automatically flip release gates. Require reviewed evidence and explicit operator-controlled release.",
+  "note": "Tests do not automatically flip release gates. Oscar signatures and nonces, authenticated peer binding, Supervisor lease enforcement, and gateway outbound authorization are explicit release blockers. Require reviewed evidence and explicit operator-controlled release.",
   "required_for_privileged_radio_operations": [
     "strict_parser",
     "unique_identity",
@@ -53,6 +67,13 @@
     "signed_audit_evidence",
     "https_wss_secure_storage",
     "backup_recovery_rollback",
-    "independent_security_review"
+    "independent_security_review",
+    "oscar_signature_verification",
+    "durable_oscar_nonce_replay",
+    "authenticated_peer_session_binding",
+    "supervisor_lease_enforcement",
+    "outbound_action_authorization",
+    "chirp_descriptor_signature_verification",
+    "gateway_adapter_lease_enforcement"
   ]
 }
