@@ -1,0 +1,83 @@
+# R-LINK Federation Runtime — CHIRP 0.2 implementation record
+
+**Status:** first executable domain-model milestone; draft branch, not merged.
+
+## Ownership boundary
+
+This work is intentionally isolated in `rlink/federation-core/`. It does not
+modify the LWeb13 panel, Oscar governance contract, HR prototype, RTile
+capacity model, gateway adapters, collector, or their integration PRs. Those
+remain owned by the parallel workstream. This crate consumes concepts and
+contracts from the R-LINK envelope/admission foundation and does not replace
+that foundation.
+
+## Implemented
+
+1. **CHIRP record model:** schema version 2, message kind, context ID, sender
+   node, optional target, nonce, dictionary epoch, issue/expiry bounds and
+   descriptor references. Validation rejects unsupported versions, zero
+   nonces, invalid or excessive lifetime, expired/future records and empty IDs.
+2. **Identity descriptors:** node, device, interface, service, point, content
+   and issuer identities are separate kinds. Content requires a cryptographic
+   digest; retrieval locator is explicitly not identity.
+3. **Typed reverse references:** parent/previous/next/reply-to/callback/
+   return-via/predecessor/successor/content/manifest/cache/supersedes/revokes/
+   evidence-for/route-via/peer-of/introduced-by. Resolution is context- and
+   dictionary-epoch-bound; expiry, unknown IDs and tombstones fail closed.
+4. **Adapter profiles:** separate versioned profile type; existing v1
+   `max_payload_bytes` is not redefined.
+5. **Path/contact primitives:** a path's unfragmented application ceiling is
+   the minimum already-derived application payload across all segments.
+   Contact windows gate availability; path selection chooses the lowest-cost
+   currently available candidate that fits the payload.
+6. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
+   through independently verifiable result. Validation records evidence only;
+   it does not mint rewards or global reputation.
+
+## Tests added
+
+- CHIRP schema, nonce, and lifetime rejection.
+- Content descriptor digest required even when a locator exists.
+- Reverse-reference context mismatch, dictionary epoch mismatch, and
+  tombstone/revocation rejection.
+- Path ceiling across dissimilar adapter payload limits.
+- Contact-window rejection and alternate-path selection.
+- Evidence validation.
+
+The test suite has been authored but has **not** yet been executed in this
+GitHub file-authoring operation. Do not claim tests pass until CI or a runtime
+run confirms them.
+
+## Explicitly not implemented
+
+- Canonical deterministic CBOR or other wire serialization / golden vectors.
+- Signature verification, encryption, session binding, key rotation, or
+  cryptographic issuer trust.
+- Durable or distributed identity/reference registry.
+- Reverse indexes, pagination cursors, cache validators and callback delivery.
+- Fragmentation, bundle custody, store-carry-forward queues or actual route
+  forwarding.
+- Dynamic measured routing costs, route hysteresis or scheduler.
+- Ledger persistence, dispute resolution, Sybil/collusion controls, reward
+  issuance, service credits, FSC/FCV credentials, or blockchain integration.
+- Any live enrollment, privileged radio operations, or hardware tests.
+
+## Coordination rules
+
+- LWeb13 remains read-only.
+- Discovery observations are not enrollment or authentication.
+- Oscar approval/refusal remains the authority/governance gate.
+- RTile capacity is observational and does not certify infrastructure.
+- Runtime action authorization remains separate from CHIRP's post-action
+  participation-standing stage.
+- No public enrollment or privileged radio operation is enabled.
+
+## Next gates
+
+1. Freeze canonical wire encoding and cross-language golden vectors.
+2. Bind signed descriptors and references to authenticated session transcripts.
+3. Add durable registry/revocation persistence and privacy/retention policy.
+4. Extend adapter profiles only after confirming each adapter's real semantics.
+5. Add queue/custody/contact-plan routing and conformance tests.
+6. Define evidence issuer, dispute, Sybil and collusion policy before any ledger
+   can issue service credits.
