@@ -4,6 +4,8 @@
 //! not alter FAP1 bytes or replace FAP1's application fragmentation semantics.
 //! A transport must reassemble LTS1 before calling FAP1 decode.
 
+use crate::AdapterProfileV1;
+
 pub const LTS1_HEADER_BYTES: usize = 36;
 pub const MAX_LTS1_FRAME_BYTES: usize = 65_535;
 pub const MAX_LTS1_REASSEMBLY_BYTES: usize = 1_048_576;
@@ -11,7 +13,7 @@ pub const MAX_LTS1_SEGMENTS: u16 = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SegmentationError {
-    InvalidFrameLimit, EmptyFrame, FrameTooLarge, InvalidId, BadMagic,
+    InvalidFrameLimit, InvalidAdapterProfile, EmptyFrame, FrameTooLarge, InvalidId, BadMagic,
     UnsupportedVersion, InvalidFlags, Truncated, LengthMismatch,
     InvalidGeometry, MetadataMismatch, DuplicateSegment, ReassemblyLimit, AlreadyCompleted,
 }
@@ -112,6 +114,19 @@ pub fn segment_fap1_frame(
     }).collect()
 }
 
+/// Segment a canonical FAP1 frame using the stricter of the adapter's
+/// declared frame and application-payload ceilings. LTS1 segments are ordinary
+/// transport payloads; the original FAP1 fragmentation flags are unchanged.
+pub fn segment_for_adapter(
+    profile: &AdapterProfileV1,
+    frame: &[u8],
+    transfer_id: [u8; 16],
+) -> Result<Vec<Vec<u8>>, SegmentationError> {
+    profile.validate().map_err(|_| SegmentationError::InvalidAdapterProfile)?;
+    let ceiling = profile.max_frame_bytes.min(profile.max_application_payload_bytes) as usize;
+    segment_fap1_frame(frame, ceiling, transfer_id)
+}
+
 /// Bounded, single-transfer reassembler. Put instances behind a separately
 /// bounded map when multiple lower-layer transfers must be active at once.
 #[derive(Debug, Default)]
@@ -177,6 +192,23 @@ mod tests {
         }
         assert_eq!(result, Some(frame));
         assert_eq!(receiver.insert(&segments[0], 2048), Err(SegmentationError::AlreadyCompleted));
+    }
+
+    #[test]
+    fn adapter_profile_limits_drive_lts1_segment_size() {
+        let profile = AdapterProfileV1 {
+            adapter_id: crate::Id([1; 16]), transport_kind: 2,
+            max_frame_bytes: 96, max_application_payload_bytes: 80,
+            fragmentation: false, reassembly: false, max_reassembly_bytes: 0,
+            link_ack: false, link_retry: false, duplicate_filter: false, streaming: false,
+        };
+        let frame = [0x55; 200];
+        let segments = segment_for_adapter(&profile, &frame, [8; 16]).unwrap();
+        assert!(segments.iter().all(|segment| segment.len() <= 80));
+        let mut receiver = TransportReassembler::default();
+        let mut output = None;
+        for segment in segments { output = receiver.insert(&segment, 256).unwrap().or(output); }
+        assert_eq!(output, Some(frame.to_vec()));
     }
 
     #[test]
