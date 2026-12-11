@@ -1,0 +1,40 @@
+# R-LINK integration milestone: LWeb13, HR, Oscar and RTile
+
+This milestone wires existing prototypes into a coherent fail-closed workflow.
+It does not change RP13 v1's 13-byte frame and does not open enrollment.
+
+## LWeb13
+The LWeb13 browser consumes R-LINK's `GET /api/v1/snapshot` and
+`GET /api/v1/events` (SSE) via a same-origin reverse proxy at `/rlink`.
+The panel is read-only. The old RP13 WebSocket remains the separate 13-byte
+binary transport. Cross-origin deployments require an explicit CORS policy.
+
+## Observation and trust states
+A gateway's authenticated event report authenticates the gateway only.
+Every peer reported through that gateway is stored as `observed`,
+`enrolled=false`, `qualified=false`, `authorized=false`. Only a separately
+approved enrollment/credential workflow can change these states. RTile is
+optional metadata and is never identity proof.
+
+## HR → Oscar → Phonecian → R-LINK
+HR's port imports the earlier semantic registry and RPRL/RPFS dry-run
+implementation and provides a bounded interviewer. It invokes only the four
+read-only allowlisted tools, with at most three attempts. Oscar's signed
+decision evidence has OK/DEFER/REFUSE only. Phonecian Supervisor alone issues
+leases. R-LINK enforces the separately signed lease. No score or Oscar OK
+grants authority.
+
+## RTile / regional capacity
+RTile parent coordinates encode 49×49 nominal 1-km cells for the 30×30-mile
+regional discovery envelope. A child index represents one of 100 nominal
+100-m subcells. The collector accepts gateway-reported tile metadata and
+returns an observation-only capacity summary. The 300–500 participant
+hypothesis remains tied to a measured local-core tile set; area and density
+remain null until the boundary is measured.
+
+## Security release
+`governance/security-gates-v1.json` is fail-closed. Public enrollment and
+privileged radio operations remain false. A passing software test cannot
+change a release gate. Production identity, approved AEAD/key agreement,
+nonce/replay safety, revocation, secure deployment, backup/recovery and
+independent security review remain required.
