@@ -38,15 +38,18 @@ that foundation.
 
 - CHIRP schema, nonce, and lifetime rejection.
 - Content descriptor digest required even when a locator exists.
-- Reverse-reference context mismatch, dictionary epoch mismatch, and
-  tombstone/revocation rejection.
+- Reverse-reference duplicate-ID, context mismatch, dictionary epoch mismatch,
+  and tombstone/revocation rejection.
 - Path ceiling across dissimilar adapter payload limits.
 - Contact-window rejection and alternate-path selection.
 - Evidence validation.
 
-The test suite has been authored but has **not** yet been executed in this
-GitHub file-authoring operation. Do not claim tests pass until CI or a runtime
-run confirms them.
+GitHub Actions run [#8](https://github.com/abbotkinney/rp13e/actions/runs/48682303468)
+passed all 6 tests and Clippy on the pre-duplicate-ID test revision. The
+follow-up duplicate-ID regression test was then added; its CI run is pending.
+The stacked R-LINK foundation workflow [#512](https://github.com/abbotkinney/rp13e/actions/runs/48682303565)
+also passed Rust tests, Clippy, table validation, Python gateway tests, C99
+header checks, and collector container smoke checks on this PR head.
 
 ## Explicitly not implemented
 
