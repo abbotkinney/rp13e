@@ -1,4 +1,5 @@
 import hashlib, json, os, tempfile, threading, unittest, urllib.request, urllib.error, time
+from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import collector
@@ -35,6 +36,12 @@ class CollectorApiTests(unittest.TestCase):
   receipt={"message_id":msg["message_id"],"status":"delivered","route_observation":{"destination_id":"1234abcd","next_hop_id":"gw-a","transport":"meshtastic","latency_ms":240,"hops":2,"rssi_dbm":-93,"snr_db":4.5}}
   self.request("/api/v1/gateways/gw-a/receipts","POST",receipt,"gateway-secret")
   _,snap=self.request("/api/v1/snapshot");self.assertEqual(snap["routes"][0]["successes"],1)
+ def test_supervisor_read_view_requires_https_and_dedicated_token(self):
+  with patch.dict(os.environ,{"PHONECIAN_SUPERVISOR_URL":"http://example.com","PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN":"x"*40}):
+   self.assertEqual(collector.supervisor_authorizations()["status"],"unavailable")
+  with patch.dict(os.environ,{},clear=False):
+   os.environ.pop("PHONECIAN_SUPERVISOR_URL",None);os.environ.pop("PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN",None)
+   self.assertEqual(collector.supervisor_authorizations()["status"],"not_configured")
  def test_supervisor_lease_is_display_only_not_radio_authority(self):
   nodes=[{"node_id":"node-1","authorized":False}]
   view={"status":"connected","nodes":[{"telemetry_node_id":"node-1","worker_id":"worker-a","active_leases":[{"scope":"telemetry:read","expires_at":"2030-01-01T00:00:00Z"}]}]}
