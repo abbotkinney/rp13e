@@ -26,8 +26,9 @@ export function summarizeSnapshot(snapshot = {}) {
   const observed = nodes.filter((node) => node.discovery_state === "observed" || node.enrolled !== true).length;
   const enrolled = nodes.filter((node) => node.enrolled === true && node.discovery_state !== "observed").length;
   const authorized = nodes.filter((node) => node.enrolled === true && node.authorized === true && node.discovery_state !== "observed").length;
-  const online = gateways.filter((gateway) => gateway.online === true).length;
-  const offline = gateways.filter((gateway) => gateway.online === false).length;
+  const hasHeartbeat = (gateway) => Number.isFinite(gateway.updated_epoch);
+  const online = gateways.filter((gateway) => hasHeartbeat(gateway) && gateway.online === true).length;
+  const offline = gateways.filter((gateway) => hasHeartbeat(gateway) && gateway.online === false).length;
   return {
     nodeCount: nodes.length,
     observed,
@@ -225,7 +226,7 @@ export class RLinkReadonlyPanel extends HTMLElementBase {
     for (const gateway of gateways) {
       addRow(this.shadowRoot.ownerDocument, body, [
         gateway.label || gateway.gateway_id, gateway.transport, gateway.overlay,
-        gateway.online === true ? "Online" : gateway.online === false ? "Offline" : "Unknown",
+        Number.isFinite(gateway.updated_epoch) && gateway.online === true ? "Online" : Number.isFinite(gateway.updated_epoch) && gateway.online === false ? "Offline" : "Unknown",
         timeLabel(gateway.updated_epoch ?? gateway.updated_at),
       ]);
     }
