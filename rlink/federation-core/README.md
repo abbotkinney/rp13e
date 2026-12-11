@@ -30,6 +30,7 @@ Oscar, HR, RTile, gateway, and collector integration folders.
 ```sh
 cargo test --manifest-path rlink/federation-core/Cargo.toml
 cargo clippy --manifest-path rlink/federation-core/Cargo.toml --all-targets -- -D warnings
+python3 -m unittest discover -s rlink/federation-core/tests -p 'test_*.py'
 ```
 
 ## Security and scope limits
