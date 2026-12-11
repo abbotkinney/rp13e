@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeSnapshot, trustLabels } from "./lweb13-rlink-panel.js";
+import { summarizeSnapshot, trustLabels } from "./lweb13-rlink-panel.mjs";
 
 test("gateway-reported nodes remain observations, never enrolled or authorized", () => {
   const labels = trustLabels({ node_id: "n1", discovery_state: "observed", enrolled: false, qualified: false, authorized: false });
