@@ -23,11 +23,11 @@ class Tests(unittest.TestCase):
   self.assertEqual(r["summary"]["invoked"],2);self.assertFalse(r["authority_granted"]);self.assertFalse(r["lease_issued"])
   self.assertEqual(next(a for n,a in f.calls if n=="query_metrics"),{"metric":"system.cpu"})
   self.assertFalse(any(n=="send_message" for n,a in f.calls))
-    def test_receiver_self_report_is_never_marked_verified(self):
-        from interview import verify_receiver
-        report={"schema":"rlink-hr-interview/1","status":"completed"}
-        out=verify_receiver(report,{"receiver_process":"separate-python-process","round_trip_exact":True,"observations":3})
-        self.assertEqual(out["receiver_evidence"]["status"],"reported")
-        self.assertIn("not independent verification",out["receiver_evidence"]["verification_note"])
+ def test_receiver_self_report_is_never_marked_verified(self):
+  from interview import verify_receiver
+  report={"schema":"rlink-hr-interview/1","status":"completed"}
+  out=verify_receiver(report,{"receiver_process":"separate-python-process","round_trip_exact":True,"observations":3})
+  self.assertEqual(out["receiver_evidence"]["status"],"reported")
+  self.assertIn("not independent verification",out["receiver_evidence"]["verification_note"])
 
 if __name__=="__main__":unittest.main()
