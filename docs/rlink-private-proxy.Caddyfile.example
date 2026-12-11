@@ -1,0 +1,13 @@
+# Example only. Replace lweb.example.com with the real HTTPS dashboard host.
+# Set RLINK_ROOM_TOKEN in the Caddy service's secret environment.
+# The collector must receive SHA256(RLINK_ROOM_TOKEN) as RLINK_ROOM_TOKEN_SHA256.
+lweb.example.com {
+    handle_path /rlink/* {
+        reverse_proxy 127.0.0.1:8787 {
+            # Replace any browser-supplied Authorization header with the
+            # server-side secret. Never put this token in frontend code.
+            header_up -Authorization
+            header_up Authorization "Bearer {$RLINK_ROOM_TOKEN}"
+        }
+    }
+}
