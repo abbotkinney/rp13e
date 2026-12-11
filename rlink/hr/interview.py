@@ -24,8 +24,13 @@ def _find_node(value):
 
 def _probe_args(tool,node_id=None):
  schema=tool.get("inputSchema") or tool.get("input_schema") or {}
- props=schema.get("properties") or {};args={}
- for key in schema.get("required",[]):
+ if not isinstance(schema,dict):return None,"invalid input schema object"
+ props=schema.get("properties") or {}
+ required=schema.get("required",[])
+ if not isinstance(props,dict) or not isinstance(required,list) or any(not isinstance(k,str) or not k for k in required):
+  return None,"invalid input schema properties/required list"
+ args={}
+ for key in required:
   p=props.get(key,{})
   low=key.lower()
   if low in ("node","node_id","machine_guid","hostname","id") and node_id:args[key]=node_id
@@ -87,5 +92,10 @@ def interview(client,*,machine_id,build_id,approved,attempts=3,clock=time.time):
  registry,capability_evidence=_registry(machine_id,tools,evidence)
  return {"schema":"rlink-hr-interview/1","machine_id":machine_id,"build_id":build_id,"status":"completed","authority_granted":False,"lease_issued":False,"machine_class":"mcp-endpoint","tools":[{k:v for k,v in x.items() if k!="schema"} for x in sorted(tools,key=lambda x:x["name"])],"evidence":evidence,"registry":registry,"capability_evidence":capability_evidence,"verified_capabilities":[],"summary":{s:sum(x["status"]==s for x in tools) for s in ("advertised","invoked","verified","blocked","failed")}}
 def verify_receiver(report,receiver):
- if receiver.get("receiver_process")!="separate-python-process" or receiver.get("round_trip_exact") is not True:return report
- out=dict(report);out["receiver_evidence"]={"status":"verified","observations":int(receiver.get("observations",0))};return out
+ if not isinstance(receiver,dict) or receiver.get("receiver_process")!="separate-python-process" or receiver.get("round_trip_exact") is not True:return report
+ # These fields are caller-reported assertions, not independent test evidence.
+ # Never promote them to "verified" without a digest-bound artifact and verifier.
+ try:observations=max(0,min(1000000,int(receiver.get("observations",0))))
+ except (TypeError,ValueError,OverflowError):observations=0
+ out=dict(report);out["receiver_evidence"]={"status":"reported","observations":observations,"verification_note":"self-reported round-trip flags are not independent verification"}
+ return out
