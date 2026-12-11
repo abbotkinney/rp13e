@@ -48,4 +48,9 @@ class CollectorApiTests(unittest.TestCase):
   e=collector.clean_event({"event_id":"x","transport":"meshcore","node_id":"n","channel_id":"c","preset":"p","direction":"rx","observed_at":"now","payload_bytes":3,"delivery_state":"observed","privacy_class":"private","payload_preview":"secret"},"gw")
   self.assertIsNone(e["payload_preview"])
   with self.assertRaises(ValueError):collector.clean_event({"event_id":"bad"},"gw")
+ def test_sse_resume_cursor_uses_standard_last_event_id(self):
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=3","17"),17)
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=3",None),3)
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=3","not-an-id"),3)
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=-4",None),0)
 if __name__=="__main__":unittest.main()
