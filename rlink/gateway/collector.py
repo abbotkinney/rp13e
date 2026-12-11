@@ -31,6 +31,20 @@ def auth(handler,expected):
     supplied=handler.headers.get("Authorization","")
     token=supplied[7:] if supplied.startswith("Bearer ") else ""
     return bool(token and expected and hmac.compare_digest(digest(token),expected))
+
+def room_auth(handler):
+    return auth(handler,os.environ.get("RLINK_ROOM_TOKEN_SHA256",""))
+
+def privileged_radio_allowed():
+    """Fail closed unless the checked-in release switch and every required gate pass."""
+    path=os.environ.get("RLINK_SECURITY_GATES_PATH",str(Path(__file__).resolve().parents[1]/"governance"/"security-gates-v1.json"))
+    try:
+        policy=json.loads(Path(path).read_text())
+    except (OSError,ValueError,TypeError):
+        return False
+    required=policy.get("required_for_privileged_radio_operations")
+    gates=policy.get("gates")
+    return bool(policy.get("privileged_radio_operations_enabled") is True and isinstance(required,list) and required and isinstance(gates,dict) and all(gates.get(name) is True for name in required))
 def db():
     Path(DB).parent.mkdir(parents=True,exist_ok=True)
     c=sqlite3.connect(DB,timeout=10);c.row_factory=sqlite3.Row
@@ -79,6 +93,9 @@ class Handler(BaseHTTPRequestHandler):
             target=Path(__file__).resolve().parent/"www"/"index.html"
             if not target.exists():return self.send_json(404,{"error":"dashboard asset missing"})
             b=target.read_bytes();self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.send_header("Content-Length",str(len(b)));self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(b);return
+        if path=="/api/v1/public/snapshot":return self.public_snapshot()
+        if path in ("/api/v1/snapshot","/api/v1/events","/api/v1/gateways","/api/v1/nodes","/api/v1/channels") and not room_auth(self):
+            return self.send_json(401,{"error":"room inventory authentication required"})
         if path=="/api/v1/snapshot":return self.snapshot()
         if path=="/api/v1/events":return self.sse()
         if path=="/api/v1/gateways":return self.list_table("gateways")
@@ -88,6 +105,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts)==5 and parts[:3]==["api","v1","gateways"] and parts[4]=="outbox":
             gid=unquote(parts[3])
             if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
+            if not privileged_radio_allowed():return self.send_json(403,{"error":"privileged radio operations are disabled by security gates"})
             c=db();rows=c.execute("SELECT * FROM outbox WHERE gateway_id=? AND status='queued' AND expires>? ORDER BY created LIMIT 64",(gid,time.time())).fetchall()
             return self.send_json(200,{"messages":[dict(message_id=r["message_id"],destination_id=r["destination_id"],channel_id=r["channel_id"],payload=r["payload"],expires_at=r["expires"]) for r in rows]})
         return self.send_json(404,{"error":"not found"})
@@ -99,6 +117,25 @@ class Handler(BaseHTTPRequestHandler):
         items=[json.loads(r["data"]) for r in rows]
         if table=="nodes":items=[public_record(x) for x in items]
         return self.send_json(200,{"items":items})
+    def public_snapshot(self):
+        """Expose traffic totals and counts only; never expose node or gateway identifiers."""
+        now=time.time();c=db()
+        gateways=[json.loads(r["data"]) for r in c.execute("SELECT data FROM gateways")]
+        transports={}
+        for gateway in gateways:
+            name=str(gateway.get("transport","unknown"))
+            transports[name]=transports.get(name,0)+1
+        def totals(window):
+            row=c.execute("SELECT COUNT(*) n,COALESCE(SUM(json_extract(data,'$.payload_bytes')),0) b FROM events WHERE observed>=?",(now-window,)).fetchone()
+            return {"messages":row["n"],"bytes":row["b"]}
+        return self.send_json(200,{
+            "generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),
+            "observed_gateway_count":len(gateways),
+            "observed_node_count":c.execute("SELECT COUNT(*) FROM nodes").fetchone()[0],
+            "observed_channel_count":c.execute("SELECT COUNT(*) FROM channels").fetchone()[0],
+            "gateway_counts_by_transport":transports,
+            "traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),
+        })
     def snapshot(self):
         now=time.time();c=db()
         gateways=[json.loads(r["data"]) for r in c.execute("SELECT data FROM gateways")]
@@ -123,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations WHERE observed>? ORDER BY observed DESC LIMIT 100",(now-3600,))]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
-        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes_raw,events_raw),"spectrum_observations":spectrum})
+        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes_raw,events_raw),"spectrum_observations":spectrum,"privileged_radio_operations_enabled":privileged_radio_allowed()})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
         last=sse_resume_cursor(self.path,self.headers.get("Last-Event-ID"))
@@ -156,6 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.gateway_auth(gid):return self.send_json(401,{"error":"gateway authentication required"})
             return self.receipts(gid,data)
         if len(parts)==5 and parts[:3]==["api","v1","channels"] and parts[4]=="join":
+            if not room_auth(self):return self.send_json(401,{"error":"room inventory authentication required"})
             channel=unquote(parts[3]);c=db()
             if not c.execute("SELECT 1 FROM channels WHERE channel_id=? LIMIT 1",(channel,)).fetchone():return self.send_json(404,{"error":"channel not found"})
             return self.send_json(202,{"joined":True,"channel_id":channel,"note":"Subscription is local to this dashboard session; no RF transmission."})
@@ -193,8 +231,8 @@ class Handler(BaseHTTPRequestHandler):
             c.execute("INSERT INTO spectrum_observations(gateway_id,data,observed) VALUES(?,?,?)",(gid,json.dumps(o),now))
         c.commit();return self.send_json(202,{"accepted":inserted,"observations":len(data.get("observations",[])),"gateway_id":gid})
     def submit_message(self,d):
-        expected=os.environ.get("RLINK_ROOM_TOKEN_SHA256","")
-        if not auth(self,expected):return self.send_json(401,{"error":"room session authentication required"})
+        if not room_auth(self):return self.send_json(401,{"error":"room session authentication required"})
+        if not privileged_radio_allowed():return self.send_json(403,{"error":"privileged radio operations are disabled by security gates"})
         gid=str(d.get("gateway_id",""));dest=str(d.get("destination_id",""));channel=str(d.get("channel_id",""));payload=str(d.get("payload",""))
         if not all([gid,dest,channel,payload]) or len(payload.encode())>180:return self.send_json(400,{"error":"gateway, destination, channel and <=180-byte payload required"})
         c=db()
