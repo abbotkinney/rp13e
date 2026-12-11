@@ -20,6 +20,9 @@ Oscar, HR, RTile, gateway, and collector integration folders.
 - Per-authenticated-session transfer state machine with fixed TTLs, active
   transfer/byte quotas, bounded replay-ID retention, duplicate rejection and
   receiver-local progress/completion acknowledgements.
+- Transport-adapter conformance checks that enforce FAP1 frame/application
+  ceilings, fragmentation/reassembly capabilities, and receiver reassembly
+  capacity without pretending to test physical radios or links.
 - Separate identity descriptor kinds for node, device, interface, service,
   point, content, and issuer. Content identity requires a digest; a locator is
   only a retrieval hint.
@@ -47,7 +50,8 @@ payloads are at most 16 KiB. The transfer-session layer adds bounded in-memory
 expiry, per-session active transfer/byte quotas, and replay-ID retention. It
 does not provide cryptographic session authentication, durable custody,
 end-to-end delivery guarantees, persistent replay state, global cross-session
-quotas, or network I/O. The crate
+quotas, or network I/O. Adapter conformance is a deterministic profile-level
+contract test; it is not hardware, RF, driver, or over-the-air validation. The crate
 performs no signature verification, encryption, key management, distributed
 revocation, or durable storage. Callers must bind
 records to an authenticated session and verify issuer signatures externally.
