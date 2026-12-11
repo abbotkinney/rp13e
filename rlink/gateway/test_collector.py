@@ -30,10 +30,12 @@ class CollectorApiTests(unittest.TestCase):
   payload={"gateway":{"gateway_id":"gw-a","label":"Venice relay","transport":"meshtastic","overlay":"wireguard","locality":"Venice","authorized":True,"send_enabled":True},"nodes":[{"node_id":"1234abcd","label":"Node A","send_enabled":True,"receive_enabled":True,"enrolled":True,"authorized":True,"tile_x":1,"tile_y":2,"region_id":"socal-west","grid_profile_version":1,"child_index":42}],"channels":[{"channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","send_enabled":True}],"events":[{"event_id":"ev-1","transport":"meshtastic","node_id":"1234abcd","channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","direction":"rx","observed_at":"2026-12-10T08:00:00Z","payload_bytes":18,"delivery_state":"observed","privacy_class":"private","payload_preview":"must be redacted"}],"observations":[{"transport":"meshtastic","channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","observed_at":"2026-12-10T08:00:00Z","rssi_dbm":-93,"snr_db":4.5,"airtime_us":32000,"source":"gateway-radio-metrics","confidence_permille":900}]}
   status,out=self.request("/api/v1/gateways/gw-a/events","POST",payload,"gateway-secret");self.assertEqual(status,202);self.assertEqual(out["accepted"],1)
   status,snap=self.request("/api/v1/snapshot");self.assertEqual(status,200);self.assertEqual(snap["traffic_1m"]["messages"],1);self.assertIsNone(snap["recent_events"][0]["payload_preview"]);self.assertEqual(snap["spectrum_observations"][0]["rssi_dbm"],-93);self.assertFalse(snap["nodes"][0]["enrolled"]);self.assertFalse(snap["nodes"][0]["authorized"]);self.assertEqual(snap["nodes"][0]["discovery_state"],"observed");self.assertEqual(snap["regional_capacity"]["observed_nodes"],1);self.assertEqual(snap["nodes"][0]["rtile"]["precision"],"1km");self.assertNotIn("child_index",snap["nodes"][0]["rtile"]);self.assertEqual(snap["supervisor_authorization"]["status"],"not_configured")
-  status,msg=self.request("/api/v1/messages","POST",{"gateway_id":"gw-a","destination_id":"1234abcd","channel_id":"primary","payload":"hello mesh","client_nonce":"nonce-1","expires_at_epoch":time.time()+120},"room-secret")
-  self.assertEqual(status,202)
-  status,box=self.request("/api/v1/gateways/gw-a/outbox",token="gateway-secret");self.assertEqual(status,200);self.assertEqual(box["messages"][0]["message_id"],msg["message_id"])
-  receipt={"message_id":msg["message_id"],"status":"delivered","route_observation":{"destination_id":"1234abcd","next_hop_id":"gw-a","transport":"meshtastic","latency_ms":240,"hops":2,"rssi_dbm":-93,"snr_db":4.5}}
+  with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/messages","POST",{"gateway_id":"gw-a","destination_id":"1234abcd","channel_id":"primary","payload":"hello mesh","client_nonce":"nonce-1","expires_at_epoch":time.time()+120},"room-secret")
+  self.assertEqual(err.exception.code,403)
+  c=collector.db();c.execute("INSERT INTO outbox VALUES(?,?,?,?,?,?,?,?,?,NULL)",("stale-message",None,"gw-a","1234abcd","primary","old queued payload","queued",time.time(),time.time()+120));c.commit();c.close()
+  with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/gateways/gw-a/outbox",token="gateway-secret")
+  self.assertEqual(err.exception.code,403)
+  receipt={"message_id":"stale-message","status":"delivered","route_observation":{"destination_id":"1234abcd","next_hop_id":"gw-a","transport":"meshtastic","latency_ms":240,"hops":2,"rssi_dbm":-93,"snr_db":4.5}}
   self.request("/api/v1/gateways/gw-a/receipts","POST",receipt,"gateway-secret")
   _,snap=self.request("/api/v1/snapshot");self.assertEqual(snap["routes"][0]["successes"],1)
  def test_supervisor_read_view_requires_https_and_dedicated_token(self):
@@ -48,13 +50,12 @@ class CollectorApiTests(unittest.TestCase):
   collector.attach_supervisor_leases(nodes,view)
   self.assertTrue(nodes[0]["supervisor_lease_active"]);self.assertFalse(nodes[0]["authorized"])
   public=collector.public_record(nodes[0]);self.assertNotIn("supervisor_worker_id",public);self.assertNotIn("supervisor_scopes",public)
- def test_meshcore_allows_channel_datagram_not_per_node_unicast(self):
+ def test_meshcore_channel_and_unicast_transmit_both_remain_closed(self):
   payload={"gateway":{"gateway_id":"gw-mc","label":"MeshCore Venice","transport":"meshcore","overlay":"wireguard","locality":"Venice","authorized":True,"send_enabled":True},"nodes":[{"node_id":"peer-1","label":"MeshCore peer","send_enabled":False,"receive_enabled":True}],"channels":[{"channel_id":"meshcore-community","channel_label":"Community","preset":"MESHCORE_CHANNEL","send_enabled":True}],"events":[]}
   self.request("/api/v1/gateways/gw-mc/events","POST",payload,"meshcore-secret")
-  status,group=self.request("/api/v1/messages","POST",{"gateway_id":"gw-mc","destination_id":"@channel","channel_id":"meshcore-community","payload":"hello MeshCore","client_nonce":"mc-group"},"room-secret")
-  self.assertEqual(status,202)
-  with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/messages","POST",{"gateway_id":"gw-mc","destination_id":"peer-1","channel_id":"meshcore-community","payload":"direct hello","client_nonce":"mc-peer"},"room-secret")
-  self.assertEqual(err.exception.code,403)
+  for destination,nonce in (("@channel","mc-group"),("peer-1","mc-peer")):
+   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/messages","POST",{"gateway_id":"gw-mc","destination_id":destination,"channel_id":"meshcore-community","payload":"blocked test","client_nonce":nonce},"room-secret")
+   self.assertEqual(err.exception.code,403)
  def test_gateway_authentication_is_required(self):
   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/gateways/gw-a/events","POST",{"events": []})
   self.assertEqual(err.exception.code,401)
