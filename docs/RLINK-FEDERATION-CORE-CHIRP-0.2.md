@@ -95,10 +95,10 @@ that was corrected and the final run passed.
 
 ## Next gates
 
-1. Freeze canonical wire encoding and cross-language golden vectors.
+1. Add cross-language golden-vector verification for CHIRP, DSC2 and RREF.
 2. Bind signed descriptors and references to authenticated session transcripts.
 3. Add durable registry/revocation persistence and privacy/retention policy.
-4. Extend adapter profiles only after confirming each adapter's real semantics.
+4. Define canonical evidence and adapter-profile formats only after confirming each adapter's real semantics.
 5. Add queue/custody/contact-plan routing and conformance tests.
 6. Define evidence issuer, dispute, Sybil and collusion policy before any ledger
    can issue service credits.
