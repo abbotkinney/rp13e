@@ -89,6 +89,17 @@ def application_payload_vector() -> bytes:
     )
 
 
+def lts1_segment_vector() -> bytes:
+    # One LTS1 segment carrying the opaque three-byte FAP1 test payload.
+    return (
+        b"LTS1"
+        + struct.pack(">BBH", 1, 0, 0)
+        + bytes([7]) * 16
+        + struct.pack(">IHHHH", 3, 0, 1, 44, 3)
+        + b"abc"
+    )
+
+
 class CrossLanguageGoldenVectors(unittest.TestCase):
     def test_chirp_v2_matches_rust_golden_vector(self):
         expected = (
@@ -133,6 +144,15 @@ class CrossLanguageGoldenVectors(unittest.TestCase):
         expected = "464150310001000001010101010101010101010101010101020202020202020202020202020202020000000500000001000568656c6c6f"
         self.assertEqual(application_payload_vector().hex(), expected)
         self.assertEqual(len(application_payload_vector()), 55)
+
+
+    def test_lts1_matches_transport_segmentation_vector(self):
+        expected = (
+            "4c5453310100000007070707070707070707070707070707"
+            "0000000300000001002c0003616263"
+        )
+        self.assertEqual(lts1_segment_vector().hex(), expected)
+        self.assertEqual(len(lts1_segment_vector()), 39)
 
     def test_evd1_matches_rust_golden_vector(self):
         expected = "45564431000104000000000000000000000000000000000100000000000000000000000000000002030303030303030303030303030303030303030303030303030303030303030300000000000000000000000000000004000000000000000000000000000000050000000600000000000000070808080808080808080808080808080808080808080808080808080808080808"
