@@ -108,7 +108,9 @@ class Handler(BaseHTTPRequestHandler):
             if not target.exists():return self.send_json(404,{"error":"dashboard asset missing"})
             b=target.read_bytes();self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.send_header("Content-Length",str(len(b)));self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(b);return
         if path=="/api/v1/snapshot":return self.snapshot()
-        if path=="/api/v1/events":return self.sse()
+        if path=="/api/v1/events":
+            if not auth(self,os.environ.get("RLINK_ROOM_TOKEN_SHA256","")):return self.send_json(401,{"error":"private room authorization required"})
+            return self.sse()
         if path=="/api/v1/gateways":return self.list_table("gateways")
         if path=="/api/v1/nodes":return self.list_table("nodes")
         if path=="/api/v1/channels":return self.list_table("channels")
@@ -121,6 +123,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200,{"messages":[dict(message_id=r["message_id"],destination_id=r["destination_id"],channel_id=r["channel_id"],payload=r["payload"],expires_at=r["expires"]) for r in rows]})
         return self.send_json(404,{"error":"not found"})
     def list_table(self,table):
+        if not auth(self,os.environ.get("RLINK_ROOM_TOKEN_SHA256","")):return self.send_json(401,{"error":"private room authorization required"})
         c=db()
         if table=="gateways":rows=c.execute("SELECT data FROM gateways").fetchall()
         elif table=="nodes":rows=c.execute("SELECT data FROM nodes").fetchall()
@@ -130,6 +133,14 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200,{"items":items})
     def snapshot(self):
         now=time.time();c=db()
+        if not auth(self,os.environ.get("RLINK_ROOM_TOKEN_SHA256","")):
+            gateways=[json.loads(r["data"]) for r in c.execute("SELECT data FROM gateways")]
+            online=sum(1 for g in gateways if now-float(g.get("updated_epoch",now))<90)
+            nodes=c.execute("SELECT COUNT(DISTINCT node_id) AS n FROM nodes").fetchone()["n"]
+            def public_totals(window):
+                row=c.execute("SELECT COUNT(*) n,COALESCE(SUM(json_extract(data,'$.payload_bytes')),0) b FROM events WHERE observed>=?",(now-window,)).fetchone()
+                return {"messages":row["n"],"bytes":row["b"]}
+            return self.send_json(200,{"schema":"rlink-public-summary/1","generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateway_count":len(gateways),"online_gateway_count":online,"observed_node_count":nodes,"traffic_1m":public_totals(60),"traffic_5m":public_totals(300),"traffic_60m":public_totals(3600),"privacy":"aggregate-only"})
         gateways=[json.loads(r["data"]) for r in c.execute("SELECT data FROM gateways")]
         nodes_raw=[json.loads(r["data"]) for r in c.execute("SELECT data FROM nodes")]
         supervisor_view=supervisor_authorizations();attach_supervisor_leases(nodes_raw,supervisor_view)
