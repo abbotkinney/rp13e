@@ -36,6 +36,8 @@ Oscar, HR, RTile, gateway, and collector integration folders.
 - Conservative end-to-end path payload ceiling and time-window contact checks.
 - Evidence records with explicit evidence levels, without reward issuance.
 
+Adapter implementers: see [the R-LINK FAP1 transport-adapter conformance contract](../../docs/RLINK-FAP1-TRANSPORT-ADAPTER-CONFORMANCE-V1.md) for layer ownership, profile truthfulness, ACK semantics, and the required test matrix.
+
 ## Run
 
 ```sh
