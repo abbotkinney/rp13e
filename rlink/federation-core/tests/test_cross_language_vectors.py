@@ -77,6 +77,18 @@ def contribution_evidence_vector() -> bytes:
     )
 
 
+
+def application_payload_vector() -> bytes:
+    return (
+        b"FAP1"
+        + struct.pack(">HH", 1, 0)
+        + bytes([1]) * 16
+        + bytes([2]) * 16
+        + struct.pack(">IHHH", 5, 0, 1, 5)
+        + b"hello"
+    )
+
+
 class CrossLanguageGoldenVectors(unittest.TestCase):
     def test_chirp_v2_matches_rust_golden_vector(self):
         expected = (
@@ -116,6 +128,11 @@ class CrossLanguageGoldenVectors(unittest.TestCase):
         expected = "4150463100011700000000000000000000000000000001020300000100000000c800000400"
         self.assertEqual(adapter_profile_vector().hex(), expected)
         self.assertEqual(len(adapter_profile_vector()), 37)
+
+    def test_fap1_matches_rust_golden_vector(self):
+        expected = "464150310001000001010101010101010101010101010101020202020202020202020202020202020000000500000001000568656c6c6f"
+        self.assertEqual(application_payload_vector().hex(), expected)
+        self.assertEqual(len(application_payload_vector()), 55)
 
     def test_evd1_matches_rust_golden_vector(self):
         expected = "45564431000104000000000000000000000000000000000100000000000000000000000000000002030303030303030303030303030303030303030303030303030303030303030300000000000000000000000000000004000000000000000000000000000000050000000600000000000000070808080808080808080808080808080808080808080808080808080808080808"
