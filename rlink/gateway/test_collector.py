@@ -29,7 +29,7 @@ class CollectorApiTests(unittest.TestCase):
  def test_gateway_ingest_snapshot_outbox_and_route_receipt(self):
   payload={"gateway":{"gateway_id":"gw-a","label":"Venice relay","transport":"meshtastic","overlay":"wireguard","locality":"Venice","authorized":True,"send_enabled":True},"nodes":[{"node_id":"1234abcd","label":"Node A","send_enabled":True,"receive_enabled":True,"enrolled":True,"authorized":True,"tile_x":1,"tile_y":2,"region_id":"socal-west","grid_profile_version":1,"child_index":42}],"channels":[{"channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","send_enabled":True}],"events":[{"event_id":"ev-1","transport":"meshtastic","node_id":"1234abcd","channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","direction":"rx","observed_at":"2026-12-10T08:00:00Z","payload_bytes":18,"delivery_state":"observed","privacy_class":"private","payload_preview":"must be redacted"}],"observations":[{"transport":"meshtastic","channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","observed_at":"2026-12-10T08:00:00Z","rssi_dbm":-93,"snr_db":4.5,"airtime_us":32000,"source":"gateway-radio-metrics","confidence_permille":900}]}
   status,out=self.request("/api/v1/gateways/gw-a/events","POST",payload,"gateway-secret");self.assertEqual(status,202);self.assertEqual(out["accepted"],1)
-  status,snap=self.request("/api/v1/snapshot");self.assertEqual(status,200);self.assertEqual(snap["traffic_1m"]["messages"],1);self.assertIsNone(snap["recent_events"][0]["payload_preview"]);self.assertEqual(snap["spectrum_observations"][0]["rssi_dbm"],-93);self.assertFalse(snap["nodes"][0]["enrolled"]);self.assertFalse(snap["nodes"][0]["authorized"]);self.assertEqual(snap["nodes"][0]["discovery_state"],"observed");self.assertEqual(snap["regional_capacity"]["observed_nodes"],1);self.assertEqual(snap["nodes"][0]["rtile"]["precision"],"1km");self.assertNotIn("child_index",snap["nodes"][0]["rtile"]);self.assertEqual(snap["supervisor_authorization"]["status"],"not_configured");self.assertFalse(snap["gateways"][0]["send_enabled"]);self.assertTrue(snap["gateways"][0]["reported_send_enabled"]);self.assertFalse(snap["channels"][0]["send_enabled"]);self.assertTrue(snap["nodes"][0]["reported_send_enabled"]);self.assertFalse(snap["nodes"][0]["send_enabled"])
+  status,snap=self.request("/api/v1/snapshot",token="room-secret");self.assertEqual(status,200);self.assertEqual(snap["traffic_1m"]["messages"],1);self.assertIsNone(snap["recent_events"][0]["payload_preview"]);self.assertEqual(snap["spectrum_observations"][0]["rssi_dbm"],-93);self.assertFalse(snap["nodes"][0]["enrolled"]);self.assertFalse(snap["nodes"][0]["authorized"]);self.assertEqual(snap["nodes"][0]["discovery_state"],"observed");self.assertEqual(snap["regional_capacity"]["observed_nodes"],1);self.assertEqual(snap["nodes"][0]["rtile"]["precision"],"1km");self.assertNotIn("child_index",snap["nodes"][0]["rtile"]);self.assertEqual(snap["supervisor_authorization"]["status"],"not_configured");self.assertFalse(snap["gateways"][0]["send_enabled"]);self.assertTrue(snap["gateways"][0]["reported_send_enabled"]);self.assertFalse(snap["channels"][0]["send_enabled"]);self.assertTrue(snap["nodes"][0]["reported_send_enabled"]);self.assertFalse(snap["nodes"][0]["send_enabled"])
   with self.assertRaises(urllib.error.HTTPError) as err:self.request("/api/v1/messages","POST",{"gateway_id":"gw-a","destination_id":"1234abcd","channel_id":"primary","payload":"hello mesh","client_nonce":"nonce-1","expires_at_epoch":time.time()+120},"room-secret")
   self.assertEqual(err.exception.code,403)
   c=collector.db();c.execute("INSERT INTO outbox VALUES(?,?,?,?,?,?,?,?,?,NULL)",("stale-message",None,"gw-a","1234abcd","primary","old queued payload","queued",time.time(),time.time()+120));c.commit();c.close()
@@ -37,7 +37,23 @@ class CollectorApiTests(unittest.TestCase):
   self.assertEqual(err.exception.code,403)
   receipt={"message_id":"stale-message","status":"delivered","route_observation":{"destination_id":"1234abcd","next_hop_id":"gw-a","transport":"meshtastic","latency_ms":240,"hops":2,"rssi_dbm":-93,"snr_db":4.5}}
   self.request("/api/v1/gateways/gw-a/receipts","POST",receipt,"gateway-secret")
-  _,snap=self.request("/api/v1/snapshot");self.assertEqual(snap["routes"][0]["successes"],1)
+  _,snap=self.request("/api/v1/snapshot",token="room-secret");self.assertEqual(snap["routes"][0]["successes"],1)
+ def test_public_snapshot_is_aggregate_only(self):
+  status,snap=self.request("/api/v1/snapshot")
+  self.assertEqual(status,200);self.assertEqual(snap["schema"],"rlink-public-summary/1")
+  self.assertEqual(snap["privacy"],"aggregate-only")
+  for key in ("nodes","gateways","channels","recent_events","routes","spectrum_observations","supervisor_authorization"):
+   self.assertNotIn(key,snap)
+  self.assertNotIn("gw-a",json.dumps(snap));self.assertNotIn("1234abcd",json.dumps(snap))
+ def test_private_inventory_endpoints_require_room_token(self):
+  for path in ("/api/v1/gateways","/api/v1/nodes","/api/v1/channels","/api/v1/events"):
+   with self.assertRaises(urllib.error.HTTPError) as err:self.request(path)
+   self.assertEqual(err.exception.code,401)
+  for path in ("/api/v1/gateways","/api/v1/nodes","/api/v1/channels"):
+   status,_=self.request(path,token="room-secret")
+   self.assertEqual(status,200)
+  status,snap=self.request("/api/v1/snapshot",token="room-secret")
+  self.assertIn("nodes",snap);self.assertIn("recent_events",snap)
  def test_supervisor_read_view_requires_https_and_dedicated_token(self):
   with patch.dict(os.environ,{"PHONECIAN_SUPERVISOR_URL":"http://example.com","PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN":"x"*40}):
    self.assertEqual(collector.supervisor_authorizations()["status"],"unavailable")
