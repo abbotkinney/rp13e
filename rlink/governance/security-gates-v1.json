@@ -37,5 +37,22 @@
     "backup_recovery_rollback",
     "independent_security_review"
   ],
-  "note": "Tests do not automatically flip release gates. Require reviewed evidence and explicit operator-controlled release."
+  "note": "Tests do not automatically flip release gates. Require reviewed evidence and explicit operator-controlled release.",
+  "required_for_privileged_radio_operations": [
+    "strict_parser",
+    "unique_identity",
+    "proof_of_possession",
+    "approved_key_agreement_kdf_aead",
+    "directional_session_keys",
+    "nonce_uniqueness",
+    "persistent_replay_store",
+    "anti_downgrade",
+    "key_rotation",
+    "revocation_propagation",
+    "quarantine_resource_limits",
+    "signed_audit_evidence",
+    "https_wss_secure_storage",
+    "backup_recovery_rollback",
+    "independent_security_review"
+  ]
 }
