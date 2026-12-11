@@ -1,9 +1,12 @@
 """R-LINK v0.3 collector extension: registry, route selection and intelligence."""
-import json, os, time
+import json, math, os, time
 from urllib.parse import urlparse, parse_qs, unquote
 import collector
 from adapter_contract import validate_manifest, ContractError
 from traffic_intelligence import summarize, route_score
+
+# This branch must not queue outbound radio actions before the security release gate.
+PRIVILEGED_RADIO_OPERATIONS_ENABLED=False
 
 _base_db=collector.db
 def db():
@@ -84,6 +87,7 @@ def ingest(self,gid,data):
 
 def submit_message(self,d):
     if not _operator(self):return _base_submit(self,d)
+    if not PRIVILEGED_RADIO_OPERATIONS_ENABLED:return self.send_json(403,{"error":"privileged radio operations disabled by release gate"})
     requested=str(d.get("gateway_id",""));dest=str(d.get("destination_id",""));channel=str(d.get("channel_id",""));payload=str(d.get("payload",""))
     nonce=str(d.get("client_nonce",""))
     if not all([requested,dest,channel,payload,nonce]) or any(len(x)>96 for x in (requested,dest,channel,nonce)) or len(payload.encode())>180:
@@ -130,8 +134,10 @@ def submit_message(self,d):
             candidates.append((score,row["next_hop_id"],transport,"learned-next-hop"))
     if not candidates:return _base_submit(self,d)
     candidates.sort(key=lambda x:(-x[0],x[1]));score,selected,transport,reason=candidates[0]
-    try:expires=min(float(d.get("expires_at_epoch",time.time()+120)),time.time()+300)
+    try:requested_expiry=float(d.get("expires_at_epoch",time.time()+120))
     except (TypeError,ValueError):return self.send_json(400,{"error":"invalid expires_at_epoch"})
+    if not math.isfinite(requested_expiry):return self.send_json(400,{"error":"expires_at_epoch must be finite"})
+    expires=min(requested_expiry,time.time()+300)
     if expires<=time.time():return self.send_json(410,{"error":"message already expired"})
     mid="rlm-"+__import__("hashlib").sha256((selected+dest+channel+nonce).encode()).hexdigest()[:24]
     try:
