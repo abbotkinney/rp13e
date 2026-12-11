@@ -141,7 +141,7 @@ impl TransferSession {
             if self.active_bytes.saturating_add(total_len) > self.policy.max_active_bytes {
                 return Err(TransferError::ActiveByteLimit);
             }
-            if self.completed.len() >= self.policy.max_completed_ids {
+            if self.completed.len().saturating_add(self.active.len()) >= self.policy.max_completed_ids {
                 return Err(TransferError::CompletedCacheFull);
             }
             let expires_at_ms = now_ms.saturating_add(self.policy.transfer_ttl_ms);
@@ -218,9 +218,9 @@ mod tests {
         let mut wrong = one.clone(); wrong.session_id = [8;16];
         assert_eq!(session.accept_fragment(wrong, 0), Err(TransferError::SessionMismatch));
         let two = frag(2, 0, 1, b"abcdefgh".to_vec(), 8);
-        assert_eq!(session.accept_fragment(one, 0).unwrap().ack.complete, true);
+        assert!(session.accept_fragment(one, 0).unwrap().ack.complete);
         // Completed transfer releases active capacity; the replay cache remains bounded.
-        assert_eq!(session.accept_fragment(two, 1).unwrap().ack.complete, true);
+        assert!(session.accept_fragment(two, 1).unwrap().ack.complete);
     }
 
     #[test]
