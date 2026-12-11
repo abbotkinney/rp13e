@@ -32,8 +32,10 @@ a browser bearer token.
 - Missing trust fields fail closed. The UI never upgrades an observation to
   enrolled, qualified, or authorized based on gateway presence, RTile, traffic,
   or transport health.
-- Gateway online/offline is shown only when the snapshot explicitly supplies
-  `online: true/false`; otherwise the state is Unknown.
+- Gateway online/offline is shown only when the snapshot includes both an
+  explicit `online: true/false` and a numeric `updated_epoch` heartbeat;
+  otherwise the state is Unknown. This prevents a collector default from
+  being mistaken for a real gateway heartbeat.
 - RTile and regional capacity are labeled as observational metadata. They do
   not represent people, verified infrastructure, or available service.
 - Events display metadata only; payload previews are not rendered.
