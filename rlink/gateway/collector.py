@@ -45,7 +45,9 @@ def clean_event(e,gid):
     x.setdefault("payload_bytes",0);x.setdefault("delivery_state","observed")
     x["payload_bytes"]=int(x["payload_bytes"])
     if x["payload_bytes"]<0 or x["payload_bytes"]>65535:raise ValueError("payload_bytes out of range")
-    if "tile_x" in x or "tile_y" in x:\n        x["rtile"]=normalize_node_location({"region_id":x.get("region_id"),"profile_version":x.get("grid_profile_version",1),"x":x.get("tile_x"),"y":x.get("tile_y"),"child_index":x.get("child_index")})\n    if not x.get("event_id"):raise ValueError("event_id required")
+    if "tile_x" in x or "tile_y" in x:
+        x["rtile"]=normalize_node_location({"region_id":x.get("region_id"),"profile_version":x.get("grid_profile_version",1),"x":x.get("tile_x"),"y":x.get("tile_y"),"child_index":x.get("child_index")})
+    if not x.get("event_id"):raise ValueError("event_id required")
     if not x.get("node_id") or not x.get("channel_id") or not x.get("transport"):raise ValueError("transport, node_id and channel_id required")
     return x
 class Handler(BaseHTTPRequestHandler):
