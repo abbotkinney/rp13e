@@ -44,6 +44,7 @@ pub enum ValidationError {
     ContextMismatch,
     EpochMismatch,
     RevokedReference,
+    DuplicateReference,
     PacketTooLarge,
     NoPath,
     ContactUnavailable,
@@ -131,6 +132,7 @@ impl ReferenceRegistry {
         }
         if reference.expires_at_ms <= reference.issued_at_ms { return Err(ValidationError::InvalidLifetime); }
         if self.tombstones.contains_key(&reference.id) { return Err(ValidationError::RevokedReference); }
+        if self.entries.contains_key(&reference.id) { return Err(ValidationError::DuplicateReference); }
         self.entries.insert(reference.id, reference);
         Ok(())
     }
@@ -299,6 +301,9 @@ mod tests {
         assert_eq!(registry.resolve(id(1), id(9), 7, 2), Err(ValidationError::ContextMismatch));
         assert_eq!(registry.resolve(id(1), id(4), 8, 2), Err(ValidationError::EpochMismatch));
         assert!(registry.resolve(id(1), id(4), 7, 2).is_ok());
+        assert_eq!(registry.insert(ReverseReference { id:id(1), relation:Relation::Next, source:id(2), target:id(3),
+            context_id:id(4), dictionary_epoch:7, issuer:id(5), issued_at_ms:4, expires_at_ms:50, revoked:false }),
+            Err(ValidationError::DuplicateReference));
         registry.revoke(id(1), 3);
         assert_eq!(registry.resolve(id(1), id(4), 7, 4), Err(ValidationError::RevokedReference));
         assert_eq!(registry.insert(ReverseReference { id:id(1), relation:Relation::Next, source:id(2), target:id(3),
