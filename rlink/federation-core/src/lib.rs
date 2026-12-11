@@ -1,7 +1,8 @@
 //! RP13E federation runtime primitives, milestone CHIRP 0.2.
 //!
-//! This crate intentionally defines validated domain records, not a canonical
-//! wire serializer. It does not grant authority, issue credentials/credits,
+//! This crate defines validated domain records and canonical versioned wire
+//! codecs for CHIRP, DSC2, RREF, EVD1, and APF1. It does not grant authority,
+//! issue credentials/credits,
 //! perform cryptography, or control transports. Callers must authenticate
 //! issuers and bind these records to an authenticated session.
 
@@ -43,6 +44,7 @@ pub enum ValidationError {
     EmptyIdentifier,
     MissingContentDigest,
     InvalidDescriptorLifetime,
+    RevokedDescriptor,
     StaleReference,
     UnknownReference,
     ContextMismatch,
@@ -93,6 +95,8 @@ impl IdentityDescriptor {
     pub fn validate(&self, now_ms: u64) -> Result<(), ValidationError> {
         if self.id.0.iter().all(|b| *b == 0) || self.subject_node.0.iter().all(|b| *b == 0)
             || self.issuer.0.iter().all(|b| *b == 0) { return Err(ValidationError::EmptyIdentifier); }
+        if self.revoked { return Err(ValidationError::RevokedDescriptor); }
+        if self.issued_at_ms > now_ms { return Err(ValidationError::FutureIssued); }
         if self.kind == IdentityKind::Content && self.content_digest.is_none() {
             return Err(ValidationError::MissingContentDigest);
         }
@@ -131,7 +135,8 @@ impl ReferenceRegistry {
 
     pub fn insert(&mut self, reference: ReverseReference) -> Result<(), ValidationError> {
         if reference.id.0.iter().all(|b| *b == 0) || reference.source.0.iter().all(|b| *b == 0)
-            || reference.target.0.iter().all(|b| *b == 0) || reference.issuer.0.iter().all(|b| *b == 0) {
+            || reference.target.0.iter().all(|b| *b == 0) || reference.context_id.0.iter().all(|b| *b == 0)
+            || reference.issuer.0.iter().all(|b| *b == 0) {
             return Err(ValidationError::EmptyIdentifier);
         }
         if reference.expires_at_ms <= reference.issued_at_ms { return Err(ValidationError::InvalidLifetime); }
@@ -294,6 +299,25 @@ mod tests {
             version:1, content_digest:None, retrieval_locator:Some("https://example.invalid/object".into()),
             issued_at_ms:1, expires_at_ms:100, revoked:false };
         assert_eq!(d.validate(2), Err(ValidationError::MissingContentDigest));
+    }
+
+    #[test]
+    fn identity_descriptor_rejects_revoked_and_future_issued_records() {
+        let base = IdentityDescriptor { id:id(1), kind:IdentityKind::Node, subject_node:id(2), issuer:id(3),
+            version:1, content_digest:None, retrieval_locator:None, issued_at_ms:10, expires_at_ms:100,
+            revoked:false };
+        assert_eq!(base.validate(9), Err(ValidationError::FutureIssued));
+        assert_eq!(IdentityDescriptor { revoked:true, ..base }.validate(20),
+            Err(ValidationError::RevokedDescriptor));
+    }
+
+    #[test]
+    fn reverse_reference_rejects_zero_context_id() {
+        let mut registry = ReferenceRegistry::new();
+        let r = ReverseReference { id:id(1), relation:Relation::Next, source:id(2), target:id(3),
+            context_id:Id([0;16]), dictionary_epoch:1, issuer:id(4), issued_at_ms:1, expires_at_ms:100,
+            revoked:false };
+        assert_eq!(registry.insert(r), Err(ValidationError::EmptyIdentifier));
     }
 
     #[test]
