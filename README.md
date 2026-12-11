@@ -21,6 +21,7 @@ This generates demo fixtures in `generated/`:
 - `anchors.bin` — packed WGS84 E7 anchor coordinates.
 - `atoms.bin` and `atoms.index.json` — UTF-8 atom payload and index.
 - `tables.bin` — provisional JSON-encoded expansion-rule fixture.
+- `manifest.json` — row metadata and SHA-256 digests for generated demo files.
 
 See [docs/TABLE-DEMO-FIXTURE-V1.md](docs/TABLE-DEMO-FIXTURE-V1.md) for
 byte layouts, corrected hex, CRC, and limitations.
@@ -36,3 +37,8 @@ The following remain pending until their source and tests are committed:
 
 Do not interpret planned paths or target configurations as implemented code.
 See [docs/INTEROPERABILITY.md](docs/INTEROPERABILITY.md) for current status.
+
+
+## Optional browser acceleration
+
+See [`docs/WEBGPU-RUNTIME.md`](docs/WEBGPU-RUNTIME.md) for the executable fixed-width WebGPU table runtime, ABI, lookup/range operations, and trust boundaries. Run `python3 tools/show_tables.py`, serve the repository over localhost, and open `webgpu/demo.html`. WebGPU is optional and does not change registry or wire formats. The runtime is not the RP-13E identity/authentication engine, and the full cross-runtime conformance matrix remains NOT RUN.
