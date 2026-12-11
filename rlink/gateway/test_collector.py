@@ -26,6 +26,12 @@ class CollectorApiTests(unittest.TestCase):
   if token:headers["Authorization"]="Bearer "+token
   req=urllib.request.Request(self.base+path,data=data,headers=headers,method=method)
   with urllib.request.urlopen(req,timeout=3) as r:return r.status,json.loads(r.read() or b"{}")
+ def test_sse_resume_cursor_uses_standard_last_event_id(self):
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=3","17"),17)
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=3",None),3)
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=3","not-an-id"),3)
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=-4",None),0)
+  self.assertEqual(collector.sse_resume_cursor("/api/v1/events?after=9",str(2**63)),0)
  def test_gateway_ingest_snapshot_outbox_and_route_receipt(self):
   payload={"gateway":{"gateway_id":"gw-a","label":"Venice relay","transport":"meshtastic","overlay":"wireguard","locality":"Venice","authorized":True,"send_enabled":True},"nodes":[{"node_id":"1234abcd","label":"Node A","send_enabled":True,"receive_enabled":True,"enrolled":True,"authorized":True,"tile_x":1,"tile_y":2,"region_id":"socal-west","grid_profile_version":1,"child_index":42}],"channels":[{"channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","send_enabled":True}],"events":[{"event_id":"ev-1","transport":"meshtastic","node_id":"1234abcd","channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","direction":"rx","observed_at":"2026-12-10T08:00:00Z","payload_bytes":18,"delivery_state":"observed","privacy_class":"private","payload_preview":"must be redacted"}],"observations":[{"transport":"meshtastic","channel_id":"primary","channel_label":"Primary","preset":"LONG_FAST","observed_at":"2026-12-10T08:00:00Z","rssi_dbm":-93,"snr_db":4.5,"airtime_us":32000,"source":"gateway-radio-metrics","confidence_permille":900}]}
   status,out=self.request("/api/v1/gateways/gw-a/events","POST",payload,"gateway-secret");self.assertEqual(status,202);self.assertEqual(out["accepted"],1)
