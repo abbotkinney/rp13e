@@ -30,11 +30,13 @@ jobs:
       - name: Validate R-LINK tables
         run: python3 rlink/tools/validate_tables.py
       - name: Compile gateway Python
-        run: python3 -m py_compile rlink/gateway/collector.py rlink/regional/rtile.py rlink/hr/interview.py rlink/gateway/chirp_bridge_client.py rlink/gateway/gateway_agent.py rlink/gateway/reticulum_native_adapter.py rlink/gateway/test_collector.py rlink/gateway/test_gateway_agent.py rlink/gateway/test_reticulum_adapter.py rlink/hr/test_interview.py rlink/regional/test_rtile.py rlink/governance/test_security_gates.py
+        run: python3 -m py_compile rlink/gateway/collector.py rlink/regional/rtile.py rlink/hr/interview.py rlink/hr/scoring.py rlink/hr/test_scoring.py rlink/gateway/chirp_bridge_client.py rlink/gateway/gateway_agent.py rlink/gateway/reticulum_native_adapter.py rlink/gateway/test_collector.py rlink/gateway/test_gateway_agent.py rlink/gateway/test_reticulum_adapter.py rlink/hr/test_interview.py rlink/regional/test_rtile.py rlink/governance/test_security_gates.py
       - name: Test gateway collector API
         run: python3 -m unittest discover -s rlink/gateway -p 'test_*.py'
       - name: Test HR read-only interview
         run: python3 -m unittest discover -s rlink/hr -p 'test_*.py'
+      - name: Test HR MQT-1 scoring
+        run: python3 -m unittest discover -s rlink/hr -p 'test_scoring.py'
       - name: Test RTile and capacity model
         run: python3 -m unittest discover -s rlink/regional -p 'test_*.py'
       - name: Test closed security gates
