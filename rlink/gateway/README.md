@@ -76,3 +76,14 @@ Optional configuration:
 - `PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN`: dedicated read-only token (at least 32 characters) configured as the Supervisor secret with the same name. Do not use the Supervisor admin token.
 
 The collector calls only `GET /v1/supervisor/rlink-authorizations`. It matches the returned operator-attested telemetry-node binding to an observed R-LINK node and displays `supervisor_lease_active`. Worker IDs, scopes and lease expiry are not returned in public node snapshots. A Supervisor lease is not proof of the radio node's cryptographic identity and does not authorize radio transmit, relay, enrollment or configuration. The API response explicitly reports `identity_verified=false` and `radio_privileges_enabled=false`. If the feed is not configured or unavailable, the dashboard shows that status and keeps all nodes as observations.
+
+
+## Read API privacy boundary
+
+Unauthenticated snapshot reads return aggregate counts only. Detailed snapshot,
+gateway/node/channel inventory and SSE events require the room bearer token.
+For browser dashboards, use a trusted same-origin reverse proxy that injects
+the token from a server-side secret and overwrites any client-supplied
+Authorization header. Never put the token in browser code or EventSource URLs.
+The collector stores only the SHA-256 digest of the token. The public aggregate
+view does not include node, gateway, channel, route, event or lease identifiers.
