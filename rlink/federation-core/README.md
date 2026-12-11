@@ -23,6 +23,9 @@ Oscar, HR, RTile, gateway, and collector integration folders.
 - Transport-adapter conformance checks and a small `Fap1FrameAdapter` trait
   that route concrete adapter frames through the same validated FAP1 boundary;
   synthetic loopback tests exercise send/receive and reject-before-send behavior.
+- LTS1 lower-layer segmentation carries unchanged, complete FAP1 frames over
+  constrained MTUs, with bounded single-transfer reassembly and out-of-order
+  support. LTS1 segments are not application-level FAP1 fragments.
 - Separate identity descriptor kinds for node, device, interface, service,
   point, content, and issuer. Content identity requires a digest; a locator is
   only a retrieval hint.
