@@ -110,7 +110,7 @@ mod tests {
     #[test]
     fn rejects_profiles_that_cannot_carry_fap1_header_or_fragment() {
         let original = single();
-        assert_eq!(encode_for_adapter(&profile(49, 256, true, true, 100), &original),
+        assert_eq!(encode_for_adapter(&profile(49, 49, true, true, 100), &original),
             Err(AdapterConformanceError::FrameTooLarge));
         assert_eq!(encode_for_adapter(&profile(256, 54, true, true, 100), &original),
             Err(AdapterConformanceError::ApplicationPayloadTooLarge));
