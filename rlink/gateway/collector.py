@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Dependency-free R-LINK gateway collector. No radio drivers; gateways own all transports."""
-import hashlib, hmac, json, os, sqlite3, time, sys
+import hashlib, hmac, json, os, sqlite3, time, sys, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 from pathlib import Path
@@ -51,6 +51,42 @@ def clean_event(e,gid):
     if not x.get("event_id"):raise ValueError("event_id required")
     if not x.get("node_id") or not x.get("channel_id") or not x.get("transport"):raise ValueError("transport, node_id and channel_id required")
     return x
+
+def supervisor_authorizations():
+    base=os.environ.get("PHONECIAN_SUPERVISOR_URL","").rstrip("/")
+    token=os.environ.get("PHONECIAN_SUPERVISOR_ADMIN_TOKEN","")
+    if not base or not token:return {"status":"not_configured","nodes":[],"node_count":0,"identity_verified":False,"radio_privileges_enabled":False}
+    if not (base.startswith("https://") or base.startswith("http://127.0.0.1") or base.startswith("http://localhost")):
+        return {"status":"unavailable","nodes":[],"node_count":0,"identity_verified":False,"radio_privileges_enabled":False,"error":"HTTPS required"}
+    req=urllib.request.Request(base+"/v1/supervisor/rlink-authorizations",headers={"Authorization":"Bearer "+token,"Accept":"application/json"},method="GET")
+    try:
+        with urllib.request.urlopen(req,timeout=3) as response:
+            data=json.loads(response.read(128*1024))
+        if data.get("schema")!="phonecian-rlink-authorization-view/1" or not isinstance(data.get("nodes"),list):
+            raise ValueError("unexpected Supervisor response")
+        return {"status":"connected","nodes":data["nodes"],"node_count":len(data["nodes"]),"generated_at":data.get("generated_at"),"identity_verified":False,"radio_privileges_enabled":False}
+    except Exception:
+        return {"status":"unavailable","nodes":[],"node_count":0,"identity_verified":False,"radio_privileges_enabled":False,"error":"Supervisor authorization view unavailable"}
+
+def attach_supervisor_leases(nodes,view):
+    by_id={}
+    for item in view.get("nodes",[]) if view.get("status")=="connected" else []:
+        node_id=item.get("telemetry_node_id")
+        leases=item.get("active_leases") or []
+        if isinstance(node_id,str) and node_id and leases:
+            by_id[node_id]=item
+    for node in nodes:
+        item=by_id.get(str(node.get("node_id","")))
+        leases=item.get("active_leases",[]) if item else []
+        node["supervisor_lease_active"]=bool(leases)
+        if item:
+            node["supervisor_worker_id"]=item.get("worker_id")
+            node["supervisor_scopes"]=sorted({str(x.get("scope")) for x in leases if x.get("scope")})
+            node["supervisor_lease_expires_at"]=max((str(x.get("expires_at","")) for x in leases),default="")
+        # A Supervisor worker lease is not radio authorization or node identity proof.
+        node["authorized"]=False
+    return nodes
+
 class Handler(BaseHTTPRequestHandler):
     server_version="RLinkCollector/1"
     def log_message(self,fmt,*args):print("%s - %s"%(self.address_string(),fmt%args),flush=True)
@@ -92,6 +128,7 @@ class Handler(BaseHTTPRequestHandler):
         now=time.time();c=db()
         gateways=[json.loads(r["data"]) for r in c.execute("SELECT data FROM gateways")]
         nodes_raw=[json.loads(r["data"]) for r in c.execute("SELECT data FROM nodes")]
+        supervisor_view=supervisor_authorizations();attach_supervisor_leases(nodes_raw,supervisor_view)
         events_raw=[json.loads(r["data"]) for r in c.execute("SELECT data FROM events ORDER BY observed DESC LIMIT 100")]
         nodes=[public_record(x) for x in nodes_raw]
         events=[public_record(x) for x in events_raw]
@@ -112,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
         spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations WHERE observed>? ORDER BY observed DESC LIMIT 100",(now-3600,))]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
-        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes_raw,events_raw),"spectrum_observations":spectrum})
+        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes_raw,events_raw),"supervisor_authorization":{k:v for k,v in supervisor_view.items() if k!="nodes"},"spectrum_observations":spectrum})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
         last=int(parse_qs(urlparse(self.path).query).get("after",["0"])[0])
