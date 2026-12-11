@@ -5,8 +5,12 @@ still requires an explicit, reviewed mapping and approved=true before candidate
 binary tables are even generated. The returned bytes are proposals only.
 """
 from __future__ import annotations
-from rp13e_rules import Rule, compile_rules, parse_rules, authorize_opcode, ENTRY_COUNT
-from rp13e_fsm import Transition, compile_fsm, parse_fsm
+try:
+    from .rp13e_rules import Rule, compile_rules, parse_rules, authorize_opcode, ENTRY_COUNT
+    from .rp13e_fsm import Transition, compile_fsm, parse_fsm
+except ImportError:
+    from rp13e_rules import Rule, compile_rules, parse_rules, authorize_opcode, ENTRY_COUNT
+    from rp13e_fsm import Transition, compile_fsm, parse_fsm
 
 def _capability_statuses(interview: dict) -> dict[str, str]:
     statuses={}
