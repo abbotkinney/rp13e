@@ -192,8 +192,8 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_mixed_transfer_and_memory_over_limit() {
-        let a = segment_fap1_frame(&vec![1; 100], 80, [1; 16]).unwrap();
-        let b = segment_fap1_frame(&vec![2; 100], 80, [2; 16]).unwrap();
+        let a = segment_fap1_frame(&[1; 100], 80, [1; 16]).unwrap();
+        let b = segment_fap1_frame(&[2; 100], 80, [2; 16]).unwrap();
         let mut receiver = TransportReassembler::default();
         assert_eq!(receiver.insert(&a[0], 200), Ok(None));
         assert_eq!(receiver.insert(&a[0], 200), Err(SegmentationError::DuplicateSegment));
