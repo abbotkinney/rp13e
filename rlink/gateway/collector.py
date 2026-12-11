@@ -22,7 +22,9 @@ def sse_resume_cursor(path, last_event_id=None):
     except (TypeError,ValueError):
         try:cursor=int(query_cursor)
         except (TypeError,ValueError):cursor=0
-    return max(0,cursor)
+    if cursor < 0 or cursor > (2**63 - 1):
+        return 0
+    return cursor
 def token_map():
     try:return json.loads(os.environ.get("RLINK_GATEWAY_TOKEN_SHA256","{}"))
     except json.JSONDecodeError:return {}
