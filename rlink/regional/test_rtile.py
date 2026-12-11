@@ -1,0 +1,15 @@
+import unittest
+from rtile import encode_parent_tile,decode_parent_tile,normalize_node_location,capacity_summary
+class Tests(unittest.TestCase):
+ def test_roundtrip(self):
+  for p in [(0,0),(48,48),(3,41)]:self.assertEqual(decode_parent_tile(encode_parent_tile(*p)),p)
+ def test_reserved_and_range(self):
+  with self.assertRaises(ValueError):decode_parent_tile(b"\x10\x00")
+  with self.assertRaises(ValueError):encode_parent_tile(49,0)
+ def test_child(self):
+  self.assertEqual(normalize_node_location({"region_id":"socal","profile_version":1,"x":1,"y":2,"child_index":99})["precision"],"100m")
+ def test_capacity_does_not_invent_area(self):
+  n=[{"rtile":{"region_id":"r","tile_hex":"0001"}}]*2
+  s=capacity_summary(n,local_core_region_id="r",local_core_tile_ids=["0001"])
+  self.assertEqual(s["local_core"]["observed_nodes"],2);self.assertIsNone(s["local_core"]["area_sq_km"])
+if __name__=="__main__":unittest.main()
