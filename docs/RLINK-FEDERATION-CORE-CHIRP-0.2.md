@@ -62,7 +62,15 @@ that foundation.
    adapter profiles and reject undersized/unsupported profiles. This validates
    the profile contract only; it does not claim conformance of any physical
    transport, modem, radio, driver, or network path.
-9. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
+9. **LTS1 lower-layer segmentation:** complete encoded FAP1 frames may be split
+   into LTS1 transport segments when a link MTU is smaller than the FAP1 frame.
+   LTS1 has a 36-byte header, fixed per-transfer segment geometry, bounded
+   1 MiB reassembly, a 4096-segment ceiling, out-of-order support, duplicate
+   rejection, mixed-transfer rejection, and a terminal completed state. The
+   original FAP1 bytes are reconstructed exactly before FAP1 decoding. LTS1
+   is not cryptographic authentication, application fragmentation, durable
+   custody, or link delivery acknowledgement.
+10. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
    through independently verifiable result. Validation records evidence only;
    it does not mint rewards or global reputation.
 
