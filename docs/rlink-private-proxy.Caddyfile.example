@@ -47,5 +47,5 @@ lweb.example.com {
     }
 
     # No catch-all proxy: writes, outbox, enrollment and radio endpoints do not route.
-    respond /rlink/* 404
+    respond /rlink/* "Not Found" 404
 }
