@@ -7,11 +7,11 @@ the separate 13-byte RP13 data path.
 
 ## Mount
 
-Serve `lweb13-rlink-panel.js` from the LWeb13 static asset origin and proxy
+Serve `lweb13-rlink-panel.mjs` from the LWeb13 static asset origin and proxy
 `/rlink/*` to the R-LINK collector root. Then add this to the LWeb13 index:
 
 ```html
-<script type="module" src="/assets/lweb13-rlink-panel.js"></script>
+<script type="module" src="/assets/lweb13-rlink-panel.mjs"></script>
 <rlink-readonly-panel api-base="/rlink"></rlink-readonly-panel>
 ```
 
