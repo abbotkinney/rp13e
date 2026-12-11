@@ -12,6 +12,20 @@ DB=os.environ.get("RLINK_DB_PATH","/data/rlink.sqlite3")
 BIND=os.environ.get("RLINK_BIND","127.0.0.1")
 PORT=int(os.environ.get("RLINK_PORT","8787"))
 MAX_BODY=256*1024
+
+def sse_resume_cursor(path, last_event_id=None):
+    """Resolve SSE replay cursor, preferring the standard reconnect header."""
+    query_cursor=parse_qs(urlparse(path).query).get("after",["0"])[0]
+    raw=last_event_id if last_event_id not in (None,"") else query_cursor
+    try:
+        cursor=int(raw)
+    except (TypeError,ValueError):
+        try:cursor=int(query_cursor)
+        except (TypeError,ValueError):cursor=0
+    if cursor < 0 or cursor > (2**63 - 1):
+        return 0
+    return cursor
+
 # Hard release gate: deliberately not environment-overridable. No outbound radio
 # operations until signed lease enforcement and production security gates exist.
 PRIVILEGED_RADIO_OPERATIONS_ENABLED=False
@@ -167,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes_raw,events_raw),"supervisor_authorization":{k:v for k,v in supervisor_view.items() if k!="nodes"},"spectrum_observations":spectrum})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
-        last=int(parse_qs(urlparse(self.path).query).get("after",["0"])[0])
+        last=sse_resume_cursor(self.path,self.headers.get("Last-Event-ID"))
         try:
             deadline=time.time()+25
             while time.time()<deadline:
