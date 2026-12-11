@@ -156,6 +156,10 @@ mod tests {
         let encoded = encode_chirp(&input).unwrap();
         assert_eq!(&encoded[0..4], b"CHP2");
         assert_eq!(&encoded[4..8], &[0,2,1,1]);
+        let golden_hex = "434850320002010100000000000000000000000000000001000000000000000000000000000000020000000000000000000000000000000304040404040404040404040404040404010203040102030405060708111213141516171800020000000000000000000000000000000500000000000000000000000000000006";
+        let golden: Vec<u8> = (0..golden_hex.len()).step_by(2)
+            .map(|i| u8::from_str_radix(&golden_hex[i..i + 2], 16).unwrap()).collect();
+        assert_eq!(encoded, golden);
         assert_eq!(decode_chirp(&encoded).unwrap(), input);
         assert_eq!(encode_chirp(&decode_chirp(&encoded).unwrap()).unwrap(), encoded);
     }
