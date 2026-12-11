@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 pub mod wire;
 pub mod descriptor_wire;
+pub mod evidence_adapter_wire;
 
 pub const CHIRP_SCHEMA_VERSION: u16 = 2;
 
