@@ -1,4 +1,5 @@
-import unittest
+import pathlib,sys,unittest
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 from interview import interview
 class Fake:
  def list_tools(self):return [{"name":x} for x in ("list_nodes","query_metrics","send_message","run_shell")]
