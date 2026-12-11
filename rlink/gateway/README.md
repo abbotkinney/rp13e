@@ -1,6 +1,6 @@
 # R-LINK local gateway room
 
-This is a no-signup, no-paid-service local deployment. It uses Python's standard library and SQLite. The static room page is served by the collector at http://127.0.0.1:8787/ and reads /api/v1/snapshot plus /api/v1/events.
+This is a no-signup, no-paid-service local deployment. It uses Python's standard library and SQLite. The static room page is served by the collector at http://127.0.0.1:8787/. The public `/api/v1/snapshot` returns aggregate-only telemetry. Detailed inventories and operator views require the room token at `/api/v1/operator/snapshot`.
 
 ## Run with Docker
 From the repository root:
@@ -13,8 +13,18 @@ From the repository root:
 
 The compose file publishes only 127.0.0.1:8787. To expose it to gateway devices, bind a reverse proxy to a WireGuard interface address and require TLS plus gateway-scoped authentication. Do not publish this port to the public internet. Never put WireGuard private keys or gateway tokens in the browser or repository.
 
+## Public and operator data boundaries
+
+- Public `GET /api/v1/snapshot`: aggregate counts, bytes, active channels and observed transport types only. It does not return node IDs, gateway inventory, routes, spectrum samples or individual event records.
+- Public `GET /api/v1/events`: only events explicitly marked `privacy_class=public`, with gateway/node identifiers removed.
+- Operator `GET /api/v1/operator/snapshot` and inventory endpoints: require the room bearer token. Treat this token as an operator credential; do not distribute it in the public site.
+- `POST /api/v1/channels/{channel_id}/join`: requires the room token and returns an expiring subscription credential. `GET /api/v1/events?channel=...&subscription=...` streams only that channel and excludes private payload previews.
+- Message submission requires the room token and a gateway/channel/node explicitly marked send-enabled.
+
+The current v0.2 token model is a single operator/member credential, not a multi-user account system or per-member ACL. Per-member identity and permissions are a later milestone.
+
 ## Gateway event payload
-POST /api/v1/gateways/{gateway_id}/events with a gateway bearer token and JSON containing gateway metadata, nodes, channels, events and optional hardware observations. Traffic counters are deduplicated by event_id. Private/redacted payload previews are removed.
+POST /api/v1/gateways/{gateway_id}/events with a gateway bearer token and JSON containing gateway metadata, nodes, channels, events and optional hardware observations. Events are validated against the normalized R-LINK field contract, and traffic counters are deduplicated by event_id. Private/redacted payload previews are removed. Every gateway report is treated as a complete inventory snapshot; nodes/channels omitted from the next report are removed, and stale inventory expires after `RLINK_INVENTORY_TTL_SECONDS` (default 300 seconds).
 
 ## Sending
 The room token is entered into the page and held in memory only. POST /api/v1/messages creates an expiring outbox item. The gateway agent must poll GET /api/v1/gateways/{gateway_id}/outbox, re-authorize the destination and channel, and call its native stack. It then POSTs a receipt. The collector does not directly open BLE, KISS, RNode or radio hardware.
