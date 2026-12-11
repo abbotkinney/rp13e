@@ -1,0 +1,134 @@
+"""Independent Python encoders for the Rust CHIRP federation golden vectors.
+
+This deliberately uses only the Python standard library. It checks the
+published fixed-field layouts independently of the Rust implementation.
+Passing proves byte-layout agreement for these vectors, not cryptographic
+authentication, transport interoperability, or production readiness.
+"""
+import struct
+import unittest
+
+
+def ident(value: int) -> bytes:
+    return bytes(15) + bytes([value])
+
+
+def chirp_vector() -> bytes:
+    return (
+        b"CHP2"
+        + struct.pack(">HBB", 2, 1, 1)
+        + ident(1)
+        + ident(2)
+        + ident(3)
+        + bytes([4]) * 16
+        + struct.pack(">IQQH", 0x01020304, 0x0102030405060708, 0x1112131415161718, 2)
+        + ident(5)
+        + ident(6)
+    )
+
+
+def descriptor_vector() -> bytes:
+    return (
+        b"DSC2"
+        + struct.pack(">HBB", 1, 6, 3)
+        + ident(1)
+        + ident(2)
+        + ident(3)
+        + struct.pack(">IQQ", 0x01020304, 10, 100)
+        + bytes([4]) * 32
+        + struct.pack(">H", 1)
+        + b"x"
+    )
+
+
+def reverse_reference_vector() -> bytes:
+    return (
+        b"RREF"
+        + struct.pack(">HBB", 1, 17, 1)
+        + ident(1)
+        + ident(2)
+        + ident(3)
+        + ident(4)
+        + ident(5)
+        + struct.pack(">IQQ", 7, 10, 100)
+    )
+
+
+def adapter_profile_vector() -> bytes:
+    return (
+        b"APF1"
+        + struct.pack(">HB", 1, 0x17)
+        + ident(1)
+        + struct.pack(">HIII", 0x0203, 256, 200, 1024)
+    )
+
+
+def contribution_evidence_vector() -> bytes:
+    return (
+        b"EVD1"
+        + struct.pack(">HBB", 1, 4, 0)
+        + ident(1)
+        + ident(2)
+        + bytes([3]) * 32
+        + ident(4)
+        + ident(5)
+        + struct.pack(">IQ", 6, 7)
+        + bytes([8]) * 32
+    )
+
+
+class CrossLanguageGoldenVectors(unittest.TestCase):
+    def test_chirp_v2_matches_rust_golden_vector(self):
+        expected = (
+            "434850320002010100000000000000000000000000000001"
+            "000000000000000000000000000000020000000000000000"
+            "000000000000000304040404040404040404040404040404"
+            "01020304010203040506070811121314151617180002"
+            "000000000000000000000000000000050000000000000000"
+            "0000000000000006"
+        )
+        self.assertEqual(chirp_vector().hex(), expected)
+        self.assertEqual(len(chirp_vector()), 126)
+
+    def test_dsc2_matches_rust_golden_vector(self):
+        expected = (
+            "445343320001060300000000000000000000000000000001"
+            "000000000000000000000000000000020000000000000000"
+            "000000000000000301020304000000000000000a00000000"
+            "000000640404040404040404040404040404040404040404"
+            "040404040404040404040404000178"
+        )
+        self.assertEqual(descriptor_vector().hex(), expected)
+        self.assertEqual(len(descriptor_vector()), 111)
+
+    def test_rref_matches_rust_golden_vector(self):
+        expected = (
+            "525245460001110100000000000000000000000000000001"
+            "000000000000000000000000000000020000000000000000"
+            "000000000000000300000000000000000000000000000004"
+            "000000000000000000000000000000050000000700000000"
+            "0000000a0000000000000064"
+        )
+        self.assertEqual(reverse_reference_vector().hex(), expected)
+        self.assertEqual(len(reverse_reference_vector()), 108)
+
+    def test_apf1_matches_rust_golden_vector(self):
+        expected = "4150463100011700000000000000000000000000000001020300000100000000c800000400"
+        self.assertEqual(adapter_profile_vector().hex(), expected)
+        self.assertEqual(len(adapter_profile_vector()), 37)
+
+    def test_evd1_matches_rust_golden_vector(self):
+        expected = (
+            "455644310001040000000000000000000000000000000001"
+            "000000000000000000000000000000020303030303030303"
+            "030303030303030303030303030303030303030303030303"
+            "000000000000000000000000000000040000000000000000"
+            "000000000000000500000006000000000000000708080808"
+            "080808080808080808080808080808080808080808080808"
+        )
+        self.assertEqual(contribution_evidence_vector().hex(), expected)
+        self.assertEqual(len(contribution_evidence_vector()), 148)
+
+
+if __name__ == "__main__":
+    unittest.main()
