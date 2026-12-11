@@ -122,6 +122,9 @@ mod tests{
             max_application_payload_bytes:200,fragmentation:true,reassembly:true,max_reassembly_bytes:1024,
             link_ack:true,link_retry:false,duplicate_filter:true,streaming:false};
         let bytes=encode_adapter_profile(&value).unwrap();
+        let golden="4150463100011700000000000000000000000000000001020300000100000000c800000400";
+        let actual:String=bytes.iter().map(|b|format!("{${b}:02x}")).collect();
+        assert_eq!(actual,golden);
         assert_eq!(decode_adapter_profile(&bytes).unwrap(),value);
         let mut bad=bytes;bad[6]=0x80;
         assert_eq!(decode_adapter_profile(&bad),Err(EvidenceAdapterWireError::InvalidFlags));
@@ -133,9 +136,14 @@ mod tests{
             verifier:id(5),level:EvidenceLevel::DestinationReceipt,policy_version:6,observed_at_ms:7,evidence_digest:[8;32]};
         let bytes=encode_contribution_evidence(&value).unwrap();
         assert_eq!(bytes.len(),148);
+        let golden="45564431000104000000000000000000000000000000000100000000000000000000000000000002030303030303030303030303030303030303030303030303030303030303030300000000000000000000000000000004000000000000000000000000000000050000000600000000000000070808080808080808080808080808080808080808080808080808080808080808";
+        let actual:String=bytes.iter().map(|b|format!("{${b}:02x}")).collect();
+        assert_eq!(actual,golden);
         assert_eq!(decode_contribution_evidence(&bytes).unwrap(),value);
         let mut bad=bytes;bad[6]=0xff;
         assert_eq!(decode_contribution_evidence(&bad),Err(EvidenceAdapterWireError::InvalidEnum));
+        let mut reserved=encode_contribution_evidence(&value).unwrap();reserved[7]=1;
+        assert_eq!(decode_contribution_evidence(&reserved),Err(EvidenceAdapterWireError::InvalidFlags));
     }
 
     #[test]
