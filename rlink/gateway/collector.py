@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Dependency-free R-LINK gateway collector. No radio drivers; gateways own all transports."""
-import hashlib, hmac, json, os, sqlite3, time
-from rtile import normalize_node_location, capacity_summary
+import hashlib, hmac, json, os, sqlite3, time, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 from pathlib import Path
+# Resolve the shared regional codec in source checkout and container layouts.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "regional"))
+from rtile import normalize_node_location, capacity_summary
 
 DB=os.environ.get("RLINK_DB_PATH","/data/rlink.sqlite3")
 BIND=os.environ.get("RLINK_BIND","127.0.0.1")
