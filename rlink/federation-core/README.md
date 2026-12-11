@@ -20,9 +20,9 @@ Oscar, HR, RTile, gateway, and collector integration folders.
 - Per-authenticated-session transfer state machine with fixed TTLs, active
   transfer/byte quotas, bounded replay-ID retention, duplicate rejection and
   receiver-local progress/completion acknowledgements.
-- Transport-adapter conformance checks that enforce FAP1 frame/application
-  ceilings, fragmentation/reassembly capabilities, and receiver reassembly
-  capacity without pretending to test physical radios or links.
+- Transport-adapter conformance checks and a small `Fap1FrameAdapter` trait
+  that route concrete adapter frames through the same validated FAP1 boundary;
+  synthetic loopback tests exercise send/receive and reject-before-send behavior.
 - Separate identity descriptor kinds for node, device, interface, service,
   point, content, and issuer. Content identity requires a digest; a locator is
   only a retrieval hint.
