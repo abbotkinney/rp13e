@@ -10,6 +10,8 @@ services:
       RLINK_DB_PATH: /data/rlink.sqlite3
       RLINK_GATEWAY_TOKEN_SHA256: ${RLINK_GATEWAY_TOKEN_SHA256:?set SHA256 digests for gateway bearer tokens}
       RLINK_ROOM_TOKEN_SHA256: ${RLINK_ROOM_TOKEN_SHA256:?set SHA256 digest for room session token}
+      PHONECIAN_SUPERVISOR_URL: ${PHONECIAN_SUPERVISOR_URL:-}
+      PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN: ${PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN:-}
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
