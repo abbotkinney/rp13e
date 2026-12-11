@@ -53,7 +53,16 @@ that foundation.
    memory at this receiver. They are not durable-custody or application-delivery
    receipts. The caller must enforce session expiry, authentication, global
    session quotas, durable storage, and end-to-end acknowledgement semantics.
-8. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
+8. **Transport adapter conformance boundary:** sender and receiver helpers
+   validate each encoded FAP1 frame against the adapter's declared maximum
+   frame and application-payload sizes. Multi-fragment transfers require the
+   adapter to declare fragmentation; receiving multi-fragment transfers also
+   requires reassembly support and sufficient declared reassembly capacity.
+   Matrix tests pass the same canonical bytes through heterogeneous synthetic
+   adapter profiles and reject undersized/unsupported profiles. This validates
+   the profile contract only; it does not claim conformance of any physical
+   transport, modem, radio, driver, or network path.
+9. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
    through independently verifiable result. Validation records evidence only;
    it does not mint rewards or global reputation.
 
