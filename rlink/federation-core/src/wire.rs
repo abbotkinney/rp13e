@@ -198,11 +198,11 @@ mod tests {
         assert_eq!(encode_chirp(&invalid), Err(WireError::InvalidRecord));
 
         let mut encoded = encode_chirp(&record()).unwrap();
-        encoded[56..72].fill(0); // target-node ID follows the 56-byte fixed prefix.
+        encoded[40..56].fill(0); // target-node ID follows the 40-byte prefix when present.
         assert_eq!(decode_chirp(&encoded), Err(WireError::InvalidRecord));
 
         let mut encoded = encode_chirp(&record()).unwrap();
-        encoded[112..128].fill(0); // first descriptor reference.
+        encoded[94..110].fill(0); // first descriptor reference follows the optional target ID.
         assert_eq!(decode_chirp(&encoded), Err(WireError::InvalidRecord));
     }
 }
