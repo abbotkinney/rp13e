@@ -95,10 +95,10 @@ that was corrected and the final run passed.
 
 ## Next gates
 
-1. Add cross-language golden-vector verification for CHIRP, DSC2 and RREF.
+1. Complete: independent Python standard-library golden-vector parity now checks CHIRP, DSC2, RREF, APF1 and EVD1. Next, add decoder and malformed-input parity in a second language.
 2. Bind signed descriptors and references to authenticated session transcripts.
 3. Add durable registry/revocation persistence and privacy/retention policy.
-4. Define canonical evidence and adapter-profile formats only after confirming each adapter's real semantics.
+4. Define canonical rights/entitlement and credential formats only after the policy and issuer contracts are stable.
 5. Add queue/custody/contact-plan routing and conformance tests.
 6. Define evidence issuer, dispute, Sybil and collusion policy before any ledger
    can issue service credits.
