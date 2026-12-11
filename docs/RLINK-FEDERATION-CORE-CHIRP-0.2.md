@@ -33,7 +33,17 @@ that foundation.
    the minimum already-derived application payload across all segments.
    Contact windows gate availability; path selection chooses the lowest-cost
    currently available candidate that fits the payload.
-6. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
+6. **FAP1 application payload carrier:** a separate opaque-data frame with
+   session ID, transfer ID, total length, deterministic 16 KiB fragment
+   boundaries, fragment index/count, and exact payload bytes. Messages are
+   bounded to 1 MiB (64 fragments); decoders reject reserved flags, malformed
+   lengths, invalid identifiers, and invalid fragment geometry. The in-memory
+   reassembler rejects cross-session/transfer fragments and duplicates, and
+   preserves bytes while allowing out-of-order arrival. FAP1 does not
+   authenticate sessions, verify signatures, encrypt, parse, authorize, or
+   grant rights to the carried payload. The caller owns authenticated-session
+   validation, timeout/replay policy, concurrency quotas, and custody.
+7. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
    through independently verifiable result. Validation records evidence only;
    it does not mint rewards or global reputation.
 
@@ -77,8 +87,9 @@ that was corrected and the final run passed.
   cryptographic issuer trust.
 - Durable or distributed identity/reference registry.
 - Reverse indexes, pagination cursors, cache validators and callback delivery.
-- Fragmentation, bundle custody, store-carry-forward queues or actual route
-  forwarding.
+- Durable bundle custody, store-carry-forward queues, timeouts/replay policy,
+  per-peer concurrency quotas, or actual route forwarding. FAP1 provides only
+  bounded in-memory fragment framing/reassembly.
 - Dynamic measured routing costs, route hysteresis or scheduler.
 - Ledger persistence, dispute resolution, Sybil/collusion controls, reward
   issuance, service credits, FSC/FCV credentials, or blockchain integration.
@@ -97,7 +108,7 @@ that was corrected and the final run passed.
 ## Next gates
 
 1. Complete: independent Python standard-library golden-vector parity checks
-   CHIRP, DSC2, RREF, APF1 and EVD1. Next, add decoder and malformed-input
+   CHIRP, DSC2, RREF, APF1, EVD1 and FAP1. Next, add decoder and malformed-input
    parity in a second language.
 2. Bind signed descriptors and references to authenticated session transcripts.
 3. Add durable registry/revocation persistence and privacy/retention policy.
