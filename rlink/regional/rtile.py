@@ -20,11 +20,19 @@ def normalize_node_location(tile):
  child=tile.get("child_index")
  if child is not None and not 0<=int(child)<100:raise ValueError("child index must be 0..99")
  return {"region_id":region,"profile_version":1,"tile_hex":packed.hex(),"x":x,"y":y,"child_index":None if child is None else int(child),"precision":"100m" if child is not None else "1km"}
-def capacity_summary(nodes,*,local_core_region_id=None,local_core_tile_ids=None,target_min=300,target_max=500):
- counts=Counter()
- for n in nodes:
+def capacity_summary(nodes,events=(),*,local_core_region_id=None,local_core_tile_ids=None,target_min=300,target_max=500):
+ # Merge node inventory and event sightings by gateway+node so traffic frequency never inflates node count.
+ unique={}
+ for n in list(nodes)+list(events):
   loc=n.get("rtile")
-  if isinstance(loc,dict) and loc.get("region_id") and loc.get("tile_hex"):counts[(loc["region_id"],loc["tile_hex"])]+=1
+  if not isinstance(loc,dict) or not loc.get("region_id") or not loc.get("tile_hex"):continue
+  ident=(str(n.get("gateway_id","")),str(n.get("node_id","")))
+  if ident[1] and ident in unique:
+   # retain the latest supplied tile record, but do not count repeated messages.
+   unique[ident]=loc
+  else:
+   unique[ident if ident[1] else ("anonymous",str(len(unique)))]=loc
+ counts=Counter((v["region_id"],v["tile_hex"]) for v in unique.values())
  tiles=set(local_core_tile_ids or [])
  local=sum(v for (r,t),v in counts.items() if local_core_region_id==r and t in tiles)
  return {"schema":"rlink-regional-capacity/1","observed_nodes":sum(counts.values()),"distinct_observed_tiles":len(counts),"local_core":{"region_id":local_core_region_id,"measured_tile_count":len(tiles),"observed_nodes":local,"hypothesis_min":target_min,"hypothesis_max":target_max,"target_is_met":local>=target_min if tiles else None,"area_sq_km":None,"density_per_sq_km":None,"note":"Area and density require an operator-measured local-core boundary."},"tiles":[{"region_id":r,"tile_hex":t,"observed_nodes":v} for (r,t),v in sorted(counts.items())],"trust_note":"Observed counts are not enrolled, qualified, authorized, available, or unique physical people."}
