@@ -11,4 +11,7 @@ class Tests(unittest.TestCase):
   self.assertTrue(required.issubset(x["required_for_public_enrollment"]))
   self.assertTrue(required.issubset(x["required_for_privileged_radio_operations"]))
   self.assertTrue(required.issubset(x["gates"]))
+  dashboard={"private_inventory_authentication","authenticated_sse","reverse_proxy_server_side_token_injection","public_aggregate_redaction"}
+  self.assertTrue(dashboard.issubset(x["gates"]))
+  self.assertTrue(dashboard.issubset(x["required_for_public_dashboard"]))
 if __name__=="__main__":unittest.main()
