@@ -38,3 +38,18 @@ privileged radio operations remain false. A passing software test cannot
 change a release gate. Production identity, approved AEAD/key agreement,
 nonce/replay safety, revocation, secure deployment, backup/recovery and
 independent security review remain required.
+
+## Phonecian Supervisor read-only view
+
+The collector can optionally call Phonecian Supervisor
+`GET /v1/supervisor/rlink-authorizations` using the dedicated
+`PHONECIAN_SUPERVISOR_RLINK_READ_TOKEN` (not the admin token). The response
+joins operator-attested telemetry-node bindings to active, unexpired leases.
+R-LINK displays a boolean `supervisor_lease_active` and feed health. It removes
+worker IDs, lease IDs, scopes and expiry from public node records.
+
+This proves only that the Supervisor has an active lease associated with the
+operator-bound telemetry ID. It does not prove the observed radio peer owns
+that identity key. The view explicitly sets `identity_verified=false` and
+`radio_privileges_enabled=false`; radio-authorized count remains zero while
+the security release gates are closed.
