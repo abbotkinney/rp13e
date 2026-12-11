@@ -6,6 +6,12 @@ It does not change RP13 v1's 13-byte frame and does not open enrollment.
 ## LWeb13
 The LWeb13 browser consumes R-LINK's `GET /api/v1/snapshot` and
 `GET /api/v1/events` (SSE) via a same-origin reverse proxy at `/rlink`.
+Unauthenticated snapshot requests return aggregate-only counts; detailed
+snapshot data, gateway/node/channel inventory and SSE require the private room
+token. The reverse proxy must inject the bearer token from a server-side secret;
+never place the token in browser JavaScript, HTML, local storage or an
+EventSource query string. If the proxy does not inject the token, the panel
+receives only the public aggregate summary and private SSE is rejected.
 The panel is read-only. The old RP13 WebSocket remains the separate 13-byte
 binary transport. Cross-origin deployments require an explicit CORS policy.
 
@@ -69,3 +75,20 @@ adapter/outbox implementation still needs cryptographically verified
 Phonecian lease enforcement and per-action R-LINK admission before it can be
 considered for transmit. PR #19 does not modify that independently owned
 workstream.
+
+
+## Inventory confidentiality and dashboard proxy
+
+Unauthenticated `/api/v1/snapshot` returns only aggregate gateway, node and
+traffic counts. Detailed snapshot data and the `/api/v1/gateways`,
+`/api/v1/nodes`, `/api/v1/channels` and SSE `/api/v1/events` endpoints
+require the room bearer token. Configure the trusted reverse proxy to inject
+`Authorization: Bearer <server-side-secret>` for the private `/rlink/`
+upstream. The plaintext token belongs only in the proxy's secret store; the
+collector stores only its SHA-256 digest. Do not expose the token to the browser
+or place it in an EventSource URL.
+
+This protects the HTTP boundary only when the proxy itself is private,
+HTTPS-only, and configured to overwrite client-supplied Authorization headers.
+Public dashboard release remains gated until those deployment properties are
+independently checked.
