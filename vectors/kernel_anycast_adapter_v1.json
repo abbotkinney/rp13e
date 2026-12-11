@@ -1,0 +1,103 @@
+{
+  "schema": "rp13e.kernel-anycast-conformance/1",
+  "cases": [
+    {
+      "id": "local-handler",
+      "sender_id": 258,
+      "tpl_id": 4,
+      "btn_id": 2,
+      "args_hex": "ff02010203040506",
+      "profile": "anycast-action-v1",
+      "handlers": [
+        65282
+      ],
+      "relay_eligible": false,
+      "expected": {
+        "kind": "anycast",
+        "destination": 65282,
+        "sub_arg_hex": "010203040506",
+        "route": "local-handler"
+      }
+    },
+    {
+      "id": "relay-unchanged",
+      "sender_id": 258,
+      "tpl_id": 4,
+      "btn_id": 2,
+      "args_hex": "ff02010203040506",
+      "profile": "anycast-action-v1",
+      "handlers": [],
+      "relay_eligible": true,
+      "expected": {
+        "kind": "anycast",
+        "destination": 65282,
+        "sub_arg_hex": "010203040506",
+        "route": "forward-unchanged"
+      }
+    },
+    {
+      "id": "no-handler-drop",
+      "sender_id": 258,
+      "tpl_id": 4,
+      "btn_id": 2,
+      "args_hex": "ff02010203040506",
+      "profile": "anycast-action-v1",
+      "handlers": [],
+      "relay_eligible": false,
+      "expected": {
+        "kind": "anycast",
+        "destination": 65282,
+        "sub_arg_hex": "010203040506",
+        "route": "drop-prereq-mismatch"
+      }
+    },
+    {
+      "id": "opaque-preserved",
+      "sender_id": 258,
+      "tpl_id": 4,
+      "btn_id": 3,
+      "args_hex": "ff02010203040506",
+      "profile": "opaque-arg-v1",
+      "handlers": [],
+      "relay_eligible": true,
+      "expected": {
+        "kind": "opaque",
+        "opaque_arg_hex": "ff02010203040506",
+        "route": "not-applicable"
+      }
+    },
+    {
+      "id": "invalid-sender",
+      "sender_id": 65282,
+      "tpl_id": 4,
+      "btn_id": 2,
+      "args_hex": "ff02010203040506",
+      "profile": "anycast-action-v1",
+      "handlers": [],
+      "relay_eligible": false,
+      "expected_error": "DROP_BAD_ID"
+    },
+    {
+      "id": "invalid-destination",
+      "sender_id": 258,
+      "tpl_id": 4,
+      "btn_id": 2,
+      "args_hex": "0102616263646566",
+      "profile": "anycast-action-v1",
+      "handlers": [],
+      "relay_eligible": false,
+      "expected_error": "DROP_BAD_ID"
+    },
+    {
+      "id": "unknown-schema",
+      "sender_id": 258,
+      "tpl_id": 4,
+      "btn_id": 9,
+      "args_hex": "ff02010203040506",
+      "profile": null,
+      "handlers": [],
+      "relay_eligible": false,
+      "expected_error": "DROP_PREREQ_MISMATCH"
+    }
+  ]
+}
