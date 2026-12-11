@@ -44,12 +44,16 @@ that foundation.
 - Contact-window rejection and alternate-path selection.
 - Evidence validation.
 
-GitHub Actions run [#8](https://github.com/abbotkinney/rp13e/actions/runs/48682303468)
-passed all 6 tests and Clippy on the pre-duplicate-ID test revision. The
-follow-up duplicate-ID regression test was then added; its CI run is pending.
-The stacked R-LINK foundation workflow [#512](https://github.com/abbotkinney/rp13e/actions/runs/48682303565)
+GitHub Actions run [#9](https://github.com/abbotkinney/rp13e/actions/runs/48682382288)
+passed all 7 unit tests and Clippy, including the duplicate-reference-ID
+regression. The stacked R-LINK foundation workflow [#512](https://github.com/abbotkinney/rp13e/actions/runs/48682303565)
 also passed Rust tests, Clippy, table validation, Python gateway tests, C99
 header checks, and collector container smoke checks on this PR head.
+
+The first isolated-crate CI attempt exposed that Cargo treated this crate as
+part of the repository root workspace; an explicit local `[workspace]`
+boundary fixed that. The next run found one Clippy test-only clone warning;
+that was corrected and the final run passed.
 
 ## Explicitly not implemented
 
