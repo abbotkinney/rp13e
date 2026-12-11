@@ -1,9 +1,15 @@
 """R13 Tile (RTile) metadata and observation-only capacity summaries."""
 from collections import Counter
+import re
 PARENT_CELLS=49
+def _strict_int(value,name):
+ if isinstance(value,bool) or not isinstance(value,int):raise ValueError(f"{name} must be an integer")
+ return value
+
 def encode_parent_tile(x,y):
- if not (0<=int(x)<PARENT_CELLS and 0<=int(y)<PARENT_CELLS):raise ValueError("tile x/y must be 0..48")
- return ((int(x)<<6)|int(y)).to_bytes(2,"big")
+ x=_strict_int(x,"tile x");y=_strict_int(y,"tile y")
+ if not (0<=x<PARENT_CELLS and 0<=y<PARENT_CELLS):raise ValueError("tile x/y must be 0..48")
+ return ((x<<6)|y).to_bytes(2,"big")
 def decode_parent_tile(raw):
  if not isinstance(raw,(bytes,bytearray)) or len(raw)!=2:raise ValueError("tile must be 2 bytes")
  v=int.from_bytes(raw,"big")
@@ -13,13 +19,18 @@ def decode_parent_tile(raw):
  return x,y
 def normalize_node_location(tile):
  if not isinstance(tile,dict):raise ValueError("rtile must be object")
- if int(tile.get("profile_version",0))!=1:raise ValueError("unsupported grid profile")
- region=str(tile.get("region_id",""))
- if not region or len(region)>48:raise ValueError("region_id required")
- x,y=int(tile["x"]),int(tile["y"]);packed=encode_parent_tile(x,y)
+ profile_version=_strict_int(tile.get("profile_version",0),"profile_version")
+ if profile_version!=1:raise ValueError("unsupported grid profile")
+ region=tile.get("region_id")
+ if not isinstance(region,str):raise ValueError("region_id must be a string")
+ region=region.strip()
+ if not region or len(region)>48 or not re.fullmatch(r"[A-Za-z0-9._-]+",region):raise ValueError("region_id must be 1..48 safe identifier characters")
+ x=_strict_int(tile.get("x"),"tile x");y=_strict_int(tile.get("y"),"tile y");packed=encode_parent_tile(x,y)
  child=tile.get("child_index")
- if child is not None and not 0<=int(child)<100:raise ValueError("child index must be 0..99")
- return {"region_id":region,"profile_version":1,"tile_hex":packed.hex(),"x":x,"y":y,"child_index":None if child is None else int(child),"precision":"100m" if child is not None else "1km"}
+ if child is not None:
+  child=_strict_int(child,"child_index")
+  if not 0<=child<100:raise ValueError("child index must be 0..99")
+ return {"region_id":region,"profile_version":1,"tile_hex":packed.hex(),"x":x,"y":y,"child_index":child,"precision":"100m" if child is not None else "1km"}
 def capacity_summary(nodes,events=(),*,local_core_region_id=None,local_core_tile_ids=None,target_min=300,target_max=500):
  # Merge node inventory and event sightings by gateway+node so traffic frequency never inflates node count.
  unique={}
