@@ -118,6 +118,7 @@ impl TransferSession {
         for id in expired {
             if let Some(state) = self.active.remove(&id) {
                 self.active_bytes = self.active_bytes.saturating_sub(state.total_len);
+                self.completed.insert(id, now_ms.saturating_add(self.policy.replay_window_ms));
             }
         }
         self.completed.retain(|_, expires| now_ms < *expires);
@@ -224,6 +225,18 @@ mod tests {
     }
 
     #[test]
+    fn active_transfer_count_is_enforced() {
+        let policy = TransferPolicy { max_active_transfers: 1,
+            ..TransferPolicy::default() };
+        let mut session = TransferSession::new([7;16], policy).unwrap();
+        let data = vec![0x33; MAX_FRAGMENT_BYTES + 1];
+        let first = frag(8, 0, 2, data[..MAX_FRAGMENT_BYTES].to_vec(), data.len());
+        let second = frag(9, 0, 2, data[..MAX_FRAGMENT_BYTES].to_vec(), data.len());
+        assert!(!session.accept_fragment(first, 0).unwrap().ack.complete);
+        assert_eq!(session.accept_fragment(second, 1), Err(TransferError::ActiveTransferLimit));
+    }
+
+    #[test]
     fn expires_incomplete_transfer_and_releases_quota() {
         let policy = TransferPolicy { transfer_ttl_ms: 5, ..TransferPolicy::default() };
         let mut session = TransferSession::new([7;16], policy).unwrap();
@@ -234,6 +247,8 @@ mod tests {
         let next = frag(4, 0, 1, b"x".to_vec(), 1);
         assert!(session.accept_fragment(next, 15).unwrap().ack.complete);
         assert_eq!(session.active_bytes(), 0);
+        let reused = frag(3, 0, 2, data[..MAX_FRAGMENT_BYTES].to_vec(), data.len());
+        assert_eq!(session.accept_fragment(reused, 16), Err(TransferError::Replay));
     }
 
     #[test]
