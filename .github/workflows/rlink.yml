@@ -2,7 +2,7 @@ name: R-LINK foundation checks
 
 on:
   push:
-    branches: ["feat/rlink-foundation", "feat/rlink-hr-oscar-rtile-integration-v1", "main"]
+    branches: ["feat/rlink-foundation", "feat/rlink-hr-oscar-rtile-integration-v1", "feat/lweb13-rlink-readonly-panel-v1", "main"]
     paths:
       - "Cargo.toml"
       - "rlink/**"
