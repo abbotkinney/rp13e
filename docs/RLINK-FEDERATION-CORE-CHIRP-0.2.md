@@ -37,12 +37,17 @@ that foundation.
    through independently verifiable result. Validation records evidence only;
    it does not mint rewards or global reputation.
 
+## Wire format reference
+
+The fixed CHIRP v2 record layout and canonical golden vector are documented in
+[CHIRP-V2-CANONICAL-WIRE.md](CHIRP-V2-CANONICAL-WIRE.md).
+
 ## Tests added
 
 - CHIRP schema, nonce, and lifetime rejection.
 - Canonical CHIRP wire round-trip, deterministic re-encoding, fixed field
-  ordering, unsupported version, reserved flags, truncation/trailing bytes,
-  duplicate reference and zero-nonce rejection.
+  ordering and golden bytes; unsupported version, reserved flags,
+  truncation/trailing bytes, duplicate reference and zero-nonce rejection.
 - Content descriptor digest required even when a locator exists.
 - Reverse-reference duplicate-ID, context mismatch, dictionary epoch mismatch,
   and tombstone/revocation rejection.
@@ -52,8 +57,9 @@ that foundation.
 
 GitHub Actions run [#9](https://github.com/abbotkinney/rp13e/actions/runs/48682382288)
 passed all 7 domain-model tests and Clippy, including the duplicate-reference-ID
-regression. The canonical wire codec and its additional tests were added after
-that run; their CI result is pending. The stacked R-LINK foundation workflow
+regression. The canonical wire codec, fixed golden byte vector and strict decoder tests
+were added afterward. Federation core run [#19](https://github.com/abbotkinney/rp13e/actions/runs/48682642139)
+passed all 10 tests and Clippy. The stacked R-LINK foundation workflow
 [#512](https://github.com/abbotkinney/rp13e/actions/runs/48682303565) also
 passed Rust tests, Clippy, table validation, Python gateway tests, C99 header
 checks, and collector container smoke checks on the earlier PR head.
