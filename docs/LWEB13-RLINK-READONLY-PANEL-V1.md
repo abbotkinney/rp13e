@@ -51,6 +51,8 @@ mount instructions, but does not claim the actual LWeb13 index has been
 modified. Mounting it requires the authoritative index path/repository to be
 available.
 
+The repository CI workflow runs the panel tests on the PR head alongside the R-LINK checks. A passing panel test does not certify a live LWeb13 deployment or a production collector.
+
 ## Local test
 
 ```sh
