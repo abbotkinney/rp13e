@@ -118,7 +118,7 @@ mod tests{
 
     #[test]
     fn adapter_profile_codec_round_trips_and_rejects_reserved_flags(){
-        let value=AdapterProfileV1{adapter_id:id(1),transport_kind:2,max_frame_bytes:256,
+        let value=AdapterProfileV1{adapter_id:id(1),transport_kind:0x0203,max_frame_bytes:256,
             max_application_payload_bytes:200,fragmentation:true,reassembly:true,max_reassembly_bytes:1024,
             link_ack:true,link_retry:false,duplicate_filter:true,streaming:false};
         let bytes=encode_adapter_profile(&value).unwrap();
