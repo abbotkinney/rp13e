@@ -194,20 +194,23 @@ class Handler(BaseHTTPRequestHandler):
         c=db();now=time.time();gateway=data.get("gateway",{"gateway_id":gid,"authorized":True})
         if gateway.get("gateway_id")!=gid:return self.send_json(400,{"error":"gateway_id mismatch"})
         gateway["gateway_id"]=gid;gateway["authorized"]=True;gateway["updated_epoch"]=now
+        gateway["reported_send_enabled"]=bool(gateway.get("send_enabled",False));gateway["send_enabled"]=False
         gateway.setdefault("endpoint_id",gid);gateway["last_seen"]=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now))
-        gateway.setdefault("overlay","local");gateway.setdefault("receive_enabled",True);gateway.setdefault("send_enabled",False);gateway.setdefault("capabilities",["receive"])
+        gateway.setdefault("overlay","local");gateway.setdefault("receive_enabled",True);gateway.setdefault("capabilities",["receive"])
         if gateway.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss"):return self.send_json(400,{"error":"gateway transport must be explicitly declared"})
         c.execute("INSERT OR REPLACE INTO gateways VALUES(?,?,?)",(gid,json.dumps(gateway),now))
         for n in data.get("nodes",[]):
             n["gateway_id"]=gid;n["transport"]=gateway.get("transport","unknown");n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","")
             # Gateway-reported observations never confer enrollment or authority.
             n["discovery_state"]="observed";n["enrolled"]=False;n["qualified"]=False;n["authorized"]=False
+            n["reported_send_enabled"]=bool(n.get("send_enabled",False));n["send_enabled"]=False
             if n.get("rtile") is not None:n["rtile"]=normalize_node_location(n["rtile"])
             elif n.get("tile_x") is not None and n.get("tile_y") is not None:
                 n["rtile"]=normalize_node_location({"region_id":n.get("region_id"),"profile_version":n.get("grid_profile_version",1),"x":n["tile_x"],"y":n["tile_y"],"child_index":n.get("child_index")})
             c.execute("INSERT OR REPLACE INTO nodes VALUES(?,?,?,?)",(str(n["node_id"]),gid,json.dumps(n),now))
         for ch in data.get("channels",[]):
             ch["gateway_id"]=gid;ch["transport"]=gateway.get("transport",ch.get("transport","unknown"))
+            ch["reported_send_enabled"]=bool(ch.get("send_enabled",False));ch["send_enabled"]=False
             c.execute("INSERT OR REPLACE INTO channels VALUES(?,?,?,?)",(str(ch["channel_id"]),gid,json.dumps(ch),now))
         inserted=0
         try:
