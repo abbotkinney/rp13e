@@ -2,7 +2,7 @@ name: R-LINK foundation checks
 
 on:
   push:
-    branches: ["feat/rlink-foundation", "feat/rlink-hr-oscar-rtile-integration-v1", "main"]
+    branches: ["feat/rlink-foundation", "feat/rlink-hr-oscar-rtile-integration-v1", "feat/lweb13-rlink-readonly-panel-v1", "main"]
     paths:
       - "Cargo.toml"
       - "rlink/**"
@@ -41,6 +41,8 @@ jobs:
         run: python3 -m unittest discover -s rlink/regional -p 'test_*.py'
       - name: Test closed security gates
         run: python3 -m unittest discover -s rlink/governance -p 'test_*.py'
+      - name: Test LWeb13 read-only panel
+        run: node --test rlink/ui/test_lweb13_rlink_panel.mjs
       - name: Check C99 headers
         run: gcc -std=c99 -Wall -Wextra -Werror -Irlink/include -fsyntax-only rlink/tools/header_smoke.c
       - name: Build and smoke-test collector container
