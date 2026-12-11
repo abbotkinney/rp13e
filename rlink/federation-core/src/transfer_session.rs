@@ -237,6 +237,18 @@ mod tests {
     }
 
     #[test]
+    fn active_byte_quota_is_enforced() {
+        let policy = TransferPolicy { max_active_transfers: 4,
+            max_active_bytes: MAX_FRAGMENT_BYTES + 1, ..TransferPolicy::default() };
+        let mut session = TransferSession::new([7;16], policy).unwrap();
+        let data = vec![0x22; MAX_FRAGMENT_BYTES + 1];
+        let first = frag(10, 0, 2, data[..MAX_FRAGMENT_BYTES].to_vec(), data.len());
+        let second = frag(11, 0, 2, data[..MAX_FRAGMENT_BYTES].to_vec(), data.len());
+        assert!(!session.accept_fragment(first, 0).unwrap().ack.complete);
+        assert_eq!(session.accept_fragment(second, 1), Err(TransferError::ActiveByteLimit));
+    }
+
+    #[test]
     fn expires_incomplete_transfer_and_releases_quota() {
         let policy = TransferPolicy { transfer_ttl_ms: 5, ..TransferPolicy::default() };
         let mut session = TransferSession::new([7;16], policy).unwrap();
@@ -261,8 +273,8 @@ mod tests {
         let second = frag(6, 0, 1, b"b".to_vec(), 1);
         assert_eq!(session.accept_fragment(second.clone(), 11), Err(TransferError::CompletedCacheFull));
         assert!(session.accept_fragment(second, 15).unwrap().ack.complete);
-        assert_eq!(TransferSession::new([7;16], TransferPolicy {
+        assert!(matches!(TransferSession::new([7;16], TransferPolicy {
             max_active_transfers: 0, ..TransferPolicy::default()
-        }), Err(TransferError::InvalidPolicy));
+        }), Err(TransferError::InvalidPolicy)));
     }
 }
