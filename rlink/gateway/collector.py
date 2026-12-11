@@ -35,7 +35,7 @@ def db():
     """)
     return c
 def clean_event(e,gid):
-    allowed={"event_id","transport","gateway_id","node_id","destination_id","channel_id","channel_label","preset","direction","observed_at","payload_bytes","delivery_state","rssi_dbm","snr_db","hop_count","message_kind","privacy_class","payload_preview","region_id","tile_x","tile_y","child_index","grid_profile_version"}
+    allowed={"event_id","transport","gateway_id","node_id","destination_id","channel_id","channel_label","preset","direction","observed_at","payload_bytes","delivery_state","rssi_dbm","snr_db","hop_count","message_kind","privacy_class","payload_preview","region_id","tile_x","tile_y","child_index","grid_profile_version","rtile"}
     x={k:v for k,v in e.items() if k in allowed}
     x["gateway_id"]=gid
     x["privacy_class"]=x.get("privacy_class","redacted")
@@ -45,7 +45,8 @@ def clean_event(e,gid):
     x.setdefault("payload_bytes",0);x.setdefault("delivery_state","observed")
     x["payload_bytes"]=int(x["payload_bytes"])
     if x["payload_bytes"]<0 or x["payload_bytes"]>65535:raise ValueError("payload_bytes out of range")
-    if "tile_x" in x or "tile_y" in x:
+    if x.get("rtile") is not None:x["rtile"]=normalize_node_location(x["rtile"])
+    elif "tile_x" in x or "tile_y" in x:
         x["rtile"]=normalize_node_location({"region_id":x.get("region_id"),"profile_version":x.get("grid_profile_version",1),"x":x.get("tile_x"),"y":x.get("tile_y"),"child_index":x.get("child_index")})
     if not x.get("event_id"):raise ValueError("event_id required")
     if not x.get("node_id") or not x.get("channel_id") or not x.get("transport"):raise ValueError("transport, node_id and channel_id required")
@@ -107,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations WHERE observed>? ORDER BY observed DESC LIMIT 100",(now-3600,))]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
-        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes),"spectrum_observations":spectrum})
+        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes,events),"spectrum_observations":spectrum})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
         last=int(parse_qs(urlparse(self.path).query).get("after",["0"])[0])
