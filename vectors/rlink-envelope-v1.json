@@ -1,0 +1,74 @@
+{
+  "schema": "rlink-envelope-v1-fixtures",
+  "status": "reference-fixtures-not-conformance-results",
+  "canonicalization": {
+    "same_logical_input_same_inner_frame": true,
+    "security_wrapper_may_vary_by_counter_and_tag": true,
+    "table_and_dictionary_versions_are_inputs": true
+  },
+  "profiles": [
+    {
+      "id": "rp13-v1",
+      "wire_length": 13,
+      "security": "none-native",
+      "compatibility": "unchanged-existing-frame",
+      "warning": "RP13 v1 has no native authentication or encryption."
+    },
+    {
+      "id": "rp13e-x256-experimental",
+      "wire_length": 19,
+      "outer_header_offset": 0,
+      "counter_offset": 1,
+      "counter_length": 2,
+      "inner_frame_offset": 3,
+      "inner_frame_length": 13,
+      "tag_offset": 16,
+      "tag_length": 3,
+      "tag_algorithm": "keyed-BLAKE2s-24",
+      "status": "experimental-not-approved-for-semi-public-enrollment"
+    }
+  ],
+  "vectors": [
+    {
+      "id": "rp13e-x256-existing-valid-inner",
+      "profile": "rp13e-x256-experimental",
+      "inner_frame_hex": "23000a0101ff80000200030004",
+      "table_hash_hex": "fb180345",
+      "dictionary_crc32_hex": "937dc353",
+      "counter": 1,
+      "expected_wire_hex": "43000123000a0101ff80000200030004a809b6",
+      "expected_result": "ACCEPT",
+      "source": "existing golden_vectors_x64_x256.json; research-only"
+    },
+    {
+      "id": "rp13e-x256-replay",
+      "profile": "rp13e-x256-experimental",
+      "inner_frame_hex": "23000a0101ff80000200030004",
+      "counter": 1,
+      "initial_last_rx_counter": 1,
+      "expected_result": "DROP_REPLAY"
+    },
+    {
+      "id": "rp13e-x256-downgrade",
+      "profile": "rp13e-x256-experimental",
+      "raw_legacy_frame_hex": "23000a0101ff80000200030004",
+      "peer_requires_rp13e": true,
+      "expected_result": "DROP_AUTH_FAILED"
+    },
+    {
+      "id": "rp13e-x256-tamper",
+      "profile": "rp13e-x256-experimental",
+      "correct_tag_hex": "a809b6",
+      "tampered_tag_hex": "a909b6",
+      "expected_result": "DROP_AUTH_FAILED"
+    }
+  ],
+  "conformance_requirements": [
+    "Decode exact 13-byte inner frame without truncation.",
+    "Verify selected profile explicitly; do not auto-detect from payload bytes.",
+    "Reject wrong dictionary/table profile.",
+    "Reject replay and downgrade for peers requiring RP13E.",
+    "Do not claim production security based on the 24-bit tag.",
+    "Run identical fixtures in every implemented runtime and retain actual CI output."
+  ]
+}

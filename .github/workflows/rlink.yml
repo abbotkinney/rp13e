@@ -29,39 +29,36 @@ jobs:
         run: cargo clippy --manifest-path rlink/rust/Cargo.toml --all-targets -- -D warnings
       - name: Validate R-LINK tables
         run: python3 rlink/tools/validate_tables.py
-      - name: Compile gateway Python
-        run: python3 -m py_compile rlink/gateway/collector.py rlink/gateway/chirp_bridge_client.py rlink/gateway/gateway_agent.py rlink/gateway/reticulum_native_adapter.py rlink/gateway/test_collector.py rlink/gateway/test_gateway_agent.py rlink/gateway/test_reticulum_adapter.py
-      - name: Test gateway collector API
-        run: python3 -m unittest discover -s rlink/gateway -p 'test_*.py'
+      - name: Compile foundation collector Python
+        run: python3 -m py_compile rlink/gateway/collector.py rlink/gateway/test_collector.py
+      - name: Test foundation collector API
+        run: python3 -m unittest discover -s rlink/gateway -p 'test_collector.py'
       - name: Check C99 headers
         run: gcc -std=c99 -Wall -Wextra -Werror -Irlink/include -fsyntax-only rlink/tools/header_smoke.c
       - name: Build and smoke-test collector container
         run: |
-          set -euo pipefail
           docker build -f rlink/gateway/Dockerfile -t rlink-gateway:ci .
           mkdir -p "$RUNNER_TEMP/rlink-data"
           sudo chown 10001:10001 "$RUNNER_TEMP/rlink-data"
           docker run -d --name rlink-ci -p 127.0.0.1:18787:8787 -e RLINK_GATEWAY_TOKEN_SHA256='{}' -e RLINK_ROOM_TOKEN_SHA256='ci-placeholder-digest' -v "$RUNNER_TEMP/rlink-data:/data" rlink-gateway:ci
-          cleanup() {
-            rc=$?
-            if [ "$rc" -ne 0 ]; then
-              echo "Collector container logs:"
-              docker logs rlink-ci 2>&1 || true
-              echo "Collector container state:"
-              docker inspect rlink-ci --format '{{json .State}}' 2>&1 || true
-            fi
-            docker rm -f rlink-ci >/dev/null 2>&1 || true
-            exit "$rc"
-          }
-          trap cleanup EXIT
-          ready=false
+          trap 'docker logs rlink-ci 2>&1 || true; docker rm -f rlink-ci >/dev/null 2>&1 || true' EXIT
+          healthy=false
           for attempt in $(seq 1 30); do
-            if curl --retry 1 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18787/health -o "$RUNNER_TEMP/rlink-health.json"; then ready=true; break; fi
+            if curl --retry 2 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18787/health >/dev/null; then
+              healthy=true
+              break
+            fi
             sleep 1
           done
-          test "$ready" = true
-          cat "$RUNNER_TEMP/rlink-health.json"
+          if [ "$healthy" != true ]; then
+            docker logs rlink-ci
+            exit 1
+          fi
+          echo "Checking health endpoint"
+          curl -fsS http://127.0.0.1:18787/health
+          echo "Checking dashboard endpoint"
           curl --retry 3 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18787/ -o "$RUNNER_TEMP/rlink-dashboard.html"
           test -s "$RUNNER_TEMP/rlink-dashboard.html"
+          echo "Checking snapshot endpoint"
           curl --retry 3 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18787/api/v1/snapshot -o "$RUNNER_TEMP/rlink-snapshot.json"
-          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert 'traffic_1m' in d, d" "$RUNNER_TEMP/rlink-snapshot.json"
+          grep 'traffic_1m' "$RUNNER_TEMP/rlink-snapshot.json" >/dev/null

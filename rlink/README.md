@@ -27,3 +27,17 @@ The initial branch includes:
 - a copied Chirp Bridge reference snapshot and a static control-deck UI. Venice Bridge is explicitly deferred and is not a runtime or build dependency.
 
 The radio policy is receive-only by default. Live transport adapters, RF sensing, regulatory-profile provisioning and end-to-end protocol conformance remain future work.
+
+
+## Envelope, admission and status-display contracts
+
+The R-LINK core now has an initial Rust structural parser for the existing RP13 13-byte frame and experimental RP13E x256 19-byte wrapper, an evidence-gated admission qualification evaluator, and a hardware-independent status-display event interface.
+
+These modules do not implement cryptographic verification, production key management, durable replay state, or physical display drivers. The x256 tag remains experimental and is not approved for semi-public enrollment.
+
+Design documents:
+- [Deterministic envelope and compatibility](../docs/RLINK-DETERMINISTIC-ENVELOPE-V1.md)
+- [Admission and capability qualification](../docs/RLINK-ADMISSION-AND-CAPABILITY-QUALIFICATION-V1.md)
+- [Semi-public enrollment security gates](../docs/RLINK-SEMI-PUBLIC-ENROLLMENT-V1.md)
+- [LWeb and display integration](../docs/RLINK-LWEB-AND-DISPLAY-INTEGRATION-V1.md)
+- [Implementation status](../docs/RLINK-IMPLEMENTATION-STATUS-V1.md)
