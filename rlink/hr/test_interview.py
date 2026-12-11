@@ -1,6 +1,7 @@
 import pathlib,sys,unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 from interview import interview
+from prototype.semantic_policy_adapter import adapt_interview
 class Fake:
  def __init__(self):self.calls=[]
  def list_tools(self):return [{"name":"list_nodes","inputSchema":{"type":"object","properties":{},"required":[]}},{"name":"query_metrics","inputSchema":{"type":"object","properties":{"metric":{"type":"string"}},"required":["metric"]}},{"name":"send_message","inputSchema":{"type":"object","properties":{},"required":[]}}]
@@ -11,7 +12,9 @@ class Tests(unittest.TestCase):
    def list_tools(self):return [{"name":"list_nodes"}]
    def call_tool(self,*a):raise AssertionError()
   self.assertEqual(interview(NoCall(),machine_id="m",build_id="b",approved=False)["status"],"blocked")
- def test_only_read_allowlist_and_schema_args(self):
+ def test_ported_policy_adapter_is_importable_and_dry_run(self):
+  out=adapt_interview({"registry":{"triples":[]},"verified_capabilities":[]})
+  self.assertEqual(out["mode"],"dry-run")\n def test_only_read_allowlist_and_schema_args(self):
   f=Fake();r=interview(f,machine_id="m",build_id="b",approved=True)
   self.assertEqual(r["summary"]["invoked"],2);self.assertFalse(r["authority_granted"]);self.assertFalse(r["lease_issued"])
   self.assertEqual(next(a for n,a in f.calls if n=="query_metrics"),{"metric":"system.cpu"})
