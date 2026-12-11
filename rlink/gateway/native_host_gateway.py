@@ -7,11 +7,13 @@ client. MeshCore uses the host's MeshCore Companion bridge plugin so the
 Companion stack, not R-LINK, owns BLE/serial framing and MAC.
 """
 from __future__ import annotations
-import importlib, json, os, secrets, sqlite3, threading, time
+import importlib, json, math, os, secrets, sqlite3, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 MAX_BODY=32768
+# Global release gate: native radio TX remains closed until reviewed security gates pass.
+PRIVILEGED_RADIO_OPERATIONS_ENABLED=False
 
 class DriverError(RuntimeError): pass
 
@@ -248,11 +250,13 @@ class NativeHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():return self.reply(401,{"error":"native adapter token required"})
         if urlparse(self.path).path!="/api/v1/send":return self.reply(404,{"error":"not found"})
+        if not PRIVILEGED_RADIO_OPERATIONS_ENABLED:return self.reply(403,{"error":"privileged radio operations disabled by release gate"})
         try:
             n=int(self.headers.get("Content-Length","0"))
             if n<=0 or n>MAX_BODY:raise ValueError("invalid request size")
             d=json.loads(self.rfile.read(n))
-            if float(d.get("expires_at",0))<=time.time():return self.reply(410,{"error":"message expired"})
+            expiry=float(d.get("expires_at",0))
+            if not math.isfinite(expiry) or expiry<=time.time():return self.reply(410,{"error":"message expired"})
             mid=str(d.get("message_id",""));payload=d.get("payload","")
             if not mid or len(mid)>96 or not isinstance(payload,str) or not payload or len(payload.encode())>self.server.max_payload:raise ValueError("invalid message")
             import hashlib
