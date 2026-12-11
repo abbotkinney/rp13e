@@ -1,0 +1,51 @@
+# Caddy 2 example for a read-only R-LINK dashboard.
+# The collector is loopback-only here so the server-side bearer token never
+# crosses the network in plaintext. Use an HTTPS upstream if it is remote.
+# Required environment: RLINK_ROOM_TOKEN, RLINK_BASIC_USER,
+# RLINK_BASIC_PASSWORD_HASH (bcrypt hash; never a plaintext password).
+lweb.example.com {
+    @publicSnapshot {
+        path /rlink/public/api/v1/snapshot
+        method GET
+    }
+    handle @publicSnapshot {
+        rewrite * /api/v1/snapshot
+        reverse_proxy 127.0.0.1:8787 {
+            header_up -Authorization
+        }
+    }
+
+    @privateSnapshot {
+        path /rlink/private/api/v1/snapshot
+        method GET
+    }
+    handle @privateSnapshot {
+        basic_auth {
+            {$RLINK_BASIC_USER} {$RLINK_BASIC_PASSWORD_HASH}
+        }
+        rewrite * /api/v1/operator/snapshot
+        reverse_proxy 127.0.0.1:8787 {
+            header_up -Authorization
+            header_up Authorization "Bearer {$RLINK_ROOM_TOKEN}"
+        }
+    }
+
+    @privateEvents {
+        path /rlink/private/api/v1/events
+        method GET
+    }
+    handle @privateEvents {
+        basic_auth {
+            {$RLINK_BASIC_USER} {$RLINK_BASIC_PASSWORD_HASH}
+        }
+        rewrite * /api/v1/events
+        reverse_proxy 127.0.0.1:8787 {
+            header_up -Authorization
+            header_up Authorization "Bearer {$RLINK_ROOM_TOKEN}"
+            flush_interval -1
+        }
+    }
+
+    # No catch-all proxy: writes, outbox, enrollment and radio endpoints do not route.
+    respond /rlink/* "Not Found" 404
+}

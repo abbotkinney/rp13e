@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rp13e.local/schemas/oscar-rlink-decision-v1.json",
+  "title": "Oscar R-LINK signed decision evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "request_id", "subject_key_fingerprint", "nonce",
+    "policy_digest", "policy_version", "hr_evidence_digest",
+    "requested_scopes", "decision", "reason_codes", "issued_at",
+    "expires_at", "signature", "signing_key_id"
+  ],
+  "properties": {
+    "schema": {"const": "oscar-rlink-decision/1"},
+    "request_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "subject_key_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{32,128}$"},
+    "nonce": {"type": "string", "minLength": 16, "maxLength": 256},
+    "policy_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "policy_version": {"type": "string", "minLength": 1, "maxLength": 64},
+    "hr_evidence_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "requested_scopes": {
+      "type": "array", "maxItems": 32, "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 128}
+    },
+    "decision": {"enum": ["OK", "DEFER", "REFUSE"]},
+    "reason_codes": {
+      "type": "array", "maxItems": 32,
+      "items": {"type": "string", "minLength": 1, "maxLength": 128}
+    },
+    "issued_at": {"type": "integer", "minimum": 0},
+    "expires_at": {"type": "integer", "minimum": 0},
+    "signature": {"type": "string", "minLength": 1, "maxLength": 1024},
+    "signing_key_id": {"type": "string", "minLength": 1, "maxLength": 128}
+  }
+}

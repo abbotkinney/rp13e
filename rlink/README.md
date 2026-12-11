@@ -41,3 +41,6 @@ Design documents:
 - [Semi-public enrollment security gates](../docs/RLINK-SEMI-PUBLIC-ENROLLMENT-V1.md)
 - [LWeb and display integration](../docs/RLINK-LWEB-AND-DISPLAY-INTEGRATION-V1.md)
 - [Implementation status](../docs/RLINK-IMPLEMENTATION-STATUS-V1.md)
+
+
+Integration milestone work is tracked in `docs/RLINK-HR-OSCAR-RTILE-LWEB13-INTEGRATION-V1.md`.
