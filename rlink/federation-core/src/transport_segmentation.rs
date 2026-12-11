@@ -122,11 +122,13 @@ pub struct TransportReassembler {
     segment_capacity: usize,
     segments: Vec<Option<Vec<u8>>>,
     received_bytes: usize,
+    completed: bool,
 }
 
 impl TransportReassembler {
     pub fn insert(&mut self, bytes: &[u8], max_reassembly_bytes: usize)
         -> Result<Option<Vec<u8>>, SegmentationError> {
+        if self.completed { return Err(SegmentationError::AlreadyCompleted); }
         let s = TransportSegment::decode(bytes)?;
         if max_reassembly_bytes > MAX_LTS1_REASSEMBLY_BYTES
             || s.total_len as usize > max_reassembly_bytes {
@@ -154,6 +156,7 @@ impl TransportReassembler {
         if self.received_bytes != self.total_len { return Err(SegmentationError::InvalidGeometry); }
         let mut frame = Vec::with_capacity(self.total_len);
         for part in &mut self.segments { frame.extend(part.take().expect("all segments present")); }
+        self.completed = true;
         Ok(Some(frame))
     }
 }
@@ -173,6 +176,7 @@ mod tests {
             result = receiver.insert(segment, 2048).unwrap().or(result);
         }
         assert_eq!(result, Some(frame));
+        assert_eq!(receiver.insert(&segments[0], 2048), Err(SegmentationError::AlreadyCompleted));
     }
 
     #[test]
