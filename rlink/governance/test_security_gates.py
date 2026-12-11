@@ -7,4 +7,8 @@ class Tests(unittest.TestCase):
   x=json.loads(pathlib.Path(__file__).with_name("security-gates-v1.json").read_text())
   self.assertFalse(x["public_enrollment_enabled"]);self.assertFalse(x["privileged_radio_operations_enabled"])
   self.assertTrue(all(v is False for v in x["gates"].values()))
+  required={"oscar_signature_verification","durable_oscar_nonce_replay","authenticated_peer_session_binding","supervisor_lease_enforcement","outbound_action_authorization","chirp_descriptor_signature_verification","gateway_adapter_lease_enforcement"}
+  self.assertTrue(required.issubset(x["required_for_public_enrollment"]))
+  self.assertTrue(required.issubset(x["required_for_privileged_radio_operations"]))
+  self.assertTrue(required.issubset(x["gates"]))
 if __name__=="__main__":unittest.main()
