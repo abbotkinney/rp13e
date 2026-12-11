@@ -84,3 +84,14 @@ can be considered eligible for a later security review.
   performed by these integration tests.
 - Test fixtures and callback stubs are not production cryptography or replay
   storage.
+
+
+## HTTP inventory privacy contract
+
+The collector exposes only aggregate counts to unauthenticated snapshot
+requests. Detailed snapshot, node/gateway/channel inventory and SSE are
+private-room authenticated. The trusted reverse proxy injects the room token
+from a server-side secret and replaces any client-supplied Authorization
+header. The browser never receives that token. Dashboard deployment remains
+blocked until the proxy boundary, HTTPS and aggregate-redaction behavior are
+reviewed together.
