@@ -21,6 +21,24 @@
 
 State path: OBSERVED → IDENTIFIED → QUARANTINED → INTERVIEWED → OSCAR_OK → SUPERVISOR_GRANTED → ACTIVE. Any stage may become DEFERRED, REFUSED or SECURITY_HOLD. ACTIVE may become REVOKED. No HR score directly activates a node.
 
-Every decision binds request ID, candidate fingerprint, nonce, policy digest/version, HR evidence digest, requested scope, decision, reason, timestamp and expiry. The Supervisor's signed lease is a separate artifact.
+Every decision binds request ID, candidate fingerprint, nonce, policy digest/version, HR evidence digest, requested scope, decision, reason, timestamp and expiry. The Supervisor signed lease is a separate artifact.
 
 Unknown Oscar results, stale/missing signatures, nonce reuse, policy downgrade, expired grants or unavailable revocation state deny privileged operations. Relay/operator roles require separate human approval. No remote radio configuration or transmit operation is exposed by discovery APIs.
+
+## Validation boundary
+The Oscar JSON schema constrains the decision record shape and the outcome
+vocabulary. The local semantic validator additionally checks timestamp order,
+maximum lifetime, expiry, unique bounded scopes and binding to the pending
+request. Neither one verifies a signature nor provides durable nonce replay
+protection. Production callers must verify the Oscar signature against a pinned
+trusted key and atomically consume the nonce in a durable replay store before
+treating the decision as authentic. Even an authentic Oscar OK only permits
+the workflow to continue to Phonecian; it is never a lease or an activation.
+
+The cross-workstream ownership and data contract is documented in
+[RLINK-GOVERNANCE-INTEROP-MATRIX-V1.md](../../docs/RLINK-GOVERNANCE-INTEROP-MATRIX-V1.md).
+
+## Release
+Public enrollment and privileged radio operations remain disabled. A passing
+test never flips a release gate; reviewed evidence and explicit operator
+release are required.
