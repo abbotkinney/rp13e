@@ -149,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
         if gateway.get("transport") not in ("meshtastic","meshcore","reticulum-rnode","ham-kiss"):return self.send_json(400,{"error":"gateway transport must be explicitly declared"})
         c.execute("INSERT OR REPLACE INTO gateways VALUES(?,?,?)",(gid,json.dumps(gateway),now))
         for n in data.get("nodes",[]):
-            n["gateway_id"]=gid;n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","")
+            n["gateway_id"]=gid;n["transport"]=gateway.get("transport","unknown");n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","")
             # Gateway-reported observations never confer enrollment or authority.
             n["discovery_state"]="observed";n["enrolled"]=False;n["qualified"]=False;n["authorized"]=False
             if n.get("rtile") is not None:n["rtile"]=normalize_node_location(n["rtile"])
