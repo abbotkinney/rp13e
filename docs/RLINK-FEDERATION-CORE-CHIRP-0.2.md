@@ -66,10 +66,12 @@ that foundation.
    into LTS1 transport segments when a link MTU is smaller than the FAP1 frame.
    LTS1 has a 36-byte header, fixed per-transfer segment geometry, bounded
    1 MiB reassembly, a 4096-segment ceiling, out-of-order support, duplicate
-   rejection, mixed-transfer rejection, and a terminal completed state. The
-   original FAP1 bytes are reconstructed exactly before FAP1 decoding. LTS1
-   is not cryptographic authentication, application fragmentation, durable
-   custody, or link delivery acknowledgement.
+   rejection, mixed-transfer rejection, and a terminal completed state. A profile-driven helper chooses the stricter of the declared adapter frame and
+   application-payload ceilings. The original FAP1 bytes are reconstructed
+   exactly before FAP1 decoding. LTS1 is not cryptographic authentication,
+   application fragmentation, durable custody, replay persistence, timeout
+   policy, or link delivery acknowledgement; the caller owns a bounded,
+   expiring per-transfer lifecycle.
 10. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
    through independently verifiable result. Validation records evidence only;
    it does not mint rewards or global reputation.
