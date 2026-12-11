@@ -2,7 +2,7 @@ name: R-LINK foundation checks
 
 on:
   push:
-    branches: ["feat/rlink-foundation", "feat/rlink-hr-oscar-rtile-integration-v1", "main"]
+    branches: ["feat/rlink-foundation", "feat/rlink-hr-oscar-rtile-integration-v1", "feat/lweb13-rlink-readonly-panel-v1", "main"]
     paths:
       - "Cargo.toml"
       - "rlink/**"
@@ -31,19 +31,29 @@ jobs:
         run: python3 rlink/tools/validate_tables.py
       - name: Compile gateway Python
         run: python3 -m py_compile rlink/gateway/collector.py rlink/regional/rtile.py rlink/hr/interview.py rlink/hr/scoring.py rlink/hr/test_scoring.py rlink/gateway/chirp_bridge_client.py rlink/gateway/gateway_agent.py rlink/gateway/reticulum_native_adapter.py rlink/gateway/test_collector.py rlink/gateway/test_gateway_agent.py rlink/gateway/test_reticulum_adapter.py rlink/hr/test_interview.py rlink/regional/test_rtile.py rlink/governance/test_security_gates.py
+      - name: Test LWeb13 read-only panel
+        if: ${{ always() }}
+        run: node --test rlink/ui/test_lweb13_rlink_panel.mjs
       - name: Test gateway collector API
+        if: ${{ always() }}
         run: python3 -m unittest discover -s rlink/gateway -p 'test_*.py'
       - name: Test HR read-only interview
+        if: ${{ always() }}
         run: python3 -m unittest discover -s rlink/hr -p 'test_*.py'
       - name: Test HR MQT-1 scoring
+        if: ${{ always() }}
         run: python3 -m unittest discover -s rlink/hr -p 'test_scoring.py'
       - name: Test RTile and capacity model
+        if: ${{ always() }}
         run: python3 -m unittest discover -s rlink/regional -p 'test_*.py'
       - name: Test closed security gates
+        if: ${{ always() }}
         run: python3 -m unittest discover -s rlink/governance -p 'test_*.py'
       - name: Check C99 headers
+        if: ${{ always() }}
         run: gcc -std=c99 -Wall -Wextra -Werror -Irlink/include -fsyntax-only rlink/tools/header_smoke.c
       - name: Build and smoke-test collector container
+        if: ${{ always() }}
         run: |
           docker build -f rlink/gateway/Dockerfile -t rlink-gateway:ci .
           mkdir -p "$RUNNER_TEMP/rlink-data"
