@@ -1,0 +1,29 @@
+name: R-LINK Federation Core
+
+on:
+  pull_request:
+    paths:
+      - "rlink/federation-core/**"
+      - "docs/RLINK-FEDERATION-CORE-CHIRP-0.2.md"
+      - ".github/workflows/rlink-federation-core.yml"
+  push:
+    branches:
+      - "feat/rlink-chirp-reverse-core-v0.2"
+    paths:
+      - "rlink/federation-core/**"
+      - ".github/workflows/rlink-federation-core.yml"
+
+jobs:
+  federation-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Unit tests
+        run: cargo test --manifest-path rlink/federation-core/Cargo.toml
+      - name: Independent Python golden-vector parity
+        run: python3 -m unittest discover -s rlink/federation-core/tests -p 'test_*.py'
+      - name: Clippy
+        run: cargo clippy --manifest-path rlink/federation-core/Cargo.toml --all-targets -- -D warnings
