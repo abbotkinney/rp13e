@@ -103,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         spectrum=[json.loads(r["data"]) for r in c.execute("SELECT data FROM spectrum_observations WHERE observed>? ORDER BY observed DESC LIMIT 100",(now-3600,))]
         for g in gateways:
             g["online"]=now-float(g.get("updated_epoch",now))<90
-        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"spectrum_observations":spectrum})
+        return self.send_json(200,{"generated_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime(now)),"gateways":gateways,"nodes":nodes,"channels":sorted(channels.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"],x["channel_id"])),"presets":sorted(presets.values(),key=lambda x:(-x["messages_1m"],-x["bytes_1m"])),"traffic_1m":totals(60),"traffic_5m":totals(300),"traffic_60m":totals(3600),"recent_events":events,"routes":routes,"regional_capacity":capacity_summary(nodes),"spectrum_observations":spectrum})
     def sse(self):
         self.send_response(200);self.send_header("Content-Type","text/event-stream");self.send_header("Cache-Control","no-cache");self.send_header("Connection","keep-alive");self.end_headers()
         last=int(parse_qs(urlparse(self.path).query).get("after",["0"])[0])
@@ -150,6 +150,11 @@ class Handler(BaseHTTPRequestHandler):
         c.execute("INSERT OR REPLACE INTO gateways VALUES(?,?,?)",(gid,json.dumps(gateway),now))
         for n in data.get("nodes",[]):
             n["gateway_id"]=gid;n["overlay"]=gateway.get("overlay","local");n["gateway_label"]=gateway.get("label",gid);n["locality"]=gateway.get("locality","")
+            # Gateway-reported observations never confer enrollment or authority.
+            n["discovery_state"]="observed";n["enrolled"]=False;n["qualified"]=False;n["authorized"]=False
+            if n.get("rtile") is not None:n["rtile"]=normalize_node_location(n["rtile"])
+            elif n.get("tile_x") is not None and n.get("tile_y") is not None:
+                n["rtile"]=normalize_node_location({"region_id":n.get("region_id"),"profile_version":n.get("grid_profile_version",1),"x":n["tile_x"],"y":n["tile_y"],"child_index":n.get("child_index")})
             c.execute("INSERT OR REPLACE INTO nodes VALUES(?,?,?,?)",(str(n["node_id"]),gid,json.dumps(n),now))
         for ch in data.get("channels",[]):
             ch["gateway_id"]=gid;ch["transport"]=gateway.get("transport",ch.get("transport","unknown"))
