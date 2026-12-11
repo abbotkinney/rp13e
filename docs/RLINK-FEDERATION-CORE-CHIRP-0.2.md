@@ -43,7 +43,17 @@ that foundation.
    authenticate sessions, verify signatures, encrypt, parse, authorize, or
    grant rights to the carried payload. The caller owns authenticated-session
    validation, timeout/replay policy, concurrency quotas, and custody.
-7. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
+7. **Authenticated-session transfer policy:** a receiver-side state machine
+   scoped to a session ID supplied by an already-authenticated outer layer.
+   It enforces configurable active-transfer count and byte quotas, a monotonic
+   transfer TTL, and bounded completed-ID retention for a replay window. It
+   rejects session mismatch, duplicate/replayed completed transfer IDs, and
+   new transfers when quotas/cache capacity are exhausted. Progress ACKs report
+   fragments received; completion ACKs mean only that bytes were reassembled in
+   memory at this receiver. They are not durable-custody or application-delivery
+   receipts. The caller must enforce session expiry, authentication, global
+   session quotas, durable storage, and end-to-end acknowledgement semantics.
+8. **Proof-of-Prudence evidence model:** typed evidence levels from self-claim
    through independently verifiable result. Validation records evidence only;
    it does not mint rewards or global reputation.
 
@@ -87,9 +97,10 @@ that was corrected and the final run passed.
   cryptographic issuer trust.
 - Durable or distributed identity/reference registry.
 - Reverse indexes, pagination cursors, cache validators and callback delivery.
-- Durable bundle custody, store-carry-forward queues, timeouts/replay policy,
-  per-peer concurrency quotas, or actual route forwarding. FAP1 provides only
-  bounded in-memory fragment framing/reassembly.
+- Durable bundle custody, store-carry-forward queues, persistent replay state,
+  global cross-session quotas, end-to-end delivery acknowledgements, or actual
+  route forwarding. FAP1 and the transfer-session state machine provide only
+  bounded in-memory framing, reassembly, expiry and per-session quotas.
 - Dynamic measured routing costs, route hysteresis or scheduler.
 - Ledger persistence, dispute resolution, Sybil/collusion controls, reward
   issuance, service credits, FSC/FCV credentials, or blockchain integration.
