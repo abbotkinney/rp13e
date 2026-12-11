@@ -10,6 +10,9 @@ Oscar, HR, RTile, gateway, and collector integration folders.
   epoch, expiry, and descriptor references.
 - Canonical CHIRP v2 fixed-order binary codec (big-endian integers, strict
   length/flag/version checks, duplicate-reference rejection).
+- Canonical DSC2 identity-descriptor and RREF typed reverse-reference codecs,
+  each versioned, bounded, strict about flags/lengths, and pinned by golden
+  byte vectors.
 - Separate identity descriptor kinds for node, device, interface, service,
   point, content, and issuer. Content identity requires a digest; a locator is
   only a retrieval hint.
@@ -29,9 +32,9 @@ cargo clippy --manifest-path rlink/federation-core/Cargo.toml --all-targets -- -
 
 ## Security and scope limits
 
-The CHIRP record has a canonical binary codec. The broader descriptor,
-reverse-reference, evidence, and adapter-profile objects still have no
-canonical wire encoding or golden vectors. It performs no signature verification, encryption, key management,
+The CHIRP record, identity descriptors, and typed reverse references now have
+canonical binary codecs and golden vectors. Contribution evidence and adapter
+profiles still have no canonical wire encoding or golden vectors. It performs no signature verification, encryption, key management,
 distributed revocation, durable storage, or network I/O. Callers must bind
 records to an authenticated session and verify issuer signatures externally.
 No CHIRP advertisement grants rights, runtime action authorization, relay
