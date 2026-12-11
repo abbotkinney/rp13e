@@ -85,8 +85,9 @@ traffic counts. Detailed snapshot data and the `/api/v1/gateways`,
 require the room bearer token. Configure the trusted reverse proxy to inject
 `Authorization: Bearer <server-side-secret>` for the private `/rlink/`
 upstream. The plaintext token belongs only in the proxy's secret store; the
-collector stores only its SHA-256 digest. Do not expose the token to the browser
-or place it in an EventSource URL.
+collector stores only its SHA-256 digest. A sample Caddy configuration is
+provided in [rlink-private-proxy.Caddyfile.example](rlink-private-proxy.Caddyfile.example).
+Do not expose the token to the browser or place it in an EventSource URL.
 
 This protects the HTTP boundary only when the proxy itself is private,
 HTTPS-only, and configured to overwrite client-supplied Authorization headers.
