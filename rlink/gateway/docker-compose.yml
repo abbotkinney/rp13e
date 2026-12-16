@@ -1,0 +1,25 @@
+services:
+  rlink-collector:
+    build:
+      context: ../..
+      dockerfile: rlink/gateway/Dockerfile
+    restart: unless-stopped
+    environment:
+      RLINK_BIND: 0.0.0.0
+      RLINK_PORT: 8787
+      RLINK_DB_PATH: /data/rlink.sqlite3
+      RLINK_GATEWAY_TOKEN_SHA256: ${RLINK_GATEWAY_TOKEN_SHA256:?set SHA256 digests for gateway bearer tokens}
+      RLINK_ROOM_TOKEN_SHA256: ${RLINK_ROOM_TOKEN_SHA256:?set SHA256 digest for room session token}
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - rlink-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  rlink-data:

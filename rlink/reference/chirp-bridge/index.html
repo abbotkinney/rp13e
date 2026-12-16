@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e14">
+  <meta name="description" content="Offline-first binary mesh terminal for chirp-bridge">
+  <link rel="manifest" href="./manifest.json">
+  <title>chirp-bridge // Unified Binary Radio Terminal</title>
+  <style>
+    :root { --bg:#0b0e14; --panel:#131822; --fg:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:var(--bg); color:var(--fg); display:flex; flex-direction:column; min-height:100vh; }
+    header, footer { display:flex; gap:6px; padding:8px 10px; background:var(--panel); border-color:#1e293b; align-items:center; flex-wrap:wrap; }
+    header { border-bottom:1px solid #1e293b; } footer { border-top:1px solid #1e293b; }
+    h1 { font-size:14px; margin:0 8px 0 0; } button,select,input,textarea { background:#1e293b; color:var(--fg); border:1px solid #334155; padding:6px 8px; border-radius:4px; font:inherit; font-size:12px; }
+    button:hover { border-color:var(--accent); cursor:pointer; } button.rec { background:#7f1d1d; border-color:#ef4444; }
+    .badge { padding:4px 7px; border-radius:99px; font-size:11px; background:#334155; color:var(--muted); } .badge.live { background:#14532d; color:var(--ok); } .badge.p2p { background:#451a03; color:var(--warn); }
+    main { display:grid; grid-template-columns:minmax(0,1fr) 220px; flex:1; min-height:0; }
+    #log { padding:10px; overflow:auto; font-size:13px; line-height:1.45; min-height:260px; } .msg { margin-bottom:6px; border-left:2px solid var(--accent); padding-left:8px; } .msg.relay { border-left-color:var(--warn); }
+    .meta { color:#64748b; font-size:11px; } aside { min-height:260px; border-left:1px solid #1e293b; background:#05070a; } canvas { width:100%; height:100%; display:block; }
+    #rtcDrawer { display:none; padding:8px 10px; background:#0f172a; border-bottom:1px solid #1e293b; gap:6px; flex-direction:column; } #rtcDrawer.open { display:flex; }
+    .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; } textarea { flex:1; min-width:220px; height:58px; font-size:11px; } footer input { flex:1; min-width:120px; }
+    #map { display:none; width:100%; height:100%; min-height:260px; } #qrVideo { display:none; max-width:220px; }
+    @media (max-width:720px) { main { grid-template-columns:1fr; grid-template-rows:1fr 120px; } aside { border-left:0; border-top:1px solid #1e293b; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>chirp-bridge</h1><span id="status" class="badge">OFFLINE</span><span id="p2pStatus" class="badge">P2P 0</span>
+    <button id="btnSerial">OTG</button><button id="btnWs">WS</button><button id="btnRtcToggle">WebRTC</button>
+    <select id="bandRoute" aria-label="band route"><option value="1,3">433 ↔ 915 MHz</option><option value="3,5">915 MHz ↔ 5 GHz</option><option value="3,6">915 MHz ↔ 6 GHz</option></select>
+    <button id="btnSync">Sync</button><button id="btnPrint">Print</button><button id="btnSOS">SOS</button><button id="btnGames">🎮 Games</button>
+  </header>
+  <section id="rtcDrawer">
+    <div class="row"><button id="btnCreateOffer">1. Offer</button><button id="btnAcceptRemote">2. Apply SDP</button><button id="btnScanQr">Scan QR</button><button id="btnCopySdp">Copy SDP</button></div>
+    <div class="row"><textarea id="sdpBox" placeholder="Paste or scan the remote SDP here"></textarea><video id="qrVideo" autoplay playsinline></video></div>
+  </section>
+  <main><section id="log"><div class="msg"><span class="meta">READY</span> Offline-first terminal loaded. Select OTG, WS, or WebRTC when a bridge is available.</div></section><aside><canvas id="waterfall" width="220" height="374"></canvas><div id="map"></div></aside></main>
+  <footer><button id="btnAttach">+Img/File</button><input id="fileInput" type="file" hidden><button id="btnMic">PTT</button><input id="txInput" placeholder="Message" autocomplete="off"><button id="btnSend">TX</button></footer>
+  <div id="gamePanel" style="display:none;position:fixed;top:76px;left:12px;max-width:calc(100vw - 24px);background:var(--panel);border:2px solid var(--accent);padding:10px;border-radius:8px;z-index:100;box-shadow:0 0 20px rgba(0,0,0,.8)">
+    <div class="row" style="justify-content:space-between"><strong id="gameTitle">Mesh Games</strong><button id="btnCloseGame">X</button></div>
+    <div class="row"><button id="btnTicTacToe">Tic-Tac-Toe</button><button id="btnPong">Pong (low latency)</button></div><div id="gameContent"></div>
+  </div>
+  <script>
+const KIND = {
+ TEXT: 0x01, POINTER: 0x02, WANT: 0x03, BLOB: 0x04,
+ GPS: 0x05, BLOB_CHUNK: 0x06, SYNC: 0x07, PRINT: 0x08,
+ SOS: 0x09, WIKI: 0x0A, MBTILES: 0x0B, CRYPTO: 0x0C,
+ TELEMETRY: 0x0D, BULLETIN: 0x0E, TTS: 0x0F, AUTH: 0x10, GAME: 0x11
+};
+const BAND_NAME = ['', '433M', '868M', '915M', '2.4G', '5G', '6G'];
+const logEl = document.getElementById('log'), statusEl = document.getElementById('status'), p2pStatusEl = document.getElementById('p2pStatus');
+const txInput = document.getElementById('txInput'), sdpBox = document.getElementById('sdpBox'), rtcDrawer = document.getElementById('rtcDrawer');
+const ctx = document.getElementById('waterfall').getContext('2d');
+let writer = null, ws = null, pc = null, dc = null, scanStream = null, activeRec = null;
+
+// The API credential is entered by the operator and kept only in page memory.
+// It is never embedded in the published PWA or persisted in browser storage.
+let blobApiToken = null;
+async function getBlobApiToken() {
+ if (blobApiToken) return blobApiToken;
+ const invite = window.prompt('Enter a Chirp Bridge enrollment invite code.');
+ if (!invite) return null;
+ const deviceName = window.prompt('Name this device (for example: Android phone).') || 'Unnamed device';
+ try {
+  const response = await fetch('/api/devices/register', {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ invite_code: invite, device_name: deviceName })
+  });
+  if (!response.ok) throw new Error('Enrollment rejected');
+  const result = await response.json();
+  blobApiToken = result.device_token;
+  appendLog('AUTH', 'This device is enrolled. Keep its credential private; revoke it if this device is lost.');
+  return blobApiToken;
+ } catch (_) {
+  appendLog('AUTH', 'Device enrollment failed. Check the invite code and API connection.');
+  return null;
+ }
+}
+const seen = new Set(), wantedBlobs = new Map(), enc = new TextEncoder(), dec = new TextDecoder();
+
+// --- CORE UTILS ---
+function fnv1a64(src, dst, bytes) {
+ let h = 0xcbf29ce484222325n, prime = 0x100000001b3n, mask = 0xffffffffffffffffn;
+ for (const b of [src, dst]) h = ((h ^ BigInt(b)) * prime) & mask;
+ for (let i = 0; i < bytes.length; i++) h = ((h ^ BigInt(bytes[i])) * prime) & mask;
+ return h;
+}
+
+class ChirpFrame {
+ static pack(src, dst, kind, body, sf = 7, bw = 1, hash = null) {
+ const h = hash ?? fnv1a64(src, dst, body);
+ const buf = new Uint8Array(13 + body.length);
+ const dv = new DataView(buf.buffer);
+ buf[0] = src; buf[1] = dst; buf[2] = sf; buf[3] = bw;
+ dv.setBigUint64(4, h, true);
+ buf[12] = kind;
+ buf.set(body, 13);
+ return { buf, hash: h, hex: h.toString(16).padStart(16, '0') };
+ }
+ static unpack(u8) {
+ if (u8.length < 13) return null;
+ const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+ const hash = dv.getBigUint64(4, true);
+ return { src: dv.getUint8(0), dst: dv.getUint8(1), sf: dv.getUint8(2), bw: dv.getUint8(3), hash, hex: hash.toString(16).padStart(16, '0'), kind: dv.getUint8(12), body: u8.subarray(13) };
+ }
+}
+
+function cobsEncode(src) {
+ const dst = new Uint8Array(src.length + Math.ceil(src.length / 254) + 2);
+ let r = 0, w = 1, cIdx = 0, code = 1;
+ while (r < src.length) {
+ if (src[r] === 0) { dst[cIdx] = code; code = 1; cIdx = w++; }
+ else { dst[w++] = src[r]; if (++code === 0xFF) { dst[cIdx] = code; code = 1; cIdx = w++; } }
+ r++;
+ }
+ dst[cIdx] = code; dst[w++] = 0x00;
+ return dst.subarray(0, w);
+}
+function cobsDecode(src) {
+ const dst = new Uint8Array(src.length);
+ let r = 0, w = 0;
+ while (r < src.length) {
+ const code = src[r++]; if (code === 0) break;
+ for (let i = 1; i < code && r < src.length; i++) dst[w++] = src[r++];
+ if (code < 0xFF && r < src.length) dst[w++] = 0;
+ }
+ return dst.subarray(0, w);
+}
+
+function openDb() {
+ return new Promise((res, rej) => {
+ const req = indexedDB.open('cb-blobs', 1);
+ req.onupgradeneeded = () => req.result.createObjectStore('blobs', { keyPath: 'hex' });
+ req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
+ });
+}
+async function putBlob(entry) {
+ const db = await openDb();
+ return new Promise((res) => { const tx = db.transaction('blobs', 'readwrite'); tx.objectStore('blobs').put(entry); tx.oncomplete = res; });
+}
+async function getBlob(hex) {
+ const db = await openDb();
+ return new Promise((res) => { const req = db.transaction('blobs').objectStore('blobs').get(hex); req.onsuccess = () => res(req.result || null); });
+}
+
+function appendLog(tag, text, relay = false) {
+ const d = document.createElement('div'); d.className = relay ? 'msg relay' : 'msg';
+ // Treat all message content as text; never parse radio/user content as HTML.
+ d.textContent = ` [${new Date().toISOString().slice(11,19)}] ${String(tag)} ${String(text)} `;
+ logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+ const img = ctx.getImageData(0, 0, 220, 374); ctx.fillStyle = '#05070a'; ctx.fillRect(0, 0, 220, 400); ctx.putImageData(img, 0, 26);
+ ctx.strokeStyle = relay ? '#f59e0b' : '#38bdf8'; ctx.beginPath();
+ for (let x = 0; x < 220; x += 4) { const y = 24 - ((x * 0.25) % 22); x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
+}
+
+function renderBlobCard(b) {
+ const d = document.createElement('div'); d.className = 'msg';
+ // File metadata can come from another peer; render it as inert text.
+ const label = document.createElement('span');
+ label.textContent = ` [BLOB ${String(b.hex).slice(0,8)}] ${String(b.name ?? 'unnamed file')} (${(b.data.length/1024).toFixed(1)} KB) Save Offline`;
+ d.appendChild(label);
+ logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function resolveBlob(hex, meta) {
+ const cached = await getBlob(hex);
+ if (cached) return renderBlobCard(cached);
+ if (location.hostname) {
+ try {
+ // Use the page's HTTPS origin. A same-origin /api route can be reverse-proxied
+ // to the daemon later; the current static preview does not implement that API.
+ const apiToken = await getBlobApiToken();
+ if (!apiToken) return;
+ const blobUrl = new URL(`/api/blobs/${encodeURIComponent(hex)}`, location.origin);
+ const r = await fetch(blobUrl, { credentials: 'same-origin', headers: { Authorization: `Bearer ${apiToken}` } });
+ if (r.ok) {
+ const data = new Uint8Array(await r.arrayBuffer());
+ const entry = { hex, name: meta.name, mime: meta.mime, data };
+ await putBlob(entry); return renderBlobCard(entry);
+ }
+ } catch (_) {}
+ }
+ wantedBlobs.set(hex, meta);
+ if (dc?.readyState === 'open') {
+ const [src, dst] = getRoute();
+ dc.send(ChirpFrame.pack(src, dst, KIND.WANT, new Uint8Array(0), 7, 2, BigInt('0x' + hex)).buf);
+ }
+}
+
+// --- MAP INTERFACE ---
+function showMap(lat, lon, alt) {
+ const el = document.getElementById('map');
+ if (el.style.display === 'none') {
+ el.style.display = 'block';
+ document.getElementById('log').style.display = 'none';
+ document.getElementById('waterfall').style.display = 'none';
+ window._map = L.map('map').setView([lat, lon], 13);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(window._map);
+ window._markers = [];
+ }
+ const marker = L.marker([lat, lon]).addTo(window._map).bindPopup(`Alt: ${alt}m`).openPopup();
+ window._markers.push(marker);
+ window._map.setView([lat, lon], 13);
+}
+
+// --- NEW FEATURE LOGIC ---
+function sendSOS() {
+ const [src, dst] = getRoute();
+ const body = new Uint8Array(32);
+ body[0] = 1;
+ enc.encodeInto("SOS EMERGENCY LOCATION UNKNOWN", body.subarray(1));
+ broadcastBinary(ChirpFrame.pack(src, dst, KIND.SOS, body).buf);
+ appendLog('TX SOS', 'Emergency beacon sent!');
+}
+
+async function postBulletin(text) {
+ const [src, dst] = getRoute();
+ const hash = fnv1a64(src, dst, enc.encode(text));
+ const hex = hash.toString(16).padStart(16, '0');
+ await putBlob({ hex, name: 'bulletin.txt', mime: 'text/plain', data: enc.encode(text) });
+ broadcastBinary(ChirpFrame.pack(src, dst, KIND.BULLETIN, enc.encode(hex)).buf);
+ appendLog('BULLETIN', `Posted: ${text.slice(0, 20)}...`);
+}
+
+function speakText(text) {
+ const utter = new SpeechSynthesisUtterance(text);
+ window.speechSynthesis.speak(utter);
+ appendLog('TTS', `Speaking: ${text.slice(0, 30)}...`);
+}
+
+
+ // --- MESH GAMES: KIND.GAME 0x11 ---
+ const GAME={TTT:1,PONG:2}, GA={MOVE:0,STATE:1,RESET:2};
+ let ttt={board:Array(9).fill(0),turn:1,role:1,active:false,over:false};
+ let pong={active:false,host:false,x:.5,y:.5,vx:.006,vy:.004,p1:.5,p2:.5,s1:0,s2:0,raf:0,last:0,lastSend:0};
+ function sendGame(id,action,p=[]){const [src,dst]=getRoute();return broadcastBinary(ChirpFrame.pack(src,dst,KIND.GAME,new Uint8Array([id,action,...p])).buf);}
+ function gamePanel(title){document.getElementById('gamePanel').style.display='block';document.getElementById('gameTitle').textContent=title;}
+ function stopPong(){pong.active=false;if(pong.raf)cancelAnimationFrame(pong.raf);pong.raf=0;}
+ function winsTTT(){const b=ttt.board,w=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];for(const a of w)if(b[a[0]]&&b[a[0]]===b[a[1]]&&b[a[1]]===b[a[2]])return b[a[0]];return b.every(Boolean)?3:0;}
+ function drawTTT(){const c=document.getElementById('gameContent');c.replaceChildren();const status=document.createElement('p');status.textContent=ttt.over?'Game over':ttt.turn===ttt.role?'Your turn':'Waiting for opponent';c.append(status);const g=document.createElement('div');g.style.cssText='display:grid;grid-template-columns:repeat(3,52px);gap:5px';ttt.board.forEach((v,i)=>{const b=document.createElement('button');b.style.cssText='height:52px;font-size:22px';b.textContent=v===1?'X':v===2?'O':'';b.disabled=!ttt.active||ttt.over||!!v||ttt.turn!==ttt.role;b.onclick=()=>moveTTT(i);g.append(b)});c.append(g);}
+ function initTTT(){stopPong();ttt={board:Array(9).fill(0),turn:1,role:1,active:true,over:false};gamePanel('Tic-Tac-Toe — You are X');drawTTT();sendGame(1,GA.RESET,[1]);appendLog('GAME','Tic-Tac-Toe invitation sent. You are X.');}
+ async function moveTTT(i){if(!ttt.active||ttt.over||i<0||i>8||ttt.board[i]||ttt.turn!==ttt.role)return;ttt.board[i]=ttt.role;ttt.turn=ttt.role===1?2:1;ttt.over=!!winsTTT();drawTTT();await sendGame(1,GA.MOVE,[i,ttt.role]);const r=winsTTT();if(r)appendLog('GAME',r===3?'Draw':(r===1?'X':'O')+' wins');}
+ function startPong(host){stopPong();pong={active:true,host,x:.5,y:.5,vx:.006,vy:.004,p1:.5,p2:.5,s1:0,s2:0,raf:0,last:0,lastSend:0};gamePanel(host?'Pong — Host':'Pong — Player 2');const c=document.getElementById('gameContent');c.replaceChildren();const cv=document.createElement('canvas');cv.width=320;cv.height=200;cv.style.cssText='width:min(100%,320px);background:#05070a;border:1px solid var(--accent)';c.append(cv);const controls=document.createElement('div');controls.className='row';for(const [label,d] of [['▲',-.08],['▼',.08]]){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{const k=host?'p1':'p2';pong[k]=Math.max(.12,Math.min(.88,pong[k]+d));sendGame(2,GA.MOVE,[host?1:2,Math.round(pong[k]*255)]);};controls.append(b);}c.append(controls);const x=cv.getContext('2d');const loop=t=>{if(!pong.active)return;const dt=pong.last?Math.min(2,(t-pong.last)/16.67):1;pong.last=t;if(host){pong.x+=pong.vx*dt;pong.y+=pong.vy*dt;if(pong.y<.025||pong.y>.975)pong.vy=-pong.vy;if(pong.x<.05){if(Math.abs(pong.y-pong.p1)<.16)pong.vx=Math.abs(pong.vx);else{pong.s2++;pong.x=pong.y=.5;pong.vx=.006;}}if(pong.x>.95){if(Math.abs(pong.y-pong.p2)<.16)pong.vx=-Math.abs(pong.vx);else{pong.s1++;pong.x=pong.y=.5;pong.vx=-.006;}}if(t-pong.lastSend>100){pong.lastSend=t;sendGame(2,GA.STATE,[Math.round(pong.x*255),Math.round(pong.y*255),Math.round((pong.vx+.02)*1000),Math.round((pong.vy+.02)*1000),Math.round(pong.p1*255),Math.round(pong.p2*255),pong.s1,pong.s2]);}}x.clearRect(0,0,320,200);x.strokeStyle='#475569';x.setLineDash([4,5]);x.beginPath();x.moveTo(160,0);x.lineTo(160,200);x.stroke();x.setLineDash([]);x.fillStyle='#38bdf8';x.fillRect(8,pong.p1*200-20,5,40);x.fillRect(307,pong.p2*200-20,5,40);x.beginPath();x.arc(pong.x*320,pong.y*200,5,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.fillText(pong.s1+' : '+pong.s2,145,14);pong.raf=requestAnimationFrame(loop);};pong.raf=requestAnimationFrame(loop);}
+ function initPong(){startPong(true);sendGame(2,GA.RESET,[1]);appendLog('GAME','Pong host started. Low-latency link recommended; not suitable for LoRa.');}
+ function ingestGame(f){const b=f.body;if(b.length<2)return;const id=b[0],a=b[1],p=b.subarray(2);if(id===1){if(a===GA.RESET&&p.length===1&&p[0]===1){stopPong();ttt={board:Array(9).fill(0),turn:1,role:2,active:true,over:false};gamePanel('Tic-Tac-Toe — You are O');drawTTT();return;}if(a===GA.MOVE&&p.length===2){const i=p[0],r=p[1];if(!ttt.active||ttt.over||i>8||(r!==1&&r!==2)||r===ttt.role||ttt.turn!==r||ttt.board[i])return;ttt.board[i]=r;ttt.turn=r===1?2:1;ttt.over=!!winsTTT();drawTTT();const result=winsTTT();if(result)appendLog('GAME',result===3?'Draw':(result===1?'X':'O')+' wins');}return;}if(id===2){if(a===GA.RESET&&p.length===1&&p[0]===1){startPong(false);return;}if(a===GA.MOVE&&p.length===2&&pong.active){if(p[0]===1)pong.p1=p[1]/255;else if(p[0]===2)pong.p2=p[1]/255;return;}if(a===GA.STATE&&p.length===8&&pong.active&&!pong.host){pong.x=p[0]/255;pong.y=p[1]/255;pong.vx=p[2]/1000-.02;pong.vy=p[3]/1000-.02;pong.p1=p[4]/255;pong.p2=p[5]/255;pong.s1=p[6];pong.s2=p[7];}}}
+
+// --- INGEST BINARY ---
+async function ingestBinary(u8, source) {
+ const f = ChirpFrame.unpack(u8);
+ if (!f) return;
+
+ const routeLabel = `${BAND_NAME[f.src] || f.src}→${BAND_NAME[f.dst] || f.dst}`;
+
+ switch (f.kind) {
+ case KIND.GPS:
+ if (f.body.length >= 9) {
+ const dv = new DataView(f.body.buffer, f.body.byteOffset, f.body.byteLength);
+ const lat = dv.getInt32(0, true) / 1e6;
+ const lon = dv.getInt32(4, true) / 1e6;
+ const alt = f.body[8];
+ appendLog(`GPS [${source} ${routeLabel}]`, `Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)}, Alt: ${alt}m`);
+ showMap(lat, lon, alt);
+ }
+ return;
+
+ case KIND.SOS:
+ appendLog(`🚨 SOS [${source}]`, dec.decode(f.body.subarray(1)));
+ document.body.style.backgroundColor = '#7f1d1d';
+ setTimeout(() => document.body.style.backgroundColor = '', 5000);
+ break;
+
+ case KIND.BULLETIN:
+ appendLog('BULLETIN', `New post hash: ${dec.decode(f.body)}`);
+ break;
+
+ case KIND.TTS:
+ speakText(dec.decode(f.body));
+ break;
+
+ case KIND.BLOB_CHUNK:
+ const seq = (f.body[0] << 8) | f.body[1];
+ const total = f.body[2];
+ const chunkData = f.body.subarray(3);
+ const hex = f.hex.toString(16).padStart(16, '0');
+ if (!window._chunkBuffers) window._chunkBuffers = {};
+ if (!window._chunkBuffers[hex]) window._chunkBuffers[hex] = { total, chunks: new Array(total) };
+ window._chunkBuffers[hex].chunks[seq] = chunkData;
+ if (window._chunkBuffers[hex].chunks.filter(c => c).length === total) {
+ const fullData = new Uint8Array(window._chunkBuffers[hex].chunks.reduce((acc, c) => acc + c.length, 0));
+ let offset = 0;
+ for (const c of window._chunkBuffers[hex].chunks) { fullData.set(c, offset); offset += c.length; }
+ delete window._chunkBuffers[hex];
+ appendLog('CHUNK', `Reassembled blob ${hex} (${fullData.length} bytes)`);
+ }
+ return;
+
+ case KIND.SYNC:
+ const incomingHashes = new Set(dec.decode(f.body).split(','));
+ for (const hex of incomingHashes) {
+ if (!getBlob(hex)) {
+ const [src, dst] = getRoute();
+ dc.send(ChirpFrame.pack(src, dst, KIND.WANT, new Uint8Array(0), 7, 2, BigInt('0x' + hex)).buf);
+ }
+ }
+ return;
+
+ case KIND.WANT:
+ const blob = await getBlob(f.hex);
+ if (blob && dc?.readyState === 'open') {
+ const metaBytes = enc.encode(`${blob.mime}\0${blob.name}\0`);
+ const body = new Uint8Array(metaBytes.length + blob.data.length);
+ body.set(metaBytes); body.set(blob.data, metaBytes.length);
+ dc.send(ChirpFrame.pack(f.src, f.dst, KIND.BLOB, body, 7, 5, f.hash).buf);
+ }
+ return;
+
+ case KIND.BLOB:
+ const z1 = f.body.indexOf(0), z2 = f.body.indexOf(0, z1 + 1);
+ if (z1 < 0 || z2 < 0) return;
+ const mime = dec.decode(f.body.subarray(0, z1)), name = dec.decode(f.body.subarray(z1 + 1, z2));
+ const data = f.body.slice(z2 + 1);
+ const entry = { hex: f.hex, name, mime, data };
+ await putBlob(entry); wantedBlobs.delete(f.hex);
+ return renderBlobCard(entry);
+ }
+
+ if (seen.has(f.hex)) return;
+ seen.add(f.hex); if (seen.size > 256) seen.delete(seen.values().next().value);
+
+ if (f.kind === KIND.POINTER && f.body.length > 5) {
+ const size = new DataView(f.body.buffer, f.body.byteOffset, f.body.byteLength).getUint32(0, true);
+ const info = dec.decode(f.body.subarray(5));
+ const [mime, name] = info.split('|');
+ appendLog(`POINTER [${source} ${routeLabel}]`, `${name} (${(size/1024).toFixed(1)} KB)`);
+ resolveBlob(f.hex, { name: name || `${f.hex}.bin`, mime: mime || 'application/octet-stream' });
+ } else if (f.kind === KIND.TEXT) {
+ appendLog(`RX [${source} ${routeLabel}]`, dec.decode(f.body));
+ }
+
+ if (source === 'WEBRTC') {
+ if (writer) { await writer.write(cobsEncode(u8)); appendLog('RELAY [P2P→OTG]', f.hex.slice(0,8), true); }
+ else if (ws?.readyState === 1) { ws.send(u8); appendLog('RELAY [P2P→WS]', f.hex.slice(0,8), true); }
+ } else if (dc?.readyState === 'open') {
+ dc.send(u8); appendLog(`RELAY [${source}→P2P]`, f.hex.slice(0,8), true);
+ }
+}
+
+function getRoute() { return document.getElementById('bandRoute').value.split(',').map(Number); }
+
+async function broadcastBinary(u8) {
+ if (writer) await writer.write(cobsEncode(u8));
+ if (ws?.readyState === 1) ws.send(u8);
+ if (dc?.readyState === 'open') dc.send(u8);
+}
+
+// --- PUBLISH & SEND ---
+async function publishFileBlob(bytes, name, mime) {
+ const [src, dst] = getRoute();
+ const hash = fnv1a64(src, dst, bytes);
+ const hex = hash.toString(16).padStart(16, '0');
+ await putBlob({ hex, name, mime, data: bytes });
+ // Best-effort persistence endpoint; same-origin HTTPS only. The static site
+ // currently has no blob API, so local IndexedDB remains the available store.
+ const apiToken = getBlobApiToken();
+ if (apiToken) {
+  const blobUrl = new URL(`/api/blobs/${encodeURIComponent(hex)}`, location.origin);
+  fetch(blobUrl, { method: 'POST', body: bytes, credentials: 'same-origin', headers: { Authorization: `Bearer ${apiToken}` } }).catch(() => {});
+ }
+
+ const meta = enc.encode(`${mime}|${name.slice(0, 24)}`);
+ const body = new Uint8Array(5 + meta.length);
+ new DataView(body.buffer).setUint32(0, bytes.length, true);
+ body[4] = 0x0E;
+ body.set(meta, 5);
+
+ const pkt = ChirpFrame.pack(src, dst, KIND.POINTER, body, 7, 1, hash);
+ seen.add(pkt.hex);
+ await broadcastBinary(pkt.buf);
+ appendLog(`TX POINTER [${BAND_NAME[src]}→${BAND_NAME[dst]}]`, `${name} (${(bytes.length/1024).toFixed(1)} KB)`);
+
+ if (bytes.length > 16384) {
+ const chunkSize = 16384;
+ const totalChunks = Math.ceil(bytes.length / chunkSize);
+ for (let i = 0; i < totalChunks; i++) {
+ const chunk = bytes.slice(i * chunkSize, (i + 1) * chunkSize);
+ const cBody = new Uint8Array(3 + chunk.length);
+ cBody[0] = (i >> 8) & 0xFF; cBody[1] = i & 0xFF; cBody[2] = totalChunks;
+ cBody.set(chunk, 3);
+ await broadcastBinary(ChirpFrame.pack(src, dst, KIND.BLOB_CHUNK, cBody, 7, 1, hash).buf);
+ }
+ }
+}
+
+async function sendText() {
+ const txt = txInput.value.trim(); if (!txt) return;
+ const [src, dst] = getRoute();
+ const pkt = ChirpFrame.pack(src, dst, KIND.TEXT, enc.encode(txt));
+ seen.add(pkt.hex);
+ await broadcastBinary(pkt.buf);
+ appendLog(`TX [${BAND_NAME[src]}→${BAND_NAME[dst]}]`, txt);
+ txInput.value = '';
+}
+
+// --- UI BINDINGS ---
+document.getElementById('btnSerial').onclick = async () => {
+ if (!('serial' in navigator)) return appendLog('SYS', 'WebSerial unavailable.');
+ const port = await navigator.serial.requestPort(); await port.open({ baudRate: 115200 });
+ writer = port.writable.getWriter(); statusEl.textContent = 'OTG BIN'; statusEl.className = 'badge live';
+ const reader = port.readable.getReader(); let acc = [];
+ while (true) {
+ const { value, done } = await reader.read(); if (done) break;
+ for (const b of value) {
+ if (b === 0x00) { if (acc.length) { await ingestBinary(cobsDecode(new Uint8Array(acc)), 'OTG'); acc = []; } }
+ else if (acc.length < 512) acc.push(b);
+ }
+ }
+};
+
+document.getElementById('btnWs').onclick = () => {
+ ws = new WebSocket(`ws://${location.hostname || 'localhost'}:8765`);
+ ws.binaryType = 'arraybuffer';
+ ws.onopen = () => { statusEl.textContent = 'WS BIN'; statusEl.className = 'badge live'; };
+ ws.onmessage = (e) => { if (e.data instanceof ArrayBuffer) ingestBinary(new Uint8Array(e.data), 'WS'); };
+};
+
+document.getElementById('btnRtcToggle').onclick = () => rtcDrawer.classList.toggle('open');
+function initPc() {
+ pc = new RTCPeerConnection({ iceServers: [] });
+ pc.onicecandidate = () => { if (pc.iceGatheringState === 'complete') sdpBox.value = btoa(JSON.stringify(pc.localDescription)); };
+ pc.ondatachannel = (e) => bindDc(e.channel);
+}
+function bindDc(c) {
+ dc = c; dc.binaryType = 'arraybuffer';
+ dc.onopen = () => { p2pStatusEl.textContent = 'P2P BIN'; p2pStatusEl.className = 'badge p2p'; for (const [hex, m] of wantedBlobs) resolveBlob(hex, m); };
+ dc.onmessage = (e) => { if (e.data instanceof ArrayBuffer) ingestBinary(new Uint8Array(e.data), 'WEBRTC'); };
+}
+document.getElementById('btnCreateOffer').onclick = async () => { initPc(); bindDc(pc.createDataChannel('cb')); await pc.setLocalDescription(await pc.createOffer()); };
+document.getElementById('btnAcceptRemote').onclick = async () => {
+ const d = JSON.parse(atob(sdpBox.value.trim()));
+ if (d.type === 'offer') { initPc(); await pc.setRemoteDescription(d); await pc.setLocalDescription(await pc.createAnswer()); }
+ else if (pc) await pc.setRemoteDescription(d);
+};
+document.getElementById('btnCopySdp').onclick = () => { sdpBox.select(); navigator.clipboard?.writeText(sdpBox.value); };
+document.getElementById('btnScanQr').onclick = async () => {
+ const vid = document.getElementById('qrVideo');
+ if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; vid.style.display = 'none'; return; }
+ if (!('BarcodeDetector' in window)) return appendLog('SYS', 'No BarcodeDetector; paste SDP.');
+ const det = new BarcodeDetector({ formats: ['qr_code'] });
+ scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+ vid.srcObject = scanStream; vid.style.display = 'block'; await vid.play();
+ const loop = async () => { if (!scanStream) return; const c = await det.detect(vid);
+ if (c.length) { sdpBox.value = c[0].rawValue; scanStream.getTracks().forEach(t => t.stop()); scanStream = null; vid.style.display = 'none'; document.getElementById('btnAcceptRemote').click(); return; }
+ requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+};
+
+document.getElementById('btnAttach').onclick = () => document.getElementById('fileInput').click();
+document.getElementById('fileInput').onchange = async (e) => {
+ const file = e.target.files?.[0]; if (!file) return;
+ if (file.type.startsWith('image/')) {
+ const bmp = await createImageBitmap(file);
+ const s = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+ const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+ c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+ const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.55));
+ await publishFileBlob(new Uint8Array(await blob.arrayBuffer()), file.name.replace(/.[^.]+$/, '.webp'), 'image/webp');
+ } else {
+ await publishFileBlob(new Uint8Array(await file.arrayBuffer()), file.name, file.type || 'application/octet-stream');
+ }
+ e.target.value = '';
+};
+
+document.getElementById('btnMic').onclick = async () => {
+ const btn = document.getElementById('btnMic');
+ if (activeRec) { activeRec.stop(); activeRec = null; btn.className = ''; btn.textContent = 'PTT'; return; }
+ const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+ const chunks = [];
+ activeRec = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 8000 });
+ activeRec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+ activeRec.onstop = async () => {
+ stream.getTracks().forEach(t => t.stop());
+ const b = new Blob(chunks, { type: 'audio/webm' });
+ await publishFileBlob(new Uint8Array(await b.arrayBuffer()), `ptt_${Date.now().toString(36)}.webm`, 'audio/webm');
+ };
+ activeRec.start(); btn.className = 'rec'; btn.textContent = 'STOP';
+};
+
+document.getElementById('btnSend').onclick = sendText;
+txInput.onkeydown = (e) => { if (e.key === 'Enter') sendText(); };
+document.getElementById('btnSOS').onclick = sendSOS;
+document.getElementById('btnGames').onclick=()=>{const p=document.getElementById('gamePanel');p.style.display=p.style.display==='none'?'block':'none';};
+document.getElementById('btnTicTacToe').onclick=initTTT;
+document.getElementById('btnPong').onclick=initPong;
+document.getElementById('btnCloseGame').onclick=()=>{stopPong();ttt.active=false;document.getElementById('gamePanel').style.display='none';};
+document.getElementById('btnPrint').onclick = async () => {
+ const lastHash = prompt("Enter the 16-char hash of the image to print (or leave blank to print the last received):");
+ const [src, dst] = getRoute();
+ const body = lastHash ? enc.encode(lastHash) : new Uint8Array(0);
+ await broadcastBinary(ChirpFrame.pack(src, dst, KIND.PRINT, body).buf);
+ appendLog('PRINT', lastHash ? `Sent print request for ${lastHash}` : 'Sent print request for last blob');
+};
+document.getElementById('btnSync').onclick = async () => {
+ const db = await openDb();
+ const all = await new Promise(res => { const req = db.transaction('blobs').objectStore('blobs').getAllKeys(); req.onsuccess = () => res(req.result); });
+ const [src, dst] = getRoute();
+ const body = enc.encode(all.join(','));
+ await broadcastBinary(ChirpFrame.pack(src, dst, KIND.SYNC, body).buf);
+ appendLog('SYNC', `Broadcasted ${all.length} known hashes`);
+};
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+  </script>
+</body>
+</html>

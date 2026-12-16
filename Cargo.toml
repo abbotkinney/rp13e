@@ -1,0 +1,3 @@
+[workspace]
+members = ["rlink/rust"]
+resolver = "2"
