@@ -1,0 +1,27 @@
+name: L-Web envelope prototype
+
+on:
+  push:
+    branches: ["feat/lweb-message-envelope-v0.1"]
+    paths:
+      - "conformance/**"
+      - "vectors/lweb_envelope_v0_1.json"
+      - ".github/workflows/lweb-envelope.yml"
+  pull_request:
+    paths:
+      - "conformance/**"
+      - "vectors/lweb_envelope_v0_1.json"
+      - ".github/workflows/lweb-envelope.yml"
+
+jobs:
+  python-conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile
+        run: python -m py_compile conformance/lweb_envelope.py conformance/test_lweb_envelope.py
+      - name: Run envelope tests
+        run: python -m unittest discover -s conformance -p 'test_*.py' -v
