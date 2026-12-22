@@ -57,10 +57,10 @@ These are the main blockers to using RP-13E as a real interoperable protocol:
    RP-13E-required downgrade rejection are not integrated into the main
    receiver path.
 
-6. **Peer security table.** The fixed peer table and tombstone behavior are
-   specified in `docs/SECURITY-PEER-TABLE-AND-CI.md`, but the runtime table,
-   secure key erasure, collision/deletion/reinsertion tests, and
-   anti-downgrade tests are not present on `main`.
+6. **Peer security table.** A production peer-security table design has not
+   been established in the current main branch. The runtime table, collision
+   handling, deletion/reinsertion behavior, secure key erasure, and associated
+   tests remain unimplemented and require a separately reviewed design.
 
 7. **Capability and admission enforcement.** Per-peer opcode, context,
    template, page, anycast, relay, and resource permissions need to be
@@ -120,8 +120,8 @@ Even after PR #13, R-LINK should remain local/private until these are closed:
    established 13-byte inner frame or inventing new opcodes.
 2. Choose one authenticated envelope profile and specify key provisioning,
    replay state, sender binding, anti-downgrade, and revocation.
-3. Implement the security-peer table and receiver admission path in one
-   reference runtime.
+3. Design and implement the security-peer table and receiver admission path
+   in one reference runtime.
 4. Freeze RPAT/RPEX/anchor binary fixtures and build the deterministic bundle
    generator.
 5. Port the same vectors and behavior to JavaScript and C99, then the ESP32
