@@ -10,7 +10,7 @@ RP13 is the umbrella name for the unified engine. It contains the RP13 iteration
 
 This repository is a recovery and provenance source. It is not a parallel engine. Source code and experiments are integrated into RP13 by capability, with their origin and verification evidence retained.
 
-This inventory replaces the earlier framing of RP13E as a separate protocol implementation with a standalone set of project mandates. It records what exists, what can be recovered, and what still needs engineering work.
+This inventory reframes RP13E as a recovery source for the unified RP13 engine. It records what exists, what can be recovered, and what still needs engineering work.
 
 ## 2. Main-branch inventory
 
@@ -32,7 +32,7 @@ The recursive Git tree for RP13E main at this snapshot contains 100 tracked file
 
 | Source | Current state | Useful material | Integration notes |
 |---|---|---|---|
-| PR #15 | Open, draft, unmerged | Ed25519 identity, X25519 session establishment, directional XChaCha20-Poly1305, replay sequence, SX1262 and R-LINK work | Latest CI must be checked; host tests use callbacks and do not establish production crypto or physical RF |
+| PR #15 | Open, draft, unmerged | Ed25519 identity, X25519 session establishment, directional XChaCha20-Poly1305, replay sequence, SX1262 and R-LINK work | Latest CI status needs verification; host tests use callbacks and do not establish production crypto or physical RF |
 | PR #18 | Open, draft, unmerged | Transport-independent envelope, qualification and admission concepts, Rust parsing and vectors | Keep the logical envelope optional; do not add a competing mandatory RP13 wire header |
 | PR #14 | Draft recovery source | R-LINK adapter/gateway stabilization | Compare against merged PR #13 foundation |
 | PR #16 | Draft recovery source | Universal gateway work | Merge only the unique gateway functionality into RP13's gateway owner |
@@ -81,9 +81,9 @@ The integration target includes:
 - proposed R-LINK transport-independent envelope;
 - Anycast's proposed use of the existing WEB_ACTION argument bytes.
 
-These representations need one shared byte map in RP13. In particular, the security boundary must cover every byte that influences authenticated identity, routing, or action semantics. The MNP byte must not be silently discarded or left outside integrity protection if it influences a protected decision.
+These representations need one shared byte map in RP13. In particular, the security boundary covers every byte that influences authenticated identity, routing, or action semantics. The MNP byte must not be silently discarded or left outside integrity protection if it influences a protected decision.
 
-The Anycast proposal must be reconciled with the appended MNP byte before runtime integration. Anycast remains optional service addressing, not a global broadcast mode.
+The Anycast proposal remains pending reconciliation with the appended MNP byte before runtime integration. Anycast remains optional service addressing, not a global broadcast mode.
 
 ## 7. R-LINK recovery
 
