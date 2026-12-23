@@ -6,10 +6,10 @@
 
 | Project | Owns | Does not own |
 |---|---|---|
-| Venice Bridge / Spectrum intelligence | Radio capability inventory, legal/owner policy inputs, channel observations, airtime budgets, radio health | RP13E message meaning or global route policy |
-| Chirp Bridge | Local transceiver-facing network core, local daemon/API, device-facing PWA, content/blob services, protocol adapters | RP13E identity semantics or cross-transport route scoring |
+| Venice Bridge / Spectrum intelligence | Radio capability inventory, legal/owner policy inputs, channel observations, airtime budgets, radio health | RP13 message meaning or global route policy |
+| Chirp Bridge | Local transceiver-facing network core, local daemon/API, device-facing PWA, content/blob services, protocol adapters | RP13 identity semantics or cross-transport route scoring |
 | R-LINK | Adapter contracts, link metrics, route learning and selection, payload/MTU-aware compression choice, service discovery across transports | A competing MAC for an interface already managed by another stack |
-| RP13E | Compact messages, identity/admission, permissions, reverse-pointer/table semantics, authenticated application frames | Radio scheduling or hardware tuning |
+| RP13 unified engine | Compact messages, identity/admission, permissions, reverse-pointer/table semantics, authenticated application frames | Radio scheduling or hardware tuning |
 
 ## Existing work reused
 
@@ -37,6 +37,6 @@ The direct SX126x adapter is different: only if no external MAC/mesh stack owns 
 ## Wire compatibility
 
 - Keep RP-13 v00 frozen.
-- Keep the RP13E v2 13-byte inner application frame and authentication/admission gates unchanged.
-- Chirp Bridge's own 13-byte header is a separate format. Never reinterpret it as RP13E.
-- Adapter-specific framing is outside the RP13E inner frame and must be explicitly identified by the adapter.
+- Keep the RP13 base semantics intact while integrating extensions and security through the unified receiver.
+- Chirp Bridge's own 13-byte header is a separate format. Never reinterpret it as an RP13 frame.
+- Adapter-specific framing is outside the RP13 base frame and must be explicitly identified by the adapter.
