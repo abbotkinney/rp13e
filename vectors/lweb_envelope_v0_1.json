@@ -1,0 +1,22 @@
+{
+  "vector_set": "lweb-message-envelope-v0.1",
+  "status": "draft",
+  "notes": [
+    "Logical validation vectors; not a cryptographic test profile.",
+    "The Python tests use a fake verifier. Production use requires a ratified RP13E authentication profile.",
+    "Replay state must be durable and atomic in production."
+  ],
+  "cases": [
+    {"id":"valid-task-request","expected":"accept"},
+    {"id":"expired-message","expected":"reject","code":"expired"},
+    {"id":"future-message","expected":"reject","code":"not_yet_valid"},
+    {"id":"unknown-capability","expected":"reject","code":"unknown_capability"},
+    {"id":"wrong-capability-subject","expected":"reject","code":"capability_subject_mismatch"},
+    {"id":"action-not-granted","expected":"reject","code":"action_denied"},
+    {"id":"resource-outside-scope","expected":"reject","code":"resource_denied"},
+    {"id":"revoked-capability","expected":"reject","code":"capability_inactive"},
+    {"id":"invalid-authentication","expected":"reject","code":"authentication_failed"},
+    {"id":"replayed-counter","expected":"reject","code":"replay"},
+    {"id":"human-approval-missing","expected":"reject","code":"approval_required"}
+  ]
+}
