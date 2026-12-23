@@ -8,7 +8,7 @@ RP13 is the umbrella name for the unified engine. It brings together the RP13 it
 
 The production name of an individual engine, profile, adapter, or product may change over time. Those names do not create separate protocol authorities or separate engines. RP13 remains the overall unified system name.
 
-RP13E is therefore not a parallel engine that users or nodes must choose instead of RP13. Its useful implementations, experiments, specifications, and history are being reviewed and integrated into RP13 by capability.
+RP13E is therefore not a parallel engine that users or nodes select instead of RP13. Its useful implementations, experiments, specifications, and history are being reviewed and integrated into RP13 by capability.
 
 ## What this repository contains
 
@@ -20,7 +20,7 @@ RP13E is therefore not a parallel engine that users or nodes must choose instead
 
 ## Current integration position
 
-The current RP13 repository retains the original 13-byte RP13 base frame and has an appended MNP-byte path, producing a 14-byte packet where that extension is present. RP13E documents and older experiments often assume a 13-byte inner frame. These representations must be reconciled at the RP13 integration boundary; they must not be silently mixed.
+The current RP13 repository retains the original 13-byte RP13 base frame and has an appended MNP-byte path, producing a 14-byte packet where that extension is present. RP13E documents and older experiments often assume a 13-byte inner frame. These representations are being reconciled at the RP13 integration boundary and are kept distinct until their byte layouts agree.
 
 The R-LINK foundation is present on this repository's main branch from PR #13. It is a software foundation, not evidence of completed radio drivers, live RF operation, or full cross-runtime conformance.
 
@@ -34,7 +34,7 @@ PR #15 contains draft authenticated-session and SX1262 integration work. PR #18 
 - R-LINK build status: rlink/BUILD-STATUS.md
 - Anycast action profile: docs/ANYCAST-ACTION-V1.md
 
-These documents describe current evidence, integration candidates, and unresolved engineering work. They are not a separate set of project mandates.
+These documents describe current evidence, integration candidates, and unresolved engineering work. They are an engineering inventory for the unified RP13 effort.
 
 ## Repository role
 
