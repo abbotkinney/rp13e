@@ -17,11 +17,11 @@ The compose file publishes only 127.0.0.1:8787. To expose it to gateway devices,
 POST /api/v1/gateways/{gateway_id}/events with a gateway bearer token and JSON containing gateway metadata, nodes, channels, events and optional hardware observations. Traffic counters are deduplicated by event_id. Private/redacted payload previews are removed.
 
 ## Sending
-The room token is entered into the page and held in memory only. POST /api/v1/messages creates an expiring outbox item. The gateway agent must poll GET /api/v1/gateways/{gateway_id}/outbox, re-authorize the destination and channel, and call its native stack. It then POSTs a receipt. The collector does not directly open BLE, KISS, RNode or radio hardware.
+The room token is entered into the page and held in memory only. POST /api/v1/messages creates an expiring outbox item. The gateway agent polls GET /api/v1/gateways/{gateway_id}/outbox, re-authorize the destination and channel, and call its native stack. It then POSTs a receipt. The collector does not directly open BLE, KISS, RNode or radio hardware.
 
 ## Protocol constraints
-- Meshtastic: Venice Bridge NodeLink wrapper supports configured-channel broadcast and node-number unicast. BLE platform code must execute NodeLink actions in order. Firmware remains MAC owner.
-- MeshCore: current Venice companion state machine sends channel datagrams (flooded). The UI must not advertise per-node unicast unless a later native API capability explicitly supplies it.
+- Meshtastic: Venice Bridge NodeLink wrapper supports configured-channel broadcast and node-number unicast. BLE platform code executes NodeLink actions in order. Firmware remains MAC owner.
+- MeshCore: current Venice companion state machine sends channel datagrams (flooded). The UI only advertises per-node unicast when a later native API capability explicitly supplies it.
 - Reticulum/RNode: adapter contract expects a Reticulum shared-instance client and allowlisted destination hashes. Reticulum owns RNode and link reliability.
 - Ham/KISS: callsign-gated plaintext path only; identification timing requires local operator/rule validation. Ham and private encrypted domains are never bridged.
 - WireGuard: authorized gateway-to-gateway overlay and locality metadata; it is not a radio interface.
@@ -39,13 +39,13 @@ This is a software-host integration step, not a request for you to perform hardw
 
 ## Chirp Bridge blob connector
 
-The Python ChirpBridgeClient calls the existing Chirp daemon's authenticated GET/PUT blob endpoints and posts normalized events to R-LINK. Configure CHIRP_BLOB_API, CHIRP_DEVICE_TOKEN, RLINK_COLLECTOR_URL, RLINK_GATEWAY_ID, RLINK_GATEWAY_TOKEN and RLINK_GATEWAY_META. The metadata must explicitly declare the native transport and any send permissions. Blob IDs must be the existing daemon's 16-character hexadecimal IDs; no new blob hash format is invented here.
+The Python ChirpBridgeClient calls the existing Chirp daemon's authenticated GET/PUT blob endpoints and posts normalized events to R-LINK. Configure CHIRP_BLOB_API, CHIRP_DEVICE_TOKEN, RLINK_COLLECTOR_URL, RLINK_GATEWAY_ID, RLINK_GATEWAY_TOKEN and RLINK_GATEWAY_META. The metadata explicitly declares the native transport and any send permissions. Blob IDs use the existing daemon's 16-character hexadecimal IDs; no new blob hash format is invented here.
 
 ## Native gateway agent
 
 Run rlink/gateway/gateway_agent.py on the gateway host where the native adapter service is reachable. Configure RLINK_COLLECTOR_URL, RLINK_GATEWAY_ID, RLINK_GATEWAY_TOKEN, RLINK_NATIVE_ADAPTER_URL and RLINK_NATIVE_ADAPTER_TOKEN. It polls the expiring outbox and forwards each command to POST /api/v1/send on the local native adapter.
 
-The native adapter must:
+The native adapter behavior:
 - treat message_id as an idempotency key;
 - re-check destination, channel, TTL, authorization and transport capability;
 - map @channel to the existing Meshtastic broadcast or MeshCore channel-datagram method only;
@@ -67,4 +67,4 @@ The optional Reticulum native adapter is now executable code, not just a trait. 
 5. Run python rlink/gateway/reticulum_native_adapter.py. It binds to 127.0.0.1:8790 by default.
 6. Set the gateway agent's RLINK_NATIVE_ADAPTER_URL to http://127.0.0.1:8790 and its native adapter token to the same local token.
 
-The adapter requires an existing shared Reticulum instance and uses RNS path lookup, identity recall, encrypted SINGLE destinations, Links, Packets and PacketReceipt delivery callbacks. It also forwards inbound link packets plus available packet RSSI/SNR into the collector. It does not instantiate a second RNode driver or MAC. Its route key is a logical Reticulum destination path, not a claim about the physical next-hop radio. It maps one configured Reticulum application/aspect to the gateway's channel ID and rejects other channel IDs. Its encrypted packet payload cap is 383 bytes; larger messages must use a higher-level chunk/blob service.
+The adapter requires an existing shared Reticulum instance and uses RNS path lookup, identity recall, encrypted SINGLE destinations, Links, Packets and PacketReceipt delivery callbacks. It also forwards inbound link packets plus available packet RSSI/SNR into the collector. It does not instantiate a second RNode driver or MAC. Its route key is a logical Reticulum destination path, not a claim about the physical next-hop radio. It maps one configured Reticulum application/aspect to the gateway's channel ID and rejects other channel IDs. Its encrypted packet payload cap is 383 bytes; larger messages use a higher-level chunk/blob service.
