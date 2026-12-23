@@ -1,6 +1,6 @@
 # R-LINK Application Gateway Service Catalog v0.1
 
-This catalog defines useful gateway families beyond JSON serialization, Nostr events and LWeb endpoints. It is a proposal; service IDs and wire schemas must be allocated in the RP13 registry before interoperability is claimed.
+This catalog defines useful gateway families beyond JSON serialization, Nostr events and LWeb endpoints. It is a proposal; service IDs and wire schemas are tracked in the RP13 registry as part of interoperability work.
 
 | Service family | Example operation | Why it complements unified RP13 |
 |---|---|---|
@@ -20,7 +20,7 @@ This catalog defines useful gateway families beyond JSON serialization, Nostr ev
 
 ## Common gateway envelope
 
-The gateway should normalize requests into a small internal envelope independent of JSON, CBOR or RP13E binary representation:
+The gateway normalizes requests into a small internal envelope independent of JSON, CBOR or RP13 binary representation:
 
 - `request_id`: deduplication/correlation identifier;
 - `origin`: authenticated RP13 peer identity;
@@ -35,7 +35,7 @@ The wire representation is selected by the transport/application profile. JSON i
 
 ## Existing Chirp Bridge overlap
 
-The Chirp Bridge router already declares message kinds for Text, Pointer, Want, Blob, GPS, BlobChunk, Sync, Print, SOS, Wiki, MBTiles, Crypto, Telemetry, Bulletin, TTS, Auth and Game. R-LINK should map these into shared service families rather than inventing duplicate message taxonomies. The Chirp Bridge COBS framing and router remain a separate implementation until an explicit interoperability adapter is written.
+The Chirp Bridge router already declares message kinds for Text, Pointer, Want, Blob, GPS, BlobChunk, Sync, Print, SOS, Wiki, MBTiles, Crypto, Telemetry, Bulletin, TTS, Auth and Game. R-LINK maps these into shared service families rather than creating duplicate message taxonomies. The Chirp Bridge COBS framing and router remain a separate implementation until an explicit interoperability adapter is written.
 
 ## Security and resource rules
 
