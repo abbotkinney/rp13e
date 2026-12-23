@@ -1,6 +1,6 @@
 # Anycast Action Payload Profile — anycast-action-v1
 
-**Status:** normative profile proposal for RP-13E v2's 13-byte inner-frame application layer  
+**Status:** optional Anycast design proposal from the RP13E workstream; candidate for integration into the unified RP13 application layer  
 **Inner opcode:** `0x22 WEB_ACTION`  
 **Profile ID:** `1`  
 **Registry slug:** `anycast-action-v1`
@@ -9,9 +9,9 @@
 
 This profile assigns an explicit Service Anycast destination to the existing eight-byte `arg_bytes` field of `0x22 WEB_ACTION`. It does not change the 13-byte inner-frame length, opcode, page, button, or sender offsets.
 
-The receiver MUST select the profile from its locally provisioned action schema keyed by the applicable template and button identity. It MUST NOT infer the profile from payload bytes. An action registered as `opaque-arg-v1` continues to treat all eight argument bytes as opaque, even when the first two bytes happen to be in the Anycast range.
+The receiver should select the profile from its locally provisioned action schema keyed by the applicable template and button identity. It should not infer the profile from payload bytes. An action registered as `opaque-arg-v1` continues to treat all eight argument bytes as opaque, even when the first two bytes happen to be in the Anycast range.
 
-The local action schema must be available before dispatch. A missing or ambiguous schema is rejected according to the protocol's prerequisite/ambiguity result rules; implementations must not guess.
+The local action schema should be available before dispatch. A missing or ambiguous schema is rejected according to the protocol's prerequisite/ambiguity result rules; implementations should not guess.
 
 ## 2. Frame layout
 
@@ -31,20 +31,20 @@ The sender remains the origin node. The destination is explicit in the payload a
 1. Resolve the local action schema using the active page's `tpl_id` and the frame's `btn_id`.
 2. If the schema selects `opaque-arg-v1`, pass bytes 5..12 unchanged to the ordinary unicast action handler. Do not inspect them as an Anycast destination.
 3. If the schema selects `anycast-action-v1`, parse bytes 5..6 as `anycast_dst_id` (u16 big-endian) and bytes 7..12 as `sub_arg[6]`.
-4. `sender_id` MUST be a valid unicast ID. Invalid sender IDs return `DROP_BAD_ID`.
-5. `anycast_dst_id` MUST be in `0xFF00..0xFFFE`. Any other value returns `DROP_BAD_ID`.
+4. `sender_id` should be a valid unicast ID. Invalid sender IDs return `DROP_BAD_ID`.
+5. `anycast_dst_id` should be in `0xFF00..0xFFFE`. Any other value returns `DROP_BAD_ID`.
 6. Validate `sub_arg` against the locally registered service/action schema. A malformed or out-of-policy argument is rejected; no implicit string termination or truncation is permitted.
 7. A local matching service handler may dispatch the action. If no local handler exists, an eligible relay may forward the original 13-byte frame unchanged. If neither applies, return `DROP_PREREQ_MISMATCH`.
 
 ## 4. State and lease rules
 
-An `anycast-action-v1` action MUST NOT create, renew, or mutate `peer_table` or `web_directory` entries. It MUST NOT require a prior `0x20 WEB_OPEN` lease on the service node. A receiver may still require the sender's authenticated identity and capability authorization under RP-13E v2 admission gates.
+An `anycast-action-v1` action should not create, renew, or mutate `peer_table` or `web_directory` entries. It should not require a prior `0x20 WEB_OPEN` lease on the service node. A receiver may still require the sender's authenticated identity and capability authorization under RP-13E v2 admission gates.
 
-The Anycast service ID is never a personal node identity and MUST NOT be claimed in `HELLO_BEACON` or `KEYFRAME_GPS`.
+The Anycast service ID is never a personal node identity and should not be claimed in `HELLO_BEACON` or `KEYFRAME_GPS`.
 
 ## 5. Capability and relay interaction
 
-The authenticated sender's reverse-capability policy must authorize opcode `0x22`, the active context, the selected template/button action profile, and Anycast emission. The `can_emit_anycast` permission is checked against the authenticated sender, not the service destination.
+The authenticated sender's reverse-capability policy should authorize opcode `0x22`, the active context, the selected template/button action profile, and Anycast emission. The `can_emit_anycast` permission is checked against the authenticated sender, not the service destination.
 
 A relay forwards the original frame byte-for-byte after admission and duplicate/hop policy checks. It does not rewrite `sender_id`, `anycast_dst_id`, or `sub_arg`.
 
