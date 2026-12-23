@@ -1,6 +1,6 @@
-# RFC0001-DRAFT — RP-13E v2 Applicable Sections
+# RP13 Anycast Compatibility Notes — Recovered RP13E Design
 
-**Status:** normative profile text for this repository's RP-13E v2 inner-frame application layer. This file contains the applicable Section 9.1 and Section 12.5 text; it is not a claim that the full RP-13 v1 RFC has been copied or modified.
+**Status:** recovered design notes for optional Anycast service addressing. These notes are being reconciled with the unified RP13 engine; they do not establish a separate RP13E engine or a second wire authority.
 
 ## 9.1 Service Anycast / Intent-Cast IDs
 
@@ -13,9 +13,9 @@ The 16-bit node/service identifier space is partitioned as follows:
 | `0xFF00..0xFFFE` | Service Anycast / Intent-Cast IDs |
 | `0xFFFF` | Invalid/reserved |
 
-Anycast identifiers MUST NOT be claimed as personal node IDs in `0x01 HELLO_BEACON` or `0x10 KEYFRAME_GPS`; such claims MUST be rejected with `DROP_BAD_ID`.
+Anycast identifiers should not be claimed as personal node IDs in `0x01 HELLO_BEACON` or `0x10 KEYFRAME_GPS`; such claims should be rejected with `DROP_BAD_ID`.
 
-Anycast identifiers name services, not peers. They MUST NOT allocate or renew personal `peer_table` or `web_directory` entries. Example assignments:
+Anycast identifiers name services, not peers. They should not allocate or renew personal `peer_table` or `web_directory` entries. Example assignments:
 
 - `0xFF01`: Local Internet Gateway Translator.
 - `0xFF02`: LoRa/Wi-Fi Store-and-Forward Relay.
@@ -31,7 +31,7 @@ This optional profile defines an explicit Anycast routing layout for the eight-b
 
 ### Profile selection and compatibility
 
-A receiver MUST select `anycast-action-v1` strictly from its locally registered action schema keyed by the active `(tpl_id, btn_id)` pair. It MUST NOT guess the profile by inspecting payload bytes.
+A receiver should select `anycast-action-v1` strictly from its locally registered action schema keyed by the active `(tpl_id, btn_id)` pair. It should not guess the profile by inspecting payload bytes.
 
 Buttons configured for `opaque-arg-v1` retain the complete eight-byte `arg_bytes` unchanged, including when the first two bytes happen to resemble an Anycast ID.
 
@@ -44,12 +44,12 @@ Buttons configured for `opaque-arg-v1` retain the complete eight-byte `arg_bytes
 
 ### Validation and admission
 
-1. `sender_id` MUST be a valid unicast ID (`0x0001..0xFEFF`), else `DROP_BAD_ID`.
-2. `anycast_dst_id` MUST be in `0xFF00..0xFFFE`, else `DROP_BAD_ID`.
-3. The six-byte `sub_arg` MUST be validated against the local service/action schema; receivers MUST NOT silently truncate or reinterpret it as an unbounded string.
+1. `sender_id` should be a valid unicast ID (`0x0001..0xFEFF`), else `DROP_BAD_ID`.
+2. `anycast_dst_id` should be in `0xFF00..0xFFFE`, else `DROP_BAD_ID`.
+3. The six-byte `sub_arg` should be validated against the local service/action schema; receivers should not silently truncate or reinterpret it as an unbounded string.
 4. A local registered service handler may execute the action. If no local handler exists, an eligible relay may forward the original frame unchanged. If neither is available, return `DROP_PREREQ_MISMATCH`.
-5. The action MUST NOT create or renew `peer_table` or `web_directory` entries and MUST NOT require a prior `0x20 WEB_OPEN` lease on the service.
-6. RP-13E authentication and reverse-capability checks remain in force. The sender's policy must permit opcode `0x22`, the selected context/template/action, and Anycast emission where configured.
+5. The action should not create or renew `peer_table` or `web_directory` entries and should not require a prior `0x20 WEB_OPEN` lease on the service.
+6. RP-13E authentication and reverse-capability checks remain in force. The sender's policy should permit opcode `0x22`, the selected context/template/action, and Anycast emission where configured.
 
 ### Registry identifiers
 
