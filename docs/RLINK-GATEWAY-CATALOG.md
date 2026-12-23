@@ -2,7 +2,7 @@
 
 This catalog defines useful gateway families beyond JSON serialization, Nostr events and LWeb endpoints. It is a proposal; service IDs and wire schemas must be allocated in the RP13 registry before interoperability is claimed.
 
-| Service family | Example operation | Why it complements RP13E |
+| Service family | Example operation | Why it complements unified RP13 |
 |---|---|---|
 | Service discovery | `DISCOVER(service, version, scope)` | Find a local gateway, relay, cache, map or sensor service without hardcoding node addresses. |
 | Capability query | `CAPS(node_or_service)` | Learn whether a peer supports blob transfer, compression profiles, transports or actions. |
@@ -23,7 +23,7 @@ This catalog defines useful gateway families beyond JSON serialization, Nostr ev
 The gateway should normalize requests into a small internal envelope independent of JSON, CBOR or RP13E binary representation:
 
 - `request_id`: deduplication/correlation identifier;
-- `origin`: authenticated RP13E node identity;
+- `origin`: authenticated RP13 peer identity;
 - `service_id` and `operation`;
 - `schema_id` and `schema_version`;
 - `deadline_or_expiry`;
@@ -31,7 +31,7 @@ The gateway should normalize requests into a small internal envelope independent
 - `payload_ref` or bounded inline payload;
 - `authorization_context`.
 
-The wire representation is selected by the transport/application profile. JSON is suitable for human-facing APIs and browser integrations; compact binary is preferred over constrained radio links. A gateway must not blindly forward arbitrary JSON onto LoRa.
+The wire representation is selected by the transport/application profile. JSON is suitable for human-facing APIs and browser integrations; compact binary is preferred over constrained radio links. Gateway translation treats untrusted JSON as input data and validates it before producing an RP13 action or transport payload.
 
 ## Existing Chirp Bridge overlap
 
