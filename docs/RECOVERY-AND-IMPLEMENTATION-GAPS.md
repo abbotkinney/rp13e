@@ -1,143 +1,133 @@
-# RP-13E recovery and implementation gaps
+# RP13 Unified Engine — Recovery & Implementation Inventory
 
-**Snapshot date:** 2026-12-16  
-**Repository:** `abbotkinney/rp13e`  
-**Recovery action:** R-LINK foundation PR #13 merged into `main` at
-`2a3a5c1716d5e2a12488835e0db50b3b9114caea`.
+Snapshot: 2026-12-22  
+Source inventory: abbotkinney/rp13e main and identified draft work  
+Integration destination: https://github.com/abbotkinney/RP13
 
-This document distinguishes code present in `main` from work that remains
-on draft pull requests or feature branches. A file existing on a branch is
-not counted as integrated into the default branch.
+## 1. Unified direction
 
-## 1. What was restored
+RP13 is the umbrella name for the unified engine. It contains the RP13 iterations and the useful capabilities recovered from RP13E as one smart system. Product, engine, adapter, and profile names may evolve without changing the overall RP13 identity.
 
-PR #13 restored the R-LINK foundation and standalone LoRa Room:
+This repository is a recovery and provenance source. It is not a parallel engine. Source code and experiments are integrated into RP13 by capability, with their origin and verification evidence retained.
 
-- Transport and packet-boundary C interfaces, with one channel-access
-  authority per physical interface.
-- Initial Rust routing, adapter ownership, compression/profile selection,
-  and airtime-budgeting foundation.
-- Transport, gateway, route, spectrum, and capability tables.
-- Python gateway collector, SQLite store, outbox, gateway agent, and
-  Reticulum/RNode adapter.
-- Standalone LoRa Room dashboard and local Docker Compose deployment.
+This inventory replaces the earlier framing of RP13E as a separate protocol implementation with a standalone set of project mandates. It records what exists, what can be recovered, and what still needs engineering work.
 
-R-LINK is a transport-independent subsystem, not a second radio scheduler.
-Its C headers are contracts, not complete drivers. The merged foundation
-does not establish hardware readiness or full RP-13E protocol conformance.
+## 2. Main-branch inventory
 
-## 2. RP-13E protocol runtime gaps
+The recursive Git tree for RP13E main at this snapshot contains 100 tracked files. The main repository includes:
 
-These are the main blockers to using RP-13E as a real interoperable protocol:
-
-1. **Normative wire specification.** The complete RP-13E v2 frame/envelope
-   rules, field ownership, versioning, exact lengths, endianness, error
-   behavior, and authority hierarchy still need one normative specification.
-   The current interoperability document is an acceptance target, not proof
-   of implementation.
-
-2. **Normative binary tables.** The demo `tables.bin` is JSON-encoded.
-   The RPEX binary record layout, byte order, ordering, bounds, and CRC
-   coverage are not yet frozen. RPAT/RPEX/anchor bundle generation and
-   validation need deterministic implementations.
-
-3. **Actual receiver/runtime.** The repository does not yet contain the
-   complete Python, browser JavaScript, C99, and ESP32 receiver implementations
-   needed to parse, authenticate, admit, expand, mutate state, and route
-   frames consistently.
-
-4. **Authentication integrated into receive.** The RP-13E envelope design
-   and experimental code on branches are not the same as a production
-   authenticated receive path. Key provisioning, peer lookup, key epochs,
-   tag verification, constant-time comparison, and key rotation still need
-   implementation and conformance evidence.
-
-5. **Replay and anti-downgrade.** Durable or appropriately bounded replay
-   state, counter rollover behavior, duplicate handling, and per-peer
-   RP-13E-required downgrade rejection are not integrated into the main
-   receiver path.
-
-6. **Peer security table.** A production peer-security table design has not
-   been established in the current main branch. The runtime table, collision
-   handling, deletion/reinsertion behavior, secure key erasure, and associated
-   tests remain unimplemented and require a separately reviewed design.
-
-7. **Capability and admission enforcement.** Per-peer opcode, context,
-   template, page, anycast, relay, and resource permissions need to be
-   enforced at the receiver boundary. A policy document or registry alone
-   does not enforce permissions.
-
-8. **Cross-runtime conformance.** Shared byte-exact vectors must be consumed
-   by Python, JavaScript, C99, and the ESP32 implementation. The current
-   interoperability matrix records these categories as NOT RUN.
-
-9. **Firmware build and hardware integration.** A complete ESP-IDF/PlatformIO
-   application, board configuration, serial/radio integration, and verified
-   firmware build are still missing. No physical radio test is claimed.
-
-## 3. Work preserved outside main
-
-These branches and draft PRs still contain valuable work. They should be
-reviewed and integrated in dependency order, not merged as one large branch.
-
-| Work | Preserved location | Current boundary |
+| Area | Present in main | Recovery assessment |
 |---|---|---|
-| R-LINK envelope, admission, qualification | [PR #18](https://github.com/abbotkinney/rp13e/pull/18) | Draft; builds on PR #13. Envelope and admission work is not the production receiver. |
-| R-LINK stabilization | [PR #14](https://github.com/abbotkinney/rp13e/pull/14) | Draft; additional adapter/gateway stabilization. |
-| Universal gateways | [PR #16](https://github.com/abbotkinney/rp13e/pull/16) | Draft; based on stabilization. |
-| HR, Oscar, RTile integration | [PR #19](https://github.com/abbotkinney/rp13e/pull/19) | Draft; integration layer. Keep Oracle as the federation/governance home rather than duplicating its registry and authority model here. |
-| CHIRP federation/reverse references | [PR #23](https://github.com/abbotkinney/rp13e/pull/23) | Draft; intentionally leave this integration to its existing owner/workstream and reconcile it with Venice Oracle. |
-| RP-13E Android/Wio companion, RPRL, RPFS, x256/SipHash experiments | [branch](https://github.com/abbotkinney/rp13e/tree/feature/android-wio-companion) | Preserved on branch; not integrated into main. Experimental crypto profiles must not be conflated. |
-| Authenticated SX1262 integration | [PR #15](https://github.com/abbotkinney/rp13e/pull/15) | Draft; hardware integration remains unverified. |
-| LWeb machine runtime, identity, revocation, enrollment | [PRs #5–#12](https://github.com/abbotkinney/rp13e/pulls) | Draft stacked work; not a complete deployed service. |
+| R-LINK interfaces | C headers for transport, route, spectrum, compression and gateway | Recover interface contracts and reconcile them with RP13 modules |
+| R-LINK tables | Transport, interface, MAC ownership, adapter, route, spectrum, gateway, dictionary and compression schemas/registries | Recover after schema and identifier reconciliation |
+| R-LINK Rust | Adapter, routing, learning, compression, spectrum and Reticulum modules | Review and port useful logic into RP13's existing transport/topology architecture |
+| R-LINK gateway | Python collector, SQLite, outbox, gateway agent, Reticulum/RNode adapter and tests | Recover gateway functions; review identity, authorization, retention and delivery semantics |
+| LoRa Room | Static dashboard and Docker deployment | Recover as an RP13 operations interface if it fits the unified UI |
+| Anycast | Profile document, registry entry and JSON vectors | Recover as optional service dispatch after 14-byte/MNP compatibility is resolved |
+| Table fixtures | Anchor, atom and JSON-encoded table demo generator | Recover the useful data and generator; RPEX binary format is not frozen |
+| CHIRP reference | Vocabulary, event mapping, bridge client and reference snapshots | Preserve provenance; reconcile ownership with existing CHIRP/Venice work |
+| PlatformIO configuration | Configuration and prebuild helper | Inspect against actual board sources and RP13 firmware; configuration alone is not a verified firmware build |
 
-## 4. Important experimental-profile distinction
+## 3. Draft and branch recovery sources
 
-The Android/Wio branch contains more than one experimental authentication
-artifact. The x256 reference runtime uses a keyed BLAKE2s-derived short tag;
-the separate SipHash-2-4 implementation and vectors are another artifact.
-They must not be treated as one interchangeable wire profile. The short
-experimental tag is not a production security claim. Select and ratify one
-profile, with full test vectors and a defined key/replay lifecycle, before
-making it normative.
+| Source | Current state | Useful material | Integration notes |
+|---|---|---|---|
+| PR #15 | Open, draft, unmerged | Ed25519 identity, X25519 session establishment, directional XChaCha20-Poly1305, replay sequence, SX1262 and R-LINK work | Latest CI must be checked; host tests use callbacks and do not establish production crypto or physical RF |
+| PR #18 | Open, draft, unmerged | Transport-independent envelope, qualification and admission concepts, Rust parsing and vectors | Keep the logical envelope optional; do not add a competing mandatory RP13 wire header |
+| PR #14 | Draft recovery source | R-LINK adapter/gateway stabilization | Compare against merged PR #13 foundation |
+| PR #16 | Draft recovery source | Universal gateway work | Merge only the unique gateway functionality into RP13's gateway owner |
+| PR #19 | Draft recovery source | HR, Oscar and RTile integration | Keep federation/governance ownership with its existing home |
+| PR #23 | Draft recovery source | CHIRP federation and reverse references | Reconcile with Venice Oracle rather than creating duplicate authority |
+| Android/Wio companion branch | Preserved feature branch | RPRL, RPFS, x256, SipHash experiments and device integration | Keep crypto experiments distinct; audit full source before choosing a profile |
 
-## 5. R-LINK deployment gaps
+PR #13 is already merged into RP13E main and supplies the R-LINK foundation and standalone LoRa Room. Its merge does not make all R-LINK adapters production-ready.
 
-Even after PR #13, R-LINK should remain local/private until these are closed:
+## 4. Security and session recovery
 
-- Real adapter implementations and hardware-level transport verification.
-- Complete input/schema validation and bounded resource handling.
-- Authenticated gateway identity and authorization for every ingestion and
-  subscription path.
-- Inventory expiry, durable idempotency, retry semantics, and receipt meaning.
-- Privacy review and explicit policy for telemetry retention and exposure.
-- Independent RF/regulatory validation; R-LINK must not take over the
-  underlying radio stack's channel-access authority.
+The repository contains multiple generations of security work:
 
-## 6. Recommended implementation order
+- Earlier x256 experimental profile: keyed BLAKE2s-derived short tag, counter/replay and downgrade checks.
+- Separate SipHash-2-4 implementation and vectors on the Android/Wio companion branch.
+- PR #15 session proposal: Ed25519 identity, ephemeral X25519 agreement, transcript-bound directional keys, XChaCha20-Poly1305, sequence/replay handling and SX1262 integration.
+- PR #18 envelope/admission proposal: transport-independent framing and qualification/admission concepts.
 
-1. Freeze RP-13E v2 wire and binary table specifications without changing the
-   established 13-byte inner frame or inventing new opcodes.
-2. Choose one authenticated envelope profile and specify key provisioning,
-   replay state, sender binding, anti-downgrade, and revocation.
-3. Design and implement the security-peer table and receiver admission path
-   in one reference runtime.
-4. Freeze RPAT/RPEX/anchor binary fixtures and build the deterministic bundle
-   generator.
-5. Port the same vectors and behavior to JavaScript and C99, then the ESP32
-   target; make CI execute all of them.
-6. Integrate R-LINK adapters against that runtime while preserving the
-   single-owner radio/MAC boundary.
-7. Keep CHIRP federation/governance reconciliation with Venice Oracle as a
-   separate integration boundary.
+These are not one interchangeable security design. RP13 should recover the strongest coherent implementation after source review, then bind it to the unified receiver. The base RP13 frame remains separate from optional session or transport protection.
 
-## 7. Current readiness statement
+Open implementation work includes peer-security storage, key provisioning and rotation, durable or bounded replay state, downgrade behavior, identity-to-session binding, capability enforcement, revocation, failure handling, and cross-runtime vectors. No complete production RP13E authenticated receiver is present on this repository's main branch.
 
-- **R-LINK foundation:** restored to `main`; software foundation only.
-- **RP-13E protocol runtime:** incomplete; not yet ready for general
-  interoperable use.
-- **Android/Wio companion:** preserved on a feature branch; not integrated.
-- **Authenticated radio operation/public enrollment:** not authorized or
-  production-ready.
-- **Oracle federation integration:** separate workstream; do not duplicate it
-  inside RP13E.
+## 5. Transport, VPN and hardware inventory
+
+### Present in this repository
+
+- Reticulum/RNode gateway adapter source and tests.
+- R-LINK transport and MAC ownership contracts.
+- SX1262 integration work in PR #15.
+- Transport and link schemas for MTU, capabilities, route policy and spectrum observations.
+- Reference Venice Bridge link modules including beacon, KISS, MeshCore and node-link source.
+
+### Not established by the main-branch tree
+
+The current 100-file main tree does not contain an identifiable standalone WireGuard/VPN implementation, a Tailscale integration, or the separate SipHash source/vector files described in the recovery history. SipHash is referenced as branch work, not present in the current main file inventory.
+
+This is a repository-scope observation, not a claim that those assets do not exist elsewhere. The user's Google Drive contents have not been accessible in this session, so VPN, SIP, WireGuard, Tailscale, OpenVPN, IPsec, board archives and other external source packages have not yet been audited.
+
+## 6. Wire and engine reconciliation
+
+The integration target includes:
+- original 13-byte RP13 base frame;
+- RP13's appended MNP byte, making 14 bytes when present;
+- RP13E's 13-byte inner-frame assumptions;
+- experimental 19-byte x256 envelope;
+- proposed R-LINK transport-independent envelope;
+- Anycast's proposed use of the existing WEB_ACTION argument bytes.
+
+These representations need one shared byte map in RP13. In particular, the security boundary must cover every byte that influences authenticated identity, routing, or action semantics. The MNP byte must not be silently discarded or left outside integrity protection if it influences a protected decision.
+
+The Anycast proposal must be reconciled with the appended MNP byte before runtime integration. Anycast remains optional service addressing, not a global broadcast mode.
+
+## 7. R-LINK recovery
+
+R-LINK is a subsystem of RP13, not a separate protocol. Recover:
+- transport and interface capability contracts;
+- one-MAC-owner declarations;
+- link and spectrum observation schemas;
+- route records, policy and reverse-pointer learning;
+- compression/dictionary selection inputs;
+- gateway service catalog and collector;
+- Reticulum/RNode adapter;
+- LoRa Room UI where useful.
+
+The current Rust foundation, Python gateway, schema validation, C header smoke test and container smoke test are software artifacts. They do not prove direct SX1262 operation, live RF, BLE, KISS, WireGuard, VPN tunneling, or over-the-air delivery.
+
+## 8. Table and interoperability recovery
+
+The current table demo emits anchors, atoms and a provisional JSON-encoded tables fixture. A deterministic binary RPEX layout, complete bundle generator, versioning, endianness, ordering, bounds and checksum coverage remain to be consolidated with RP13.
+
+The old interoperability document was an acceptance target, and its broad Python/JS/C99/ESP32 matrix recorded NOT RUN. The updated interoperability sheet separates:
+- source code present;
+- tests currently in the source;
+- tests executed on a specific revision;
+- hardware evidence;
+- unresolved integration work.
+
+## 9. Recovery work to perform in RP13
+
+1. Build a file-level import map from RP13E main, open PRs and preserved branches to RP13 destinations.
+2. Reconcile the 13-byte, 14-byte MNP, and optional security-envelope byte layouts.
+3. Review session/security code and choose one coherent profile.
+4. Port R-LINK contracts and unique route/link intelligence into RP13.
+5. Port useful gateway and Reticulum/RNode functionality into the existing RP13 gateway.
+6. Recover dictionary, atom, expansion and anchor assets and freeze their deterministic formats.
+7. Integrate Anycast after the packet layout and service admission model are reconciled.
+8. Run unified Python, JavaScript, C99 and ESP32 conformance from RP13 and retain revision-specific evidence.
+9. Audit external archives for SIP, VPN, WireGuard, Tailscale, OpenVPN, IPsec, radio drivers, board configurations, and missing protocol artifacts.
+
+## 10. External archive access
+
+A full Google Drive audit is still outstanding. The connected tools available in this session expose GitHub and other services, but no Google Drive file-search or download action. To include Drive in the audit, connect a Google Drive source or provide a Drive export/folder archive. The repository inventory above should not be treated as a complete inventory of the user's external project files.
+
+## 11. Current conclusion
+
+RP13E contains substantial recoverable work: R-LINK, gateway and Reticulum code, route/spectrum/compression structures, Anycast proposals, table fixtures, and security/session experiments. It does not contain a complete independent RP13E v2 production runtime on main.
+
+The unified RP13 repository is the destination for the useful capabilities. RP13E's remaining value is source recovery, provenance, and validation evidence—not a second engine to maintain.
