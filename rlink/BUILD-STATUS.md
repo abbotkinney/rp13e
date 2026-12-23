@@ -27,5 +27,5 @@
 - Public API privacy, complete schema validation, gateway inventory expiry, subscription authorization, and durable delivery idempotency remain open.
 - Public enrollment and privileged radio operations remain disabled. Do not expose the collector/dashboard as a public production service.
 
-RP-13E wire-runtime gaps are tracked separately in
+Unified RP13 integration gaps are tracked in
 [docs/RECOVERY-AND-IMPLEMENTATION-GAPS.md](../docs/RECOVERY-AND-IMPLEMENTATION-GAPS.md).
