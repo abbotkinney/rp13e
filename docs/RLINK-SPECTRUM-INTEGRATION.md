@@ -12,7 +12,7 @@ No source file named Spectrum Manager exists in the inspected Venice Bridge main
 - a maximum-airtime guard;
 - unit tests for airtime estimates, priority behavior and bandwidth effects.
 
-This is useful work and should be adapted as an airtime-budget policy provider. It is not a spectrum manager: it does not scan the spectrum, detect interference, prove radio tuning range, select legally available channels, or manage multiple transceiver front ends.
+This is useful work as an airtime-budget policy provider. It is not a spectrum manager: it does not scan the spectrum, detect interference, prove radio tuning range, select legally available channels, or manage multiple transceiver front ends.
 
 Chirp Bridge's `cb-router/src/tables.rs` and PWA band selector provide labels such as 433M, 868M, 915M, 2.4G, 5G and 6G. Those are UI/protocol labels, not hardware capabilities or legal channel plans. The PWA waterfall is a visualization, not proof of an RF spectrum analyzer.
 
@@ -36,6 +36,6 @@ Chirp Bridge's `cb-router/src/tables.rs` and PWA band selector provide labels su
 
 ## Safety and correctness
 
-The copied Venice Bridge Gate has comments describing some US regulatory assumptions as unverified. Those constants are preserved only as historical project reference. They are not approved configuration. The R-LINK runtime must fail closed unless the selected radio profile has explicit jurisdiction, hardware, power, antenna, channel, bandwidth, duty/dwell and authorization metadata.
+The copied Venice Bridge Gate has comments describing some US regulatory assumptions as unverified. Those constants are preserved only as historical project reference. They are not approved configuration. The R-LINK runtime remains transmit-disabled unless the selected radio profile has explicit jurisdiction, hardware, power, antenna, channel, bandwidth, duty/dwell and authorization metadata.
 
-Spectrum sensing is not permission to transmit. RSSI is not a reliable standalone measure of channel occupancy. A spectrum observation expires and must carry provenance and confidence.
+Spectrum sensing is not permission to transmit. RSSI is not a reliable standalone measure of channel occupancy. A spectrum observation expires and carries provenance and confidence.
