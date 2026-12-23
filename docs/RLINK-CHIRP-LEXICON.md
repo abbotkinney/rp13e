@@ -21,7 +21,7 @@ The technical term *chirp* has a useful everyday metaphor: a short, recognizable
 
 ## The important distinction: chirp vs pointer
 
-A chirp is the message/event. A pointer is a compact reference to an already-known thing. A backpointer is a reference that helps a receiver find a return path, origin, prior state or known object. A pointer must never be treated as authorization or proof that a route is alive.
+A chirp is the message/event. A pointer is a compact reference to an already-known thing. A backpointer is a reference that helps a receiver find a return path, origin, prior state or known object. A pointer represents a reference; it does not establish authorization or prove that a route is alive.
 
 ## Example phrases
 
@@ -38,4 +38,4 @@ A chirp is the message/event. A pointer is a compact reference to an already-kno
 
 Chirp is the friendly, lightweight action; Bridge is the infrastructure that connects places and transports. Avoid claiming that every chirp is public, social or broadcast. Messages can be private, addressed, encrypted, local-only or service-directed according to their authenticated policy.
 
-The pop-culture analogy is closer to a "tweet" in the sense of a memorable small signal, but R-LINK should not copy a social-media model. Chirps are protocol events, not necessarily public posts. A chirp may be a one-bit sensor change, a short text, a service request, a pointer to a large object, or a delivery receipt.
+The pop-culture analogy is closer to a "tweet" in the sense of a memorable small signal, but R-LINK uses a network-event model rather than a social-media model. Chirps are protocol events, not necessarily public posts. A chirp may be a one-bit sensor change, a short text, a service request, a pointer to a large object, or a delivery receipt.
