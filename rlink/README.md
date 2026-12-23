@@ -1,6 +1,6 @@
 # R-LINK
 
-R-LINK is the transport-independent link intelligence subsystem for RP-13E and related LWeb services.
+R-LINK is the transport-independent link intelligence subsystem for the unified RP13 engine and its LWeb services.
 
 It is **not** a second mesh protocol and does not automatically own radio channel access. Each physical interface has exactly one channel-access authority. R-LINK consumes the capabilities and delivery contract exposed by that authority.
 
@@ -10,7 +10,7 @@ It is **not** a second mesh protocol and does not automatically own radio channe
 - Explicit ownership declaration for channel access and reliability.
 - Adapter boundary for Meshtastic, Reticulum/RNode, direct SX126x, Wi-Fi and Ethernet.
 - Route and compression policy remain above adapters.
-- No changes to RP-13 v00 or the RP-13E 13-byte inner frame.
+- The existing RP13 base frame remains the shared foundation; extensions and transport/session wrappers are reconciled by the unified engine.
 
 ## Status
 
