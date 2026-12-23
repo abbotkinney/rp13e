@@ -4,7 +4,7 @@
 
 ## Purpose
 
-R-LINK gives RP-13E a common way to use heterogeneous transports without binding application semantics to one radio, mesh, or IP stack. It also exposes measured link conditions to routing and compression policy.
+R-LINK gives unified RP13 a common way to use heterogeneous transports without binding application semantics to one radio, mesh, or IP stack. It also exposes measured link conditions to routing and compression policy.
 
 R-LINK is seven functional subsystems, not seven independent protocols:
 
@@ -49,7 +49,7 @@ Applications / LWeb / local services
              PHY
 ```
 
-Identity, authentication, replay protection and admission remain RP-13E responsibilities. Link CRC is not authentication. The 13-byte RP-13E inner frame remains transport-neutral; adapters may add their own outer framing without changing that inner frame.
+Identity, authentication, replay protection and admission are shared RP13 security capabilities. R-LINK consumes their admitted peer context and does not create a parallel identity system. Link CRC is not authentication. The 13-byte RP-13E inner frame remains transport-neutral; adapters may add their own outer framing without changing that inner frame.
 
 ## Reverse-pointer route learning
 
@@ -88,7 +88,7 @@ The gateway is broader than JSON/Nostr/LWeb. It can expose:
 - time synchronization and bounded status beacons;
 - policy-controlled internet egress / protocol translation.
 
-Gateway handlers must be locally registered, permission checked, rate limited and bounded. Service Anycast IDs identify services, not node identities. Preserve the RP-13E rule that Anycast actions do not allocate peer/page directory state.
+Gateway handlers must be locally registered, permission checked, rate limited and bounded. Service Anycast IDs identify services, not node identities. The Anycast design keeps service destinations separate from personal peer/page directory state.
 
 ## Non-goals for this milestone
 
