@@ -1,49 +1,43 @@
-# RP-13E
+# RP13 — Unified Engine
 
-RP-13E protocol profile and implementation workbench.
+This repository is a source archive and integration workbench for capabilities being consolidated into the unified RP13 engine in https://github.com/abbotkinney/RP13.
 
-## Current repository status
+## Unified system identity
 
-The R-LINK transport-independent foundation and standalone LoRa Room are now
-merged into `main` (PR #13). They provide an initial software-side transport,
-routing, gateway, telemetry, and dashboard foundation.
+RP13 is the umbrella name for the unified engine. It brings together the RP13 iterations and their compatible capabilities as one smart system: frame handling, deterministic execution, peer identity and admission, MNP topology, LWeb resources, transport/link intelligence, services, gateways, and interoperability.
 
-**This does not mean the RP-13E wire protocol runtime is complete.** The
-repository still lacks the complete normative RP-13E v2 specification,
-production authentication/replay/peer-policy runtime, cross-runtime
-conformance, and a verified ESP32 firmware build. See
-[docs/RECOVERY-AND-IMPLEMENTATION-GAPS.md](docs/RECOVERY-AND-IMPLEMENTATION-GAPS.md)
-for the current implementation boundary and recovery inventory.
+The production name of an individual engine, profile, adapter, or product may change over time. Those names do not create separate protocol authorities or separate engines. RP13 remains the overall unified system name.
 
-## Table demo
+RP13E is therefore not a parallel engine that users or nodes must choose instead of RP13. Its useful implementations, experiments, specifications, and history are being reviewed and integrated into RP13 by capability.
 
-Requires Python 3.10+ and no third-party packages:
+## What this repository contains
 
-```sh
-python3 tools/show_tables.py
-```
+- R-LINK foundation: transport and link abstractions, adapter ownership contracts, route and spectrum data, Rust foundations, gateway collector, Reticulum/RNode integration, and LoRa Room.
+- Service addressing: an Anycast action proposal and vectors. This is an optional application capability whose layout still needs reconciliation with RP13's appended MNP byte.
+- Security research: preserved session, authentication, replay, downgrade, and hardware work on draft pull requests and feature branches. These are not all integrated or production-ready.
+- Interoperability material: candidate vectors, deterministic table formats, and cross-runtime acceptance targets.
+- Reference material: CHIRP and Venice Bridge snapshots and integration research. Reference snapshots are not automatically active runtime dependencies.
 
-This generates demo fixtures in `generated/`:
-- `anchors.bin` — packed WGS84 E7 anchor coordinates.
-- `atoms.bin` and `atoms.index.json` — UTF-8 atom payload and index.
-- `tables.bin` — provisional JSON-encoded expansion-rule fixture.
+## Current integration position
 
-See [docs/TABLE-DEMO-FIXTURE-V1.md](docs/TABLE-DEMO-FIXTURE-V1.md) for
-byte layouts, corrected hex, CRC, and limitations. These are demonstration
-fixtures, not proof of RP-13E receiver conformance.
+The current RP13 repository retains the original 13-byte RP13 base frame and has an appended MNP-byte path, producing a 14-byte packet where that extension is present. RP13E documents and older experiments often assume a 13-byte inner frame. These representations must be reconciled at the RP13 integration boundary; they must not be silently mixed.
 
-## Planned RP-13E protocol implementation work
+The R-LINK foundation is present on this repository's main branch from PR #13. It is a software foundation, not evidence of completed radio drivers, live RF operation, or full cross-runtime conformance.
 
-The following remain pending until their source and tests are committed:
-- Normative RP-13 v1 and RP-13E v2 specifications with a clear authority hierarchy.
-- Python, browser JavaScript, C99 host, and ESP32 runtime implementations.
-- Normative binary RPEX layout and deterministic RPAT/RPEX bundle generation.
-- Registry binding generator and normative bundle packer.
-- Cross-runtime golden vectors and automated conformance tests.
-- RP-13E authenticated envelope, peer policy, replay protection, anti-downgrade,
-  key lifecycle, and revocation integrated into the actual receiver path.
-- ESP-IDF application entry point and verified PlatformIO builds.
+PR #15 contains draft authenticated-session and SX1262 integration work. PR #18 contains draft envelope and admission work. Both remain separate review sources until their APIs, security design, and tests are reconciled with the unified RP13 receiver.
 
-Do not interpret planned paths or target configurations as implemented code.
-See [docs/INTEROPERABILITY.md](docs/INTEROPERABILITY.md) for the protocol
-conformance target.
+## Interoperability and recovery
+
+- Unified RP13 interoperability and integration status: docs/INTEROPERABILITY.md
+- Recovery and implementation inventory: docs/RECOVERY-AND-IMPLEMENTATION-GAPS.md
+- R-LINK architecture: docs/RLINK-ARCHITECTURE.md
+- R-LINK build status: rlink/BUILD-STATUS.md
+- Anycast action profile: docs/ANYCAST-ACTION-V1.md
+
+These documents describe current evidence, integration candidates, and unresolved engineering work. They are not a separate set of project mandates.
+
+## Repository role
+
+Use this repository to inspect and recover RP13E-era work, track its provenance, and identify what should be integrated into RP13. The canonical unified engine and its active implementation live in RP13.
+
+No source is considered integrated into RP13 solely because it exists here or in a draft pull request. Integration status is recorded in the interoperability and recovery documents.
