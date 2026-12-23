@@ -30,7 +30,7 @@
 
 ## Adapter composition
 
-A physical interface is registered once. A transport adapter may expose it to R-LINK, while the selected underlying stack remains the sole channel-access authority. Example: a Meshtastic Bluetooth adapter transports application frames to a Meshtastic node; R-LINK must not add its own LoRa CSMA/TDMA/ACK/retry layer.
+A physical interface is registered once. A transport adapter may expose it to R-LINK, while the selected underlying stack remains the sole channel-access authority. Example: a Meshtastic Bluetooth adapter transports application frames to a Meshtastic node; R-LINK does not add its own LoRa CSMA/TDMA/ACK/retry layer.
 
 The direct SX126x adapter is different: only if no external MAC/mesh stack owns that radio may a separately selected R-LINK MAC implementation control channel access.
 
