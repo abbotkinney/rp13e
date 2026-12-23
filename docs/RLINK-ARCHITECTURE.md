@@ -22,12 +22,12 @@ A physical radio interface has one channel-access authority at a time.
 
 - Meshtastic adapter: Meshtastic owns its channel access, mesh framing, relay and any reliability it provides. R-LINK submits/receives packets through the supported interface.
 - LoRaWAN adapter: LoRaWAN MAC owns its scheduling, addressing and retransmission rules. R-LINK uses the application interface.
-- Reticulum over RNode: Reticulum owns its network/link behavior; RNode exposes the radio transport. R-LINK must not add a competing scheduler or duplicate reliable-delivery layer.
-- Direct SX126x adapter: only when no existing stack owns the interface, a selected direct-radio MAC implementation may own channel access. Its exact policy must be specified separately.
+- Reticulum over RNode: Reticulum owns its network/link behavior; RNode exposes the radio transport. R-LINK does not add a competing scheduler or duplicate reliable-delivery layer.
+- Direct SX126x adapter: only when no existing stack owns the interface, a selected direct-radio MAC implementation may own channel access. Its exact policy is a separate adapter-level design detail.
 
-R-LINK may still select *which* transport to use, choose message priority, decide whether an application-level retry is warranted, and learn route quality. It must not override an adapter's channel-access policy.
+R-LINK may still select *which* transport to use, choose message priority, decide whether an application-level retry is warranted, and learn route quality. It does not override an adapter's channel-access policy.
 
-Each adapter must declare capabilities such as `owns_channel_access`, `provides_ack`, `provides_retry`, `provides_duplicate_suppression`, `provides_fragmentation`, `provides_route_selection`, and `max_payload_bytes`. An upper layer must not repeat a function already guaranteed by the adapter unless it is explicitly an end-to-end function with a different scope.
+Each adapter declaration describes capabilities such as `owns_channel_access`, `provides_ack`, `provides_retry`, `provides_duplicate_suppression`, `provides_fragmentation`, `provides_route_selection`, and `max_payload_bytes`. An upper layer avoids repeating a function already guaranteed by the adapter, except where an explicitly different end-to-end scope is involved.
 
 ## Seven subsystem boundaries
 
@@ -64,11 +64,11 @@ A reverse-pointer entry is a compact reference to a known route or route candida
 - dictionary / profile compatibility;
 - expiry and provenance.
 
-Route selection must consider freshness and observed performance, not simply the smallest pointer or shortest hop count. Do not advertise sensitive neighbor details to unauthenticated peers.
+Route selection considers freshness and observed performance, not simply the smallest pointer or shortest hop count. Sensitive neighbor details are not exposed to unauthenticated peers.
 
 ## Compression and WebGPU
 
-The normative wire encoding must be deterministic and CPU-portable. WebGPU is an optional acceleration backend for browser/desktop workloads such as batch dictionary scoring, candidate compression evaluation, vectorized pattern matching or offline corpus analysis. It is not a protocol dependency and should not be required to encode or decode a packet. Embedded targets use the same deterministic CPU implementation. The accelerated path must produce byte-identical decisions or be restricted to advisory scoring whose final selection is verified by the CPU path.
+The shared wire encoding is deterministic and CPU-portable. WebGPU is an optional acceleration backend for browser/desktop workloads such as batch dictionary scoring, candidate compression evaluation, vectorized pattern matching or offline corpus analysis. It is not a protocol dependency and is not required to encode or decode a packet. Embedded targets use the same deterministic CPU implementation. The accelerated path produces byte-identical decisions, or remains advisory while the CPU path verifies the final selection.
 
 Do not assume WebGPU is available on an ESP32-class node.
 
@@ -88,7 +88,7 @@ The gateway is broader than JSON/Nostr/LWeb. It can expose:
 - time synchronization and bounded status beacons;
 - policy-controlled internet egress / protocol translation.
 
-Gateway handlers must be locally registered, permission checked, rate limited and bounded. Service Anycast IDs identify services, not node identities. The Anycast design keeps service destinations separate from personal peer/page directory state.
+Gateway handlers are locally registered, permission checked, rate limited and bounded. Service Anycast IDs identify services, not node identities. The Anycast design keeps service destinations separate from personal peer/page directory state.
 
 ## Non-goals for this milestone
 
