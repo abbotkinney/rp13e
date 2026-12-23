@@ -1,6 +1,6 @@
 # RP-13 Table Demo Fixture v1
 
-**Status: executable demonstration; not a normative binary-format specification.**
+**Status: executable demonstration; not a frozen binary-format specification.**
 
 Run `python3 tools/show_tables.py` from the repository root. The standard-library
 script writes demo binary artifacts under `generated/` and decodes one 13-byte
@@ -48,7 +48,7 @@ proposal were one byte too large.
 
 For this first executable fixture, `tables.bin` is deterministic compact
 UTF-8 JSON describing variant 0. This is explicitly a demo encoding, not a
-final RPEX binary format. The normative RPEX record layout, byte order,
+final RPEX binary format. The shared RPEX record layout, byte order,
 ordering, and integrity coverage still need to be specified before freezing
 interoperable binary fixtures.
 
